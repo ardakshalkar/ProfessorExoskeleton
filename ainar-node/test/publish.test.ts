@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import {
   UPDATABLE,
   announcementDigest,
+  carriesDocuments,
   checkAnnouncement,
   describePublication,
   describeRepositoryPublication,
@@ -27,6 +28,7 @@ import {
 } from "../src/publish.ts";
 import { publishable } from "../src/page.ts";
 import { starterChecksums } from "../src/homework.ts";
+import { noFreshness, nothingChanged } from "../src/freshness.ts";
 import { Ledger } from "../src/lms/ledger.ts";
 import { Workspace } from "../src/workspace.ts";
 
@@ -230,6 +232,19 @@ test("a repository's plan compares its folder, not documents outside it", () => 
   assert.match(older, /Last published 2026-10-06/);
   assert.match(older, /recorded the run's documents rather than the starter's files/);
   assert.doesNotMatch(older, /DOC-MIDTERM/);
+});
+
+// The other half of the same plan: "Changed since it was last recorded" ran
+// over the whole run for every target, so the HW4 plan listed the week 6 and 7
+// decks and their builders, and `--confirm` would have re-stamped their
+// records behind a press about a starter repository.
+test("a repository's plan neither lists nor re-stamps the run's documents", () => {
+  assert.equal(carriesDocuments("homework"), false);
+  for (const target of ["page", "canvas", "telegram", "update"] as const) {
+    assert.equal(carriesDocuments(target), true, target);
+  }
+  // What the publish command uses in its place: no section, and no restamp.
+  assert.equal(nothingChanged(noFreshness()), true);
 });
 
 test("the ledger carries publications beside the gradebook, and older files still load", () => {

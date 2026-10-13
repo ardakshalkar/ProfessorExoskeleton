@@ -58,6 +58,22 @@ export const isUpdate = (target: Target): boolean => target === "update";
 export const UPDATABLE: readonly Target[] = ["page", "canvas", "homework"];
 
 /**
+ * Whether a target carries the run's documents, and so whether "changed since
+ * it was last recorded" — and the `--confirm` restamp that answers it — is
+ * about this publication at all.
+ *
+ * A starter repository is not: it carries one folder,
+ * `extensions.github.local_path`, which has no Document records, and its own
+ * comparison is `starterChecksums`. Listing the run's edited decks under a
+ * homework plan, and re-stamping their records on its confirm, was another
+ * publication's work done behind this one's press. A page, a Canvas brief and
+ * an update are built from the documents; an announcement is not, but its
+ * plan is where a professor about to tell students "the slides are up" learns
+ * that they changed, so it keeps the section.
+ */
+export const carriesDocuments = (target: Target): boolean => target !== "homework";
+
+/**
  * The collections a publication carries to students, and so the ones whose
  * drafts a plan names as left out.
  */

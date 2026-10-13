@@ -224,6 +224,7 @@ import {
   type Target,
   announcementDigest,
   announcementText,
+  carriesDocuments,
   checkAnnouncement,
   describePublication,
   describeRepositoryPublication,
@@ -243,6 +244,7 @@ import {
   fingerprints,
   freshness,
   heldBackForStaleness,
+  noFreshness,
   nothingChanged,
   restamp,
 } from "../src/freshness.ts";
@@ -1705,7 +1707,9 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
       // target, because a changed brief matters to Canvas the way a changed
       // deck matters to the page — and because the answer is the same question
       // the professor is really asking when they press Publish a second time.
-      const found = freshness(bundle, runId, root);
+      // Except where the publication carries none of the run's documents —
+      // see `carriesDocuments` — and then nothing is listed or re-stamped.
+      const found = carriesDocuments(target) ? freshness(bundle, runId, root) : noFreshness();
       const stale = heldBackForStaleness(found);
 
       // And has it been sent before? The record cannot say — it holds what the
