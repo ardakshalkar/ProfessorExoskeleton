@@ -18,6 +18,7 @@ import {
   announcementDigest,
   checkAnnouncement,
   describePublication,
+  describeRepositoryPublication,
   destinations,
   editAnnouncement,
   isUpdate,
@@ -25,6 +26,7 @@ import {
   unpublishedDrafts,
 } from "../src/publish.ts";
 import { publishable } from "../src/page.ts";
+import { starterChecksums } from "../src/homework.ts";
 import { Ledger } from "../src/lms/ledger.ts";
 import { Workspace } from "../src/workspace.ts";
 
@@ -175,6 +177,59 @@ test("the three kinds of change since a publication are each named", () => {
   assert.match(lines, /DOC-1 changed since then — Week 7 slides/);
   assert.match(lines, /DOC-2 is new since then — Week 8 slides/);
   assert.match(lines, /DOC-3 was published then and is not in the course now/);
+});
+
+// A starter repository carries its folder, and nothing else in the course.
+// On 2026-10-13 the HW4 plan listed the midterm's question papers as changed
+// since the repository was pushed, because the ledger had kept every document
+// in the run and the plan compared all of them.
+test("a repository's plan compares its folder, not documents outside it", () => {
+  const root = mkdtempSync(join(tmpdir(), "ainar-starter-"));
+  const starter = join(root, "assessments", "HW-04", "starter");
+  mkdirSync(starter, { recursive: true });
+  writeFileSync(join(starter, "README.md"), "# HW4\n", "utf-8");
+  writeFileSync(join(starter, "solve.py"), "print('hi')\r\n", "utf-8");
+  const paper = join(root, "assessments", "MIDTERM-1", "paper-a.md");
+  mkdirSync(join(paper, ".."), { recursive: true });
+  writeFileSync(paper, "Question 1\n", "utf-8");
+
+  const assessment = { extensions: { github: { local_path: "assessments/HW-04/starter" } } };
+  const sent = starterChecksums(root, assessment);
+  assert.deepEqual([...sent.keys()].sort(), ["README.md", "solve.py"]);
+
+  // The midterm paper is edited after the push; the starter is not, beyond the
+  // line endings a Windows checkout changes.
+  writeFileSync(paper, "Question 1, revised\n", "utf-8");
+  writeFileSync(join(starter, "solve.py"), "print('hi')\n", "utf-8");
+  const last = {
+    where: "ardakshalkar/css4007-hw4",
+    at: "2026-10-06T10:08:39+05:00",
+    reference: null,
+    handle: "ardakshalkar/css4007-hw4",
+    materials: {},
+    files: Object.fromEntries(sent),
+  };
+  const unchanged = describeRepositoryPublication(last, starterChecksums(root, assessment)).join("\n");
+  assert.match(unchanged, /nothing has changed since/);
+  assert.doesNotMatch(unchanged, /paper|MIDTERM/);
+
+  // A real change to the folder is named by its path in the repository.
+  writeFileSync(join(starter, "README.md"), "# HW4, due Friday\n", "utf-8");
+  writeFileSync(join(starter, "data.csv"), "a,b\n", "utf-8");
+  const moved = describeRepositoryPublication(last, starterChecksums(root, assessment)).join("\n");
+  assert.match(moved, /2 thing\(s\) have changed since/);
+  assert.match(moved, /README\.md changed since then$/m);
+  assert.match(moved, /data\.csv is new since then$/m);
+
+  // A ledger written before `files` existed holds the run's documents. It is
+  // read, and not compared against the folder.
+  const older = describeRepositoryPublication(
+    { ...last, files: undefined, materials: { "DOC-MIDTERM-1-PAPER-A-PDF": "sha256:aaa" } },
+    starterChecksums(root, assessment),
+  ).join("\n");
+  assert.match(older, /Last published 2026-10-06/);
+  assert.match(older, /recorded the run's documents rather than the starter's files/);
+  assert.doesNotMatch(older, /DOC-MIDTERM/);
 });
 
 test("the ledger carries publications beside the gradebook, and older files still load", () => {

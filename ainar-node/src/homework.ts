@@ -154,6 +154,29 @@ export const homeworkDir = (root: string, assessment: Record<string, any>): stri
   return null;
 };
 
+/**
+ * What the starter repository carries, as the ledger keeps it: each file under
+ * the assessment's folder, by its path in the repository, to a checksum of its
+ * bytes.
+ *
+ * This and not the run's documents. The repository is the folder and nothing
+ * else, so "what has changed since it was last pushed" is a question about
+ * these files; asked of every document in the run, it reported a midterm paper
+ * as a change to HW4. Line endings are normalised first, for the reason
+ * `normaliseEol` gives — a checkout that turned LF into CRLF has changed
+ * nothing a student would receive.
+ */
+export const starterChecksums = (root: string, assessment: Record<string, any>): Map<string, string> => {
+  const dir = homeworkDir(root, assessment);
+  if (!dir) return new Map();
+  return new Map(
+    filesUnder(dir).map((file) => [
+      file,
+      "sha256:" + createHash("sha256").update(normaliseEol(readFileSync(join(dir, file)))).digest("hex"),
+    ]),
+  );
+};
+
 /** The repository this assessment is published to, if one is recorded. */
 export const recordedRepo = (assessment: Record<string, any>): string | null => {
   const repo = assessment?.extensions?.github?.template_repo;

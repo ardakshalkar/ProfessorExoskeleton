@@ -125,6 +125,7 @@ import {
   publish,
   recordedRepo,
   resolveAuth,
+  starterChecksums,
 } from "../src/homework.ts";
 import { forkChoices, forksPath, githubLogin, recordedLogins, toForks, writeForks } from "../src/forks.ts";
 import { archiveRun, migrateLayout } from "../src/layout.ts";
@@ -225,6 +226,7 @@ import {
   announcementText,
   checkAnnouncement,
   describePublication,
+  describeRepositoryPublication,
   destinations,
   editAnnouncement,
   isUpdate,
@@ -1717,6 +1719,10 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
       // a repository and a Canvas brief are one assessment's.
       const scope =
         target === "page" || target === "telegram" || target === "update" ? runId : (rest[1] ?? "");
+      // A repository is compared on its own folder's files, not the run's
+      // documents — see `starterChecksums`.
+      const assessmentFor = (id: string, from: CourseBundle = bundle): Record<string, any> =>
+        (from.assessments as any[]).find((entry) => entry.assessment_id === id) ?? {};
       // Canvas keeps its history in `assignments` rather than in
       // `publications` — the spec it sent and the id Canvas returned, per
       // course — so the previous state is read from there and never written
@@ -1825,7 +1831,11 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
         // mode rather than a place is a sentence about nothing.
         if (!isUpdate(target)) {
           out("");
-          for (const line of describePublication(last, checksums, titles)) out(line);
+          const described =
+            target === "homework"
+              ? describeRepositoryPublication(last, starterChecksums(root, assessmentFor(scope)))
+              : describePublication(last, checksums, titles);
+          for (const line of described) out(line);
         }
 
         if (!nothingChanged(found)) {
@@ -2048,14 +2058,21 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
             at: decidedAt(run?.timezone),
             reference,
             handle,
-            // For a page, the materials it actually copied; for the rest, the
-            // materials of the run as they stood, which is what a later "has
-            // anything changed" is asked about.
-            materials: Object.fromEntries(
-              (job.target === "page" ? sent : [...sentChecksums.keys()])
-                .filter((id) => sentChecksums.has(id))
-                .map((id) => [id, sentChecksums.get(id)!]),
-            ),
+            // For a page, the materials it actually copied; for a repository,
+            // nothing from the run — it carries its folder, recorded as
+            // `files`; for the rest, the materials of the run as they stood,
+            // which is what a later "has anything changed" is asked about.
+            materials:
+              job.target === "homework"
+                ? {}
+                : Object.fromEntries(
+                    (job.target === "page" ? sent : [...sentChecksums.keys()])
+                      .filter((id) => sentChecksums.has(id))
+                      .map((id) => [id, sentChecksums.get(id)!]),
+                  ),
+            ...(job.target === "homework"
+              ? { files: Object.fromEntries(starterChecksums(root, assessmentFor(job.scope, published))) }
+              : {}),
             ...(payload ? { payload } : {}),
           });
         }

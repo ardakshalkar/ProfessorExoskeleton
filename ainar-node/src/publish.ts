@@ -198,8 +198,9 @@ export const describePublication = (
   const moved: string[] = [];
   for (const [id, checksum] of now) {
     const before = last.materials[id];
-    if (before === undefined) moved.push(`${id} is new since then — ${titles.get(id) ?? ""}`.trim());
-    else if (before !== checksum) moved.push(`${id} changed since then — ${titles.get(id) ?? ""}`.trim());
+    const title = titles.get(id) ? ` — ${titles.get(id)}` : "";
+    if (before === undefined) moved.push(`${id} is new since then${title}`);
+    else if (before !== checksum) moved.push(`${id} changed since then${title}`);
   }
   for (const id of Object.keys(last.materials)) {
     if (!now.has(id)) moved.push(`${id} was published then and is not in the course now`);
@@ -211,6 +212,36 @@ export const describePublication = (
   }
   lines.push(`  ${moved.length} thing(s) have changed since:`);
   for (const line of moved.sort()) lines.push(`    ${line}`);
+  return lines;
+};
+
+/**
+ * The same question for a starter repository, asked of its folder.
+ *
+ * `now` is `starterChecksums` — the repository's files by path — and the last
+ * publication's `files` is the same thing as it went out. A publication from
+ * before `files` existed recorded every document in the run instead, so it can
+ * say when and where but not what has changed in the folder since; it says so
+ * rather than comparing a midterm paper against a README.
+ */
+export const describeRepositoryPublication = (
+  last: Publication | null,
+  now: Map<string, string>,
+): string[] => {
+  if (last === null || last.files !== undefined) {
+    const lines = describePublication(
+      last === null ? null : { ...last, materials: last.files ?? {} },
+      now,
+      new Map(),
+    );
+    return lines.map((line) => line.replace(/ is not in the course now$/, " is not in the folder now"));
+  }
+  const lines = [`Last published ${last.at} to ${last.where}.`];
+  if (last.reference) lines.push(`  it came back as ${last.reference}`);
+  lines.push(
+    "  that publication recorded the run's documents rather than the starter's files, " +
+      "so what has changed in the folder since cannot be told from it — GitHub's answer below is the one to read",
+  );
   return lines;
 };
 
