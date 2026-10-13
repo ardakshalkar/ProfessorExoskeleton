@@ -1623,6 +1623,8 @@ const RUNNABLE_SYNCS = new Set([
   "canvas|assignment|target",
   "telegram|announcement|target",
   "github|repo|target",
+  // Run by `ainar files push`, which reads the connection off this entry.
+  "storage|private-files|target",
 ]);
 
 /**

@@ -12,10 +12,19 @@
  * out means naming a course and reading its assignments, which is a different
  * question from "is this connection configured".
  *
+ * The one exception is a `storage` connection: the only proof a store works
+ * is a round trip, so its probe writes a marker object, reads it back, and
+ * deletes it. Nothing a course holds is touched, and the marker is under its
+ * own key, `.ainar-probe/`, so it can never be mistaken for a run's file.
+ *
  * Requests go through the same injectable transport as the Canvas and Sheets
  * clients, so the tests exercise every branch without one leaving the machine.
  */
 
+import { randomBytes } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { type Transport, FetchTransport, TransportError, json } from "../lms/http.ts";
 import { ServiceAccount, StaticToken } from "../lms/sheets.ts";
 import {
@@ -24,8 +33,11 @@ import {
   keyFilePath,
   tokenFor,
   tokenPresent,
+  needsToken,
   usable,
 } from "./index.ts";
+import type { DriverContext } from "../storage/driver.ts";
+import { driverFor } from "../storage/index.ts";
 
 export interface Probe {
   name: string;
@@ -207,6 +219,34 @@ const probeSheets = async (connection: Connection, transport: Transport): Promis
   );
 };
 
+/**
+ * Storage: write a marker, read it back, compare, delete it. A folder that
+ * refuses (inside a workspace, not writable) or a driver not built yet is a
+ * failed probe with the reason, not a crash.
+ */
+const probeStorage = async (connection: Connection, context: DriverContext): Promise<Probe> => {
+  const driver = driverFor(connection, context);
+  const scratch = mkdtempSync(join(tmpdir(), "ainar-probe-"));
+  const key = `.ainar-probe/${randomBytes(6).toString("hex")}.txt`;
+  const marker = `ainar probe ${new Date().toISOString()}\n`;
+  try {
+    writeFileSync(join(scratch, "out"), marker, "utf-8");
+    await driver.put(key, join(scratch, "out"));
+    const came = (await driver.get(key, join(scratch, "back"))) ? readFileSync(join(scratch, "back"), "utf-8") : null;
+    await driver.delete(key);
+    if (came !== marker) {
+      return failed(connection, `${driver.describe} took a marker and gave ${came === null ? "nothing" : "different bytes"} back`);
+    }
+    return answered(
+      connection,
+      driver.describe,
+      `a marker was written, read back whole and deleted.${connection.encrypt ? " Encryption is not built yet (STO-5), so `files push` refuses this store for now." : ""}`,
+    );
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+};
+
 // --------------------------------------------------------------------------
 
 /**
@@ -219,6 +259,7 @@ const probeSheets = async (connection: Connection, transport: Transport): Promis
 export const probe = async (
   connection: Connection,
   transport: Transport = new FetchTransport(),
+  context: DriverContext = {},
 ): Promise<Probe> => {
   if (!usable(connection)) {
     const first = connection.issues.find((issue) => issue.severity === "error");
@@ -226,7 +267,7 @@ export const probe = async (
   }
   // Sheets can authenticate with a key file instead, so absence of the variable
   // is only fatal for the other three.
-  if (!tokenPresent(connection) && !(connection.type === "sheets" && connection.keyFile)) {
+  if (needsToken(connection) && !tokenPresent(connection) && !(connection.type === "sheets" && connection.keyFile)) {
     return failed(
       connection,
       `${connection.tokenEnv} is not set. ${hintFor(connection)}`,
@@ -238,6 +279,7 @@ export const probe = async (
     if (connection.type === "canvas") return await probeCanvas(connection, transport);
     if (connection.type === "moodle") return await probeMoodle(connection, transport);
     if (connection.type === "telegram") return await probeTelegram(connection, transport);
+    if (connection.type === "storage") return await probeStorage(connection, context);
     return await probeSheets(connection, transport);
   } catch (error) {
     // A transport failure is "the request never happened", which is a different

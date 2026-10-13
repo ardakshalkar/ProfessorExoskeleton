@@ -47,6 +47,7 @@ import { promisify } from "node:util";
 import { parse, stringify } from "yaml";
 import { parseReply } from "./scan-read.ts";
 import { evaluationId } from "./grade-board.ts";
+import { ensureLocal } from "./storage/resolve.ts";
 import { type Range, type Segment, type Transcriber, type Transcript, labelSpeakers, studentWords } from "./transcribe.ts";
 
 const execFileAsync = promisify(execFile);
@@ -56,6 +57,8 @@ const execFileAsync = promisify(execFile);
 // --------------------------------------------------------------------------
 
 export interface DefencePlace {
+  /** The private submissions folder the rest are under, for `ensureLocal`. */
+  submissions: string;
   /** `~/.ainar/submissions/<RUN>/<ASSESSMENT>/<STUDENT>/defence` */
   dir: string;
   repo: string;
@@ -77,6 +80,7 @@ export const defencePlace = (
 ): DefencePlace => {
   const dir = join(submissions, runId, assessmentId, studentId, "defence");
   return {
+    submissions,
     dir,
     repo: join(dir, "repo"),
     pin: join(dir, "pin.yaml"),
@@ -719,8 +723,10 @@ export const transcribeTake = async (options: {
 }): Promise<Answer> => {
   const { place, answer } = options;
   try {
+    // An archived and evicted take is fetched back, checked, before a provider hears it.
+    const audio = await ensureLocal(join(place.dir, answer.audio), { submissions: place.submissions });
     const transcript = await options.transcribe(
-      { path: join(place.dir, answer.audio), mime: answer.mime, seconds: answer.seconds },
+      { path: audio, mime: answer.mime, seconds: answer.seconds },
       { language: options.language ?? null, prompt: transcriptionPrompt(options.question) },
     );
     return setTranscript(place, answer.question_id, answer.take, {

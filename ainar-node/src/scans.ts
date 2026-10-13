@@ -49,6 +49,7 @@ import { degrees, PDFDocument } from "pdf-lib";
 import { parse, stringify } from "yaml";
 import { ItemResponse, Submission } from "./model/assessment.ts";
 import { pseudonym, RosterStore, type Person } from "./roster.ts";
+import { privateAvailable } from "./storage/resolve.ts";
 
 // --------------------------------------------------------------------------
 // Where
@@ -65,6 +66,8 @@ export const submissionsDir = (explicit?: string | null): string => {
 };
 
 export interface ScanPlace {
+  /** The private submissions folder, for `ensureLocal` and `privateAvailable`. */
+  submissions: string;
   /** `<submissions>/<RUN>/<ASSESSMENT>` */
   base: string;
   inbox: string;
@@ -75,7 +78,7 @@ export interface ScanPlace {
 export const scanPlace = (submissions: string, courseVersionId: string, assessmentId: string): ScanPlace => {
   const base = join(submissions, courseVersionId, assessmentId);
   const inbox = join(base, "_inbox");
-  return { base, inbox, done: join(inbox, "done"), plan: join(inbox, "plan.yaml") };
+  return { submissions, base, inbox, done: join(inbox, "done"), plan: join(inbox, "plan.yaml") };
 };
 
 /** How a grader's evidence names a scan without copying it. */
@@ -1331,7 +1334,10 @@ export const scanStatus = (place: ScanPlace, enrolled: Set<string>): ScanStatus 
   const inbox = pdfFiles(place.inbox);
   const planned = new Set((plan?.sources ?? []).map((source) => source.file));
   const placed = existsSync(place.base)
-    ? readdirSync(place.base).filter((name) => name.startsWith("STUDENT-") && existsSync(join(place.base, name, "scan.pdf"))).sort()
+    ? readdirSync(place.base)
+        // Placed is placed whether the scan is here or archived and evicted.
+        .filter((name) => name.startsWith("STUDENT-") && privateAvailable(join(place.base, name, "scan.pdf"), { submissions: place.submissions }))
+        .sort()
     : [];
   const transcribed = placed.filter((student) => {
     try {

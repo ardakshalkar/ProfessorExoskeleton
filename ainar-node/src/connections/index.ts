@@ -48,7 +48,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { type Source, credentialsPath, resolveVariable } from "./store.ts";
 
-export const TYPES = ["canvas", "sheets", "moodle", "telegram", "github", "transcription"] as const;
+export const TYPES = ["canvas", "sheets", "moodle", "telegram", "github", "transcription", "storage"] as const;
 export type ConnectionType = (typeof TYPES)[number];
 
 /** Where the registry lives when nothing says otherwise. */
@@ -70,6 +70,7 @@ export const DEFAULT_TOKEN_ENV: Record<ConnectionType, string> = {
   telegram: "AINAR_TELEGRAM_BOT_TOKEN",
   github: "AINAR_GITHUB_TOKEN",
   transcription: "AINAR_TRANSCRIPTION_TOKEN",
+  storage: "AINAR_STORAGE_TOKEN",
 };
 
 /**
@@ -81,6 +82,21 @@ export const DEFAULT_TOKEN_ENV: Record<ConnectionType, string> = {
  * See `src/transcribe.ts`.
  */
 export const TRANSCRIPTION_PROVIDERS = ["openai", "elevenlabs"] as const;
+
+/**
+ * How a `storage` connection moves bytes (BACKLOG E31). A driver only puts,
+ * gets, heads and lists; hashing, the manifest and encryption are the same
+ * for all of them and live in `src/storage/`.
+ *
+ * * `folder` — any mounted path: an external disk, a NAS, a OneDrive or
+ *   Dropbox synced folder. Never a path inside a course workspace.
+ * * `s3` — S3-compatible (AWS, R2, MinIO, Oracle): `bucket`, `prefix`,
+ *   `region`, `baseUrl`; the secret through `tokenEnv`.
+ * * `rclone` — any remote `rclone config` already signed in to: Drive,
+ *   OneDrive, Dropbox, SFTP.
+ */
+export const STORAGE_DRIVERS = ["folder", "s3", "rclone"] as const;
+export type StorageDriver = (typeof STORAGE_DRIVERS)[number];
 
 /** What is wrong with a connection, and whether it can still be used. */
 export interface Issue {
@@ -114,6 +130,22 @@ export interface Connection {
   model: string | null;
   /** `transcription` only: US dollars per minute of audio, for the cost shown before a batch. */
   pricePerMinute: number | null;
+  /** `storage` only: which driver moves the bytes, one of STORAGE_DRIVERS. */
+  driver: StorageDriver | null;
+  /** `storage`, driver `folder`: the directory files are archived under, as typed. */
+  path: string | null;
+  /** `storage`, driver `s3`: the bucket. */
+  bucket: string | null;
+  /** `storage`: a key prefix under the bucket, folder or remote. */
+  prefix: string | null;
+  /** `storage`, driver `s3`: the region the request is signed for. */
+  region: string | null;
+  /** `storage`, driver `rclone`: the remote as rclone names it, `gdrive:` or `gdrive:ainar`. */
+  remote: string | null;
+  /** `storage`: encrypt before a file leaves the machine. Per connection, never a global default. */
+  encrypt: boolean;
+  /** `storage` with `encrypt`: the NAME of the variable holding the key, never the key. */
+  keyEnv: string | null;
   issues: Issue[];
 }
 
@@ -299,6 +331,62 @@ export const readConnection = (name: string, raw: unknown): Connection => {
     }
   }
 
+  const driverName = text(source.driver);
+  const driver = (STORAGE_DRIVERS as readonly string[]).includes(driverName ?? "")
+    ? (driverName as StorageDriver)
+    : null;
+  const path = text(source.path);
+  const bucket = text(source.bucket);
+  const remote = text(source.remote);
+  const encrypt = source.encrypt === true;
+  const keyEnv = text(source.keyEnv);
+  if (type === "storage") {
+    if (!driver) {
+      issues.push({
+        code: "bad_driver",
+        severity: "error",
+        message: driverName
+          ? `driver '${driverName}' is not one of ${STORAGE_DRIVERS.join(", ")}`
+          : `storage needs a driver, one of ${STORAGE_DRIVERS.join(", ")}`,
+      });
+    }
+    if (driver === "folder" && !path) {
+      issues.push({ code: "no_path", severity: "error", message: "a folder store needs a path" });
+    }
+    if (driver === "s3" && !bucket) {
+      issues.push({ code: "no_bucket", severity: "error", message: "an s3 store needs a bucket" });
+    }
+    if (driver === "rclone" && !remote) {
+      issues.push({
+        code: "no_remote",
+        severity: "error",
+        message: "an rclone store needs a remote, as `rclone listremotes` prints it (`gdrive:`)",
+      });
+    }
+    if (baseUrl) {
+      const problem = baseUrlIssue(baseUrl);
+      if (problem) issues.push({ code: "bad_host", severity: "error", message: problem });
+    }
+    if (source.encrypt !== undefined && typeof source.encrypt !== "boolean") {
+      issues.push({ code: "bad_encrypt", severity: "error", message: "encrypt is true or false" });
+    }
+    // Same rule as `token`: the key's variable is named, the key never is.
+    if (text(source.key)) {
+      issues.push({
+        code: "secret_in_file",
+        severity: "error",
+        message: `'${name}' carries a literal encryption key. Move it to the environment as ${keyEnv ?? "the variable keyEnv names"} and delete it here.`,
+      });
+    }
+    if (encrypt && !keyEnv) {
+      issues.push({
+        code: "no_key_env",
+        severity: "error",
+        message: "encrypt is on and no keyEnv names the variable holding the key",
+      });
+    }
+  }
+
   const keyFile = text(source.keyFile);
   if (type === "sheets" && keyFile && !existsSync(expand(keyFile))) {
     issues.push({
@@ -321,9 +409,28 @@ export const readConnection = (name: string, raw: unknown): Connection => {
     provider,
     model,
     pricePerMinute: price,
+    driver,
+    path,
+    bucket,
+    prefix: text(source.prefix),
+    region: text(source.region),
+    remote,
+    encrypt,
+    keyEnv,
     issues,
   };
 };
+
+/**
+ * Whether this connection needs its `tokenEnv` set to work at all. A folder is
+ * a path, and rclone keeps its own sign-in; only S3 signs with our secret.
+ */
+export const needsToken = (connection: Connection): boolean =>
+  connection.type !== "storage" || connection.driver === "s3";
+
+/** A `storage` connection's folder as a path the filesystem will accept. */
+export const storagePath = (connection: Connection): string | null =>
+  connection.path ? expand(connection.path) : null;
 
 /** Usable means: nothing about the configuration itself is broken. */
 export const usable = (connection: Connection): boolean =>
@@ -390,6 +497,8 @@ export const hintFor = (connection: Connection): string =>
     telegram: "The bot token @BotFather gave you when the bot was created.",
     transcription:
       "The API key of the speech-to-text provider this connection names. A local Whisper server needs none: set tokenEnv to a variable you leave unset.",
+    storage:
+      "A folder store needs no credential. An S3 store wants its secret access key in the variable tokenEnv names; an rclone store signs in through `rclone config`.",
     github:
       "A fine-grained personal access token with Contents: read and write, and Administration: read and write if it must create the repository. github.com → Settings → Developer settings → Personal access tokens.",
   })[connection.type];
@@ -513,6 +622,16 @@ export const connectionAsJson = (connection: Connection): Record<string, unknown
   if (connection.model) stored.model = connection.model;
   if (connection.pricePerMinute !== null && connection.pricePerMinute !== undefined) {
     stored.pricePerMinute = connection.pricePerMinute;
+  }
+  if (connection.type === "storage") {
+    if (connection.driver) stored.driver = connection.driver;
+    if (connection.path) stored.path = connection.path;
+    if (connection.bucket) stored.bucket = connection.bucket;
+    if (connection.prefix) stored.prefix = connection.prefix;
+    if (connection.region) stored.region = connection.region;
+    if (connection.remote) stored.remote = connection.remote;
+    stored.encrypt = connection.encrypt;
+    if (connection.keyEnv) stored.keyEnv = connection.keyEnv;
   }
   return stored;
 };

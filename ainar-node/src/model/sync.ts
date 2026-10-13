@@ -24,7 +24,7 @@ import { entity } from "./common.ts";
 export const SyncId = z.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
 
 /** Which service, matching the connection types in `src/connections/`. */
-export const SyncService = z.enum(["canvas", "sheets", "telegram", "github", "moodle", "file"]);
+export const SyncService = z.enum(["canvas", "sheets", "telegram", "github", "moodle", "file", "storage"]);
 
 /**
  * Which way data goes. `source` feeds the course; `target` is fed by it;
@@ -36,6 +36,9 @@ export const SyncRole = z.enum(["source", "target", "both"]);
 /** What kind of thing moves. */
 export const SyncStream = z.enum([
   "roster", "submissions", "marks", "grades", "assignment", "announcement", "repo", "page",
+  // The run's private files (scans, defence audio, forks) to an archive store:
+  // `ainar files push`, BACKLOG E31.
+  "private-files",
 ]);
 
 /**

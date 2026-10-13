@@ -36,6 +36,7 @@ import { promisify } from "node:util";
 import { PDFDocument } from "pdf-lib";
 import { parse, stringify } from "yaml";
 import { itemsForVariant, type ScanPlace } from "./scans.ts";
+import { ensureLocal, privateAvailable } from "./storage/resolve.ts";
 
 const run = promisify(execFile);
 
@@ -445,7 +446,7 @@ export const readTargets = (
   const placed = existsSync(place.base) ? readdirSync(place.base).filter((name) => name.startsWith("STUDENT-")).sort() : [];
   for (const student of options.students ?? placed) {
     const folder = join(place.base, student);
-    if (!existsSync(join(folder, "scan.pdf")) || !existsSync(join(folder, "transcript.yaml"))) {
+    if (!privateAvailable(join(folder, "scan.pdf"), { submissions: place.submissions }) || !existsSync(join(folder, "transcript.yaml"))) {
       skipped.push({ student, why: "no placed scan — run `scans apply` first" });
       continue;
     }
@@ -473,7 +474,9 @@ export const readScans = async (context: ReadContext): Promise<{ results: PaperR
     const items = itemsForVariant(context.items, transcript.variant ?? undefined);
     const work = join(context.place.inbox, "_render", student);
     try {
-      const pages = await render(join(folder, "scan.pdf"), work, { allPages: context.allPages });
+      // Fetched back from the archive, and checked, when it was evicted.
+      const scan = await ensureLocal(join(folder, "scan.pdf"), { submissions: context.place.submissions });
+      const pages = await render(scan, work, { allPages: context.allPages });
       const blank = pages.filter((page) => page.blank).length;
       if (blank === pages.length) {
         return { student, status: "failed", problems: ["every page looks blank — check the scan, or --all-pages"], pages: pages.length, blank_pages: blank };

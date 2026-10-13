@@ -68,6 +68,7 @@ import {
 } from "../src/lms/roster-sync.ts";
 import type { ImportResult } from "../src/roster.ts";
 import { runConnections } from "../src/connections/command.ts";
+import { runFiles } from "../src/storage/command.ts";
 import { outlinePayload } from "../src/outline.ts";
 import { loadStructure, loadStyle } from "../src/templates.ts";
 import {
@@ -591,6 +592,10 @@ const HELP = `ainar — the AINAR course model CLI
   the read to do before a small edit, and the one /revise starts with.
   migrate-layout [COURSE_ID…] [--dry-run]  move off versions/<TERM>/, once
   archive-run [--force] [--dry-run]        pack the finished term into archive/
+  files status RUN [--connection NAME]     the run's private files: here, archived, held
+  files push RUN [--connection NAME] [--dry-run]
+                                           copy what the storage connection lacks;
+                                           manifest in ~/.ainar/archive/RUN.json
   organize-materials [COURSE_ID…] [--dry-run]  one folder per material, records rewritten
   deck fit FILE.md [--verbose]            will each slide fit on the page
   deck check FILE.md | --document DOC     is the deck renderable: gate, plan, figures
@@ -4397,6 +4402,27 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
      * Text in full, binaries as a checksum manifest — see `src/layout.ts` for
      * why that split and not another.
      */
+    case "files": {
+      // A run's private files to a storage connection (BACKLOG E31); the rules are in `src/storage/`.
+      const code = await runFiles(
+        {
+          subcommand: rest[0] ?? "",
+          run: rest[1] ?? null,
+          connection: flag("connection") ?? null,
+          connections: flag("connections") ?? null,
+          submissions: flag("submissions-dir") ?? null,
+          archive: flag("archive-dir") ?? null,
+          dryRun: args.includes("--dry-run"),
+          json: args.includes("--json"),
+          workspaceRoot: root,
+          syncs: () => syncsOf(forRun(rest[1]!), rest[1]!),
+        },
+        { out },
+      );
+      if (code) process.exit(code);
+      break;
+    }
+
     case "archive-run": {
       const dryRun = args.includes("--dry-run");
       const bundle = onlyCourse();
