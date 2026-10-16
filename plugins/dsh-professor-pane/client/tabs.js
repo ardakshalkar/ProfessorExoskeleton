@@ -1,13 +1,17 @@
 /**
- * Where the pane's requests go and what it can show: the route prefix, the
- * revision poll that redraws on an outside write, and the tab and sub-view
- * tables.
+ * Where the pane's requests go and what it can show: the route prefix and the
+ * shared tables. What redraws on a write, the pane's or anybody's, is data.js.
  */
-
-import { React } from "./react.js";
 
 /** Kept in step with `BASE` in server/http.js by hand; there are two of them. */
 export const BASE = "/professor-pane";
+
+/**
+ * The window event course mode announces what it shows on — `{ mode, view }`,
+ * or null when it closes — so the navigator can mark that place as current.
+ * Here rather than in navigator.js because course mode is built before it.
+ */
+export const PLACE_SHOWN_EVENT = "professor-pane:place-shown";
 
 /**
  * `?session=` on every request.
@@ -22,156 +26,19 @@ export function scoped(path, sessionId) {
   return path + (path.indexOf("?") === -1 ? "?" : "&") + "session=" + encodeURIComponent(sessionId);
 }
 
-/** How often to ask whether the course model on disk has moved. */
-const REVISION_POLL_MS = 2500;
-
 /**
- * Redraw when something outside the pane writes to the workspace.
+ * The documents behind a course-mode view that has more than one.
  *
- * The pane knew about its own writes — a publication bumped `reload` — and
- * about nothing else. An agent setting a due date, a draft accepted in an
- * editor, a file edited by hand: all of them left the professor reading a
- * page that no longer matched the record, with nothing on screen to say so.
- * A course model is the sort of thing two people and a model all write to,
- * so "it changed" has to be observed rather than assumed.
+ * Until 2026-10-16 this table, and the TABS beside it, were the right
+ * column's button bar. The column is an inspector now (client/inspector.js)
+ * and its places live in course mode; Tasks is the one table course mode
+ * reads from here, since the Unpublished view keys off its last entry.
  *
- * `/api/revision` hashes the size and mtime of every YAML under `courses/`. This polls it and calls `onChange` when the answer differs
- * from the last one seen.
- *
- * Three things this deliberately does not do:
- *
- * - **It does not fire on the first answer.** The first response only
- *   establishes the baseline; treating it as a change would reload the
- *   frame once on every mount, which looks like a flicker and costs a
- *   payload.
- * - **It does not poll a hidden tab.** `visibilitychange` restarts it, and
- *   the check on becoming visible is immediate — the case where the record
- *   changed while the professor was elsewhere is exactly the case worth
- *   catching promptly.
- * - **It does not treat a failed request as a change.** A harness restart
- *   would otherwise reload the frame repeatedly while the server is down.
- */
-export function useRevisionWatch(url, onChange) {
-  const seen = React.useRef(null);
-  const changed = React.useRef(onChange);
-  changed.current = onChange;
-
-  React.useEffect(() => {
-    if (url === null) return undefined;
-    seen.current = null;
-    let live = true;
-    let timer = null;
-
-    const check = () => {
-      if (!live) return;
-      fetch(url, { headers: { accept: "application/json" } })
-        .then((response) => response.json())
-        .then((value) => {
-          if (!live || !value || typeof value.revision !== "string") return;
-          if (seen.current === null) {
-            seen.current = value.revision;
-            return;
-          }
-          if (seen.current !== value.revision) {
-            seen.current = value.revision;
-            changed.current();
-          }
-        })
-        .catch(() => {
-          // The harness restarting, or the workspace briefly unreadable.
-          // Keep the last revision and try again on the next tick.
-        });
-    };
-
-    const start = () => {
-      if (timer !== null) return;
-      timer = setInterval(check, REVISION_POLL_MS);
-    };
-    const stop = () => {
-      if (timer === null) return;
-      clearInterval(timer);
-      timer = null;
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") {
-        check();
-        start();
-      } else {
-        stop();
-      }
-    };
-
-    onVisibility();
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      live = false;
-      stop();
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [url]);
-}
-
-/**
- * The button bar, in order.
- *
- * `id` is this file's vocabulary; `view` is the path segment `index.js`
- * knows. "Course outline" is labelled as the student's view because that is
- * what the widget is — the term plan as a student reads it — and the
- * professor asking for it asked for it by that name.
- */
-export const TABS = [
-  { id: "outline", label: "Course outline", hint: "Student's view", view: "outline" },
-  { id: "students", label: "Students", hint: "The class list, by subgroup", view: "students" },
-  { id: "progress", label: "Progress", hint: "The class, by concept", view: "progress" },
-  { id: "tasks", label: "Tasks", hint: "What is waiting for you", view: "tasks" },
-  // `view: null` for Integrations' reason: it calls back, to say who a paper is.
-  { id: "scans", label: "Scans", hint: "Paper exams: who each paper is, and where the pile stands", view: null },
-  { id: "preferences", label: "Preferences", hint: "What the skills assume", view: null },
-  // Last, deliberately. It is the tab a professor opens twice a term —
-  // when a course is wired up, and when a push does not arrive — rather
-  // than the one they live in, and the five before it are all about the
-  // course itself. `view: null` for Preferences' reason: it carries a form.
-  {
-    id: "integrations",
-    label: "Integrations",
-    hint: "What this course is wired to",
-    view: null,
-  },
-];
-
-/**
- * The documents behind a tab, where a tab has more than one.
- *
- * Each entry is a real view of the run, not a filter over one payload: the
- * segmented row swaps which document the frame loads. A tab absent from this
- * table draws the single view named in `TABS`.
- *
- * The FIRST entry is the default, so it should be the one a professor opens
- * the tab expecting. `outline` leads with the weeks because that is what
- * "course outline" means to them; `tasks` leads with Pending because a thing
- * awaiting judgement outranks a thing merely drafted.
+ * Pending, then Ready, then Checklist: the order is how close a thing is to
+ * being finished. Pending is work awaiting the professor's judgement, Ready
+ * is work awaiting their approval, and Checklist is what nobody has started.
  */
 export const SUBVIEWS = {
-  // Week by week is first, and therefore the default: the term as it runs
-  // is what the tab is for. The four beside it answer "what have I got",
-  // which used to be answerable only by scrolling sixteen weeks.
-  outline: [
-    { id: "outline", label: "Week by week" },
-    { id: "grading", label: "Grading policy" },
-    { id: "assessments", label: "Assessments" },
-    { id: "slides", label: "Slides" },
-    { id: "exams", label: "Exams" },
-  ],
-  progress: [
-    { id: "progress", label: "Concepts" },
-    { id: "gradebook", label: "Gradebook" },
-  ],
-  // Pending, then Ready, then Checklist: the order is how close a thing is
-  // to being finished. Pending is work awaiting the professor's judgement,
-  // Ready is work awaiting their approval, and Checklist is what nobody has
-  // started. Pending stays the default because a thing awaiting judgement
-  // outranks a thing merely drafted, and both outrank a thing not yet
-  // written.
   tasks: [
     { id: "tasks", label: "Pending" },
     { id: "ready", label: "Ready" },
@@ -180,47 +47,7 @@ export const SUBVIEWS = {
     // marks Canvas does not have, materials changed since publishing.
     { id: "unpublished", label: "Unpublished" },
   ],
-  // No row for Integrations since 2026-10-13: it is one card per service on
-  // This course, with Accounts behind a button in its own header.
 };
-
-/** The default sub-view for a tab: the first one listed. */
-export const defaultSub = (tabId) => (SUBVIEWS[tabId] ? SUBVIEWS[tabId][0].id : null);
-
-/**
- * Tabs that draw no Record / + drafts pair.
- *
- * Not the same as "no sub-views": a tab absent from `SUBVIEWS` still gets
- * the pair, because most single-document views have a drafted half worth
- * seeing. These two do not — Preferences is not a view of a run, and the
- * class list has no drafted half: enrollments are not agent-writable and
- * carry no approval.
- *
- * Students is in this set and still draws a row: the identity pair below
- * is its own control and has nothing to do with drafts.
- *
- * Integrations is in it for Preferences' reason and one sharper one. Its
- * subject is what the run is wired to — a Canvas host, a token, a section
- * id — and none of that is drafted: `versions` is not agent-writable, so
- * there is no proposed half of an LMS linkage anywhere for a `+ drafts`
- * press to reveal.
- */
-export const NO_DRAFT_PAIR = new Set(["preferences", "students", "integrations", "scans"]);
-
-/** Tabs with no segmented row of any kind. */
-export const NO_SEGMENTED_ROW = new Set(["preferences"]);
-
-/**
- * Tabs whose document can name a student, and therefore draw the pair.
- *
- * The class list, and the inbox — where the missing-submission rows and the
- * open signals are about particular people. Nowhere else: the outline, the
- * gradebook and the concept grid are about the class, and a parameter that
- * reached them would be a parameter with nothing to do.
- */
-// Integrations for its Syncs view: "Ostanin Artym → Ostanin Artem" is a
-// decision a professor can make; "→ STUDENT-B7K2QA" is not.
-export const NAMED_TABS = new Set(["students", "tasks", "scans", "integrations"]);
 
 /**
  * Pseudonyms or real names, on the tabs that name people.

@@ -1,12 +1,12 @@
 /**
  * The browser half: the right column of the harness, as the professor's pane.
  *
- * Hand-written in the module loader's registration form rather than bundled.
- * Every client half in `node_modules/@deepseek-ai` is this same shape —
+ * The entry of the bundle `build.mjs` makes with esbuild, wrapped in the
+ * module loader's registration form. Every client half in
+ * `node_modules/@deepseek-ai` is this same shape —
  * `window.__ModuleLoader__.load({ id, factory })`, a factory that takes a
  * synchronous `require` and returns `module.exports` — so the format is the
- * loader's contract and not a private artefact of anybody's tsdown config.
- * `package.json` says why there is no build step.
+ * loader's contract, and what this module exports is what the loader gets.
  *
  * WHICH SEAT THIS IS, AND WHAT IT DISPLACES
  * -----------------------------------------
@@ -43,10 +43,13 @@
  * was given and does no arithmetic at all.
  */
 
+// The pane's stylesheet: no exports, it puts one <style> in the head as it loads.
+import "./style.js";
 import { DefenceDesk } from "./defence-desk.js";
 import { Integrations } from "./integrations.js";
 import { CourseMode } from "./materials.js";
 import { RecentMarks, SheetNotice } from "./marks.js";
+import { CourseNavigator, NavigatorReturn } from "./navigator.js";
 import { turnStep } from "./defence-turn.js";
 import { inject, OpenPaneAction, ProfessorPane } from "./pane.js";
 
@@ -138,6 +141,63 @@ function apply(ctx) {
     ),
   );
 
+  /**
+   * The left sidebar's region: the course navigator, or the stock browser.
+   *
+   * One seat or the other, never both. With the navigator on, it shadows
+   * `ui-workspace`'s WorkspaceBrowser in `sidebar.workspaces` (-1 under the
+   * default 0, the rule `details` follows above). *Folders and search* in it
+   * withdraws that registration, so the browser — still registered, never
+   * touched — renders again, and a *Course view* button goes into the
+   * sidebar's footer to bring the navigator back. See client/navigator.js.
+   */
+  const STOCK_KEY = "professor-pane:navigator-off";
+  let stock = false;
+  try {
+    stock = window.localStorage.getItem(STOCK_KEY) === "1";
+  } catch {
+    stock = false;
+  }
+  let seat = null;
+  const seatSidebar = () => {
+    if (seat !== null) seat();
+    seat = stock
+      ? ctx.slots.inject("sidebar.footer.action", () =>
+          ctx.slots.register(
+            {
+              name: "sidebar.footer.action",
+              id: "professor-navigator-return",
+              inject: () => ({ showNavigator: () => setStock(false) }),
+            },
+            NavigatorReturn,
+          ),
+        )
+      : ctx.slots.inject("sidebar.workspaces", () =>
+          ctx.slots.register(
+            {
+              name: "sidebar.workspaces",
+              priority: -1,
+              inject: () => ({
+                startSession: (workspaceId) => ctx.workspaces.startSession(workspaceId),
+                open: (sessionId) => ctx.sessions.open(sessionId),
+                showStock: () => setStock(true),
+              }),
+            },
+            CourseNavigator,
+          ),
+        );
+  };
+  const setStock = (value) => {
+    stock = value;
+    try {
+      window.localStorage.setItem(STOCK_KEY, value ? "1" : "0");
+    } catch {
+      // A private window: the switch holds until the page reloads.
+    }
+    seatSidebar();
+  };
+  seatSidebar();
+
   ctx.slots.inject("conversation.session.header.actions", () =>
     ctx.slots.register(
       {
@@ -151,18 +211,14 @@ function apply(ctx) {
   );
 }
 
-exports.apply = apply;
-exports.inject = inject;
+export { apply, inject };
 // For the tests only: the end-of-answer detector is the one piece of the
 // desk that is logic rather than wiring, and the desk itself is mounted
 // alone by `test/desk-page.mjs`, against a mock API and a synthetic voice.
-exports.turnStep = turnStep;
-exports.DefenceDesk = DefenceDesk;
+export { turnStep, DefenceDesk };
 // The same, for `test/integrations-page.mjs`: Integrations (and course mode
 // over it, with `?course=1`) against the real run, every write answered from
 // memory, and made-up names in the review list.
-exports.CourseMode = CourseMode;
-exports.Integrations = Integrations;
+export { CourseMode, Integrations };
 // And the grade sheet's notice and "Last added", against made-up marks.
-exports.SheetNotice = SheetNotice;
-exports.RecentMarks = RecentMarks;
+export { SheetNotice, RecentMarks };

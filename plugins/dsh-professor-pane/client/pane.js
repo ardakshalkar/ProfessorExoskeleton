@@ -1,32 +1,20 @@
 /**
- * The pane itself — the button bar and whichever tab is open — and the header
+ * The pane itself — the run's header and the inspector under it — and the header
  * button that opens it.
  */
 
 import { Message, useDark, useJson } from "./common.js";
 import { DefenceDesk } from "./defence-desk.js";
-import { Integrations } from "./integrations.js";
-import { GradebookPanes } from "./gradebook.js";
-import { GradebookStatus, SheetNotice, Unpublished } from "./marks.js";
-import { CourseMode, MaterialModal, materialUrl, WidgetFrame } from "./materials.js";
-import { Preferences } from "./preferences.js";
+import { Inspector } from "./inspector.js";
+import { SheetNotice } from "./marks.js";
+import { CourseMode, MaterialModal, materialUrl } from "./materials.js";
+import { PLACE_EVENT, takePendingPlace } from "./navigator.js";
 import { PublishModal } from "./publish.js";
 import { h, React } from "./react.js";
 import { GradeBoard } from "./grade-board.js";
-import { ScansModal, ScansTab } from "./scans.js";
-import {
-  BASE,
-  defaultSub,
-  DRAFT_MODES,
-  IDENTITY_MODES,
-  NAMED_TABS,
-  NO_DRAFT_PAIR,
-  NO_SEGMENTED_ROW,
-  scoped,
-  SUBVIEWS,
-  TABS,
-  useRevisionWatch,
-} from "./tabs.js";
+import { ScansModal } from "./scans.js";
+import { BASE, scoped } from "./tabs.js";
+import { AREAS, useVersion, useWorkspaceWatch, wrote } from "./data.js";
 import { BatchModal, UploadModal } from "./upload.js";
 
 // ----------------------------------------------------------------- pane
@@ -40,22 +28,10 @@ import { BatchModal, UploadModal } from "./upload.js";
  * widget's question.
  */
 export function ProfessorPane(props) {
-  const [tab, setTab] = React.useState("outline");
-  // Which sub-view each tab is showing, keyed by tab. A map rather than one
-  // piece of state per tab so that adding a tab to SUBVIEWS needs no new
-  // state — and so that leaving a tab and coming back to it remembers where
-  // the professor was, which one shared value could not do.
-  const [subViews, setSubViews] = React.useState({});
-  // Which card Integrations → This course should bring into view, from a jump
-  // elsewhere (the sheet notice, Students' "Sync from sheet"). The tick makes
-  // the same jump work twice.
+  // Which card Integrations should bring into view, from a jump elsewhere
+  // (the sheet notice, Students' "Sync from sheet"). The tick makes the same
+  // jump work twice.
   const [integrationsFocus, setIntegrationsFocus] = React.useState({ service: null, tick: 0 });
-  const focusCard = (service) => {
-    setTab("integrations");
-    setSubViews((value) => Object.assign({}, value, { integrations: "course" }));
-    setIntegrationsFocus((value) => ({ service, tick: value.tick + 1 }));
-  };
-  const subView = (tabId) => subViews[tabId] ?? defaultSub(tabId);
   // ON by default, which reverses the original decision here and is worth
   // recording rather than quietly flipping.
   //
@@ -87,10 +63,17 @@ export function ProfessorPane(props) {
   const [names, setNames] = React.useState(true);
 
 
-  // Bumped after a write, and part of the frame's key, so the documents are
-  // re-fetched. Without it the pane would go on drawing the course as it was
-  // before the approval it just performed.
-  const [reload, setReload] = React.useState(0);
+  // What changed, per area of the course and per tag (client/data.js): each
+  // reader below follows what it reads, so a write redraws only those. The
+  // course mode, the inspector and the navigator read across everything.
+  const everything = useVersion(AREAS.everything);
+  const marksVersion = useVersion(AREAS.marks);
+  const gradeVersion = useVersion(AREAS.grade);
+  const scansVersion = useVersion(AREAS.scans);
+  const deskVersion = useVersion(AREAS.files);
+  // After a write made here: `tags` for what it changed outside the course
+  // files; what it changed inside them the revision says at once.
+  const write = (tags) => wrote(props.sessionId, tags);
 
   // The publication the professor is looking at, or null.
   //
@@ -151,6 +134,28 @@ export function ProfessorPane(props) {
   // would otherwise see the value from when it was registered.
   const courseModeRef = React.useRef(false);
   courseModeRef.current = courseMode;
+  // The chat beside an open place, or not. A press that starts a turn or
+  // writes into the composer opens it, so the professor sees the answer
+  // without leaving the place; the Chat button in course mode puts it away.
+  const [chatBeside, setChatBeside] = React.useState(false);
+  // What the left sidebar last asked course mode to show — `{ mode }`,
+  // `{ view }` — numbered, so the same place pressed twice still lands.
+  const [placeRequest, setPlaceRequest] = React.useState(null);
+  const placeCount = React.useRef(0);
+  /**
+   * Open a place in course mode, from this column: `{ mode }`, or `{ view,
+   * sub }`. The column has no places of its own since the tabs went (see
+   * client/inspector.js), so every jump that used to switch a tab lands here.
+   */
+  const openPlace = (request) => {
+    placeCount.current += 1;
+    setPlaceRequest({ ...request, n: "pane-" + placeCount.current });
+    setCourseMode(true);
+  };
+  const focusCard = (service) => {
+    setIntegrationsFocus((value) => ({ service, tick: value.tick + 1 }));
+    openPlace({ view: "settings", sub: "integrations" });
+  };
   // The run on screen, for the same reason: *Start defence* is answered by
   // that handler, and the run is chosen after it was registered.
   const currentRunRef = React.useRef(null);
@@ -196,17 +201,39 @@ export function ProfessorPane(props) {
     setChosen(null);
   }, [props.sessionId]);
   const [chosen, setChosen] = React.useState(null);
+
+  // A place pressed in the course navigator (client/navigator.js). A request
+  // made before this pane mounted — a press that started a chat in another
+  // course — is taken on mount; later ones arrive as the event. Declared
+  // after the effect that clears `chosen` on a session switch, so on the
+  // mount of a new session the run the press named is the one that stays.
+  React.useEffect(() => {
+    const answer = (request) => {
+      if (!request) return;
+      if (typeof request.run === "string" && request.run) setChosen(request.run);
+      // `chat`: the place was open beside a chat the professor switched
+      // away from, and comes back the same way beside the new one.
+      if (request.chat) setChatBeside(true);
+      setPlaceRequest(request);
+      setCourseMode(true);
+    };
+    answer(takePendingPlace());
+    const onPlace = (event) => {
+      takePendingPlace();
+      answer(event.detail);
+    };
+    window.addEventListener(PLACE_EVENT, onPlace);
+    return () => window.removeEventListener(PLACE_EVENT, onPlace);
+  }, [props.sessionId]);
   const dark = useDark();
   // Re-fetched when the session changes, because a different session may be
   // a different workspace and therefore a different set of courses.
   const runs = useJson(scoped(BASE + "/api/runs", props.sessionId));
 
-  // Anything that writes to the workspace redraws the pane, whoever wrote
-  // it. `setReload` is the same counter an approval bumps, so a change
-  // arriving from outside and one made here take the identical path.
-  useRevisionWatch(scoped(BASE + "/api/revision", props.sessionId), () => {
-    setReload((count) => count + 1);
-  });
+  // Anything that writes to the course files redraws what reads them, whoever
+  // wrote it — the assistant, an editor, this pane. One watcher per session,
+  // shared with the navigator.
+  useWorkspaceWatch(props.sessionId);
 
   // Two things the widgets send up. They reach the harness as a
   // postMessage from a sandboxed frame, so the origin check is `null` — an
@@ -228,8 +255,9 @@ export function ProfessorPane(props) {
         if (typeof data.prompt !== "string" || data.prompt.trim() === "") return;
         props.ask(data.prompt);
         // Chat as a button: a press in course mode starts the turn and
-        // gets out of its way, so the professor watches it answer.
-        if (courseModeRef.current) setCourseMode(false);
+        // brings the chat in beside the place, so the professor watches it
+        // answer without losing where they were.
+        if (courseModeRef.current) setChatBeside(true);
         return;
       }
       // *Start defence*: clone the fork here, through the server, then hand
@@ -261,8 +289,8 @@ export function ProfessorPane(props) {
           ),
           { method: "POST" },
         )
-          .then(() => setReload((count) => count + 1))
-          .catch(() => setReload((count) => count + 1));
+          .then(() => write(["defence"]))
+          .catch(() => write(["defence"]));
         return;
       }
       // A fork the student brought in person (`defence fork`). A link the
@@ -285,14 +313,14 @@ export function ProfessorPane(props) {
         )
           .then((response) => response.json())
           .then((result) => {
-            setReload((count) => count + 1);
+            write(["defence"]);
             if (!result.ok) {
               window.alert(String(result.error || result.output || "the defence could not be started").trim().split("\n").slice(-2).join(" "));
               return;
             }
             setDesk({ assessment: data.assessment, student: data.student });
           })
-          .catch(() => setReload((count) => count + 1));
+          .catch(() => write(["defence"]));
         return;
       }
       // *Find forks*: the starter's public forks, looked up on GitHub by the
@@ -313,9 +341,9 @@ export function ProfessorPane(props) {
             if (!result.ok) {
               window.alert(String(result.error || result.output || "the forks could not be looked up").trim().split("\n").slice(-2).join(" "));
             }
-            setReload((count) => count + 1);
+            write(["files", "defence"]);
           })
-          .catch(() => setReload((count) => count + 1));
+          .catch(() => write(["files", "defence"]));
         return;
       }
       if (data.kind === "defence-fork") {
@@ -324,7 +352,7 @@ export function ProfessorPane(props) {
         if (!run || !id.test(String(data.assessment)) || !id.test(String(data.student))) return;
         if (typeof data.url !== "string" || !/^https:\/\/\S+$/.test(data.url.trim())) {
           window.alert("A fork link starts with https://");
-          setReload((count) => count + 1);
+          write(["defence"]);
           return;
         }
         fetch(
@@ -343,9 +371,9 @@ export function ProfessorPane(props) {
               const said = String(result.error || result.output || "the link was not saved").trim().split("\n").slice(-2).join(" ");
               window.alert(said);
             }
-            setReload((count) => count + 1);
+            write(["defence"]);
           })
-          .catch(() => setReload((count) => count + 1));
+          .catch(() => write(["defence"]));
         return;
       }
       // One rubric criterion checked at the defence (`defence mark --criterion`):
@@ -367,8 +395,8 @@ export function ProfessorPane(props) {
           ),
           { method: "POST" },
         )
-          .then(() => setReload((count) => count + 1))
-          .catch(() => setReload((count) => count + 1));
+          .then(() => write(["defence"]))
+          .catch(() => write(["defence"]));
         return;
       }
       if (data.kind === "defence") {
@@ -386,7 +414,7 @@ export function ProfessorPane(props) {
         )
           .then((response) => response.json())
           .then((result) => {
-            setReload((count) => count + 1);
+            write(["defence"]);
             if (result.ok && result.ask) {
               props.ask(result.ask);
               return;
@@ -397,29 +425,10 @@ export function ProfessorPane(props) {
                 " — the clone failed: " + said,
             );
           })
-          .catch(() => setReload((count) => count + 1));
+          .catch(() => write(["defence"]));
         return;
       }
-      // Planning's drag and its form: a piece of graded work's two dates,
-      // written into its record by the server. The redraw is the answer; a
-      // refusal is said in its own words, as the other writes here say it.
-      if (data.kind === "dates") {
-        const run = currentRunRef.current;
-        if (!run || !/^[A-Z0-9][A-Z0-9-]*$/.test(String(data.assessment))) return;
-        const stamp = (value) => (typeof value === "string" ? value : "");
-        fetch(scoped(BASE + "/api/plan/dates?run=" + encodeURIComponent(run), props.sessionId), {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ assessment: data.assessment, opens_at: stamp(data.opens_at), due_at: stamp(data.due_at) }),
-        })
-          .then((response) => response.json())
-          .then((result) => {
-            if (result.error) window.alert(String(result.error));
-            setReload((count) => count + 1);
-          })
-          .catch(() => setReload((count) => count + 1));
-        return;
-      }
+      // Planning writes its own dates now (client/course/planning.jsx).
       // From an assessment chip in course mode: the Grade view, or the Scans
       // tab as a window on that pile. Each opens over course mode, which stays.
       if (data.kind === "grade" || data.kind === "scans") {
@@ -433,7 +442,6 @@ export function ProfessorPane(props) {
       // is read directly or brought in as a downloaded file.
       if (data.kind === "syncs") {
         focusCard("sheets");
-        if (courseModeRef.current) setCourseMode(false);
         return;
       }
       if (data.kind === "publish") {
@@ -558,28 +566,25 @@ export function ProfessorPane(props) {
         );
         // Publishing can write `extensions.github` back onto the record, so
         // the frames are re-fetched for the same reason approval re-fetches.
-        if (confirm && result.ok) setReload((value) => value + 1);
+        if (confirm && result.ok) write([]);
       })
       .catch((error) =>
         setPublishing((state) => state && { ...state, phase: "error", text: String(error) }),
       );
   };
 
+  // A press puts words into the composer; under course mode the composer is
+  // covered unless the chat is beside the place, so bring it in, as an
+  // `ask` does.
+  const mentionAndShow = props.mention && ((text) => {
+    const written = props.mention(text);
+    if (written && courseModeRef.current) setChatBeside(true);
+    return written;
+  });
+
   const body = () => {
     if (runs.phase === "loading") return h(Message, null, "Reading the workspace…");
     if (runs.value.error) return h(Message, { error: true }, runs.value.error);
-    if (tab === "preferences") {
-      return h(Preferences, {
-        courseId: current ? current.courseId : "",
-        term: current ? current.term : "",
-        sessionId: props.sessionId,
-      });
-    }
-    // Integrations is NOT checked here beside Preferences, and the
-    // difference is the point: Preferences is not a view of a run and draws
-    // without one, while everything on Integrations hangs off the run
-    // record. With no offering to read there is nothing for it to draw, so
-    // it falls through to the sentence below, which is the accurate one.
     if (current === null) {
       // Not an empty state. A course whose `runs` came back empty is a
       // course the loader read and found no offering in, and the pane says
@@ -595,112 +600,14 @@ export function ProfessorPane(props) {
             "Run `python -m ainar validate` for the specifics.",
       );
     }
-    if (tab === "scans") {
-      return h(ScansTab, {
-        runId: current.runId,
-        sessionId: props.sessionId,
-        names: names,
-        ask: props.ask,
-        // A placement writes a submission into the course, which other tabs draw.
-        onWrite: () => setReload((value) => value + 1),
-        revision: reload,
-        key: current.runId,
-      });
-    }
-    if (tab === "integrations") {
-      return h(Integrations, {
-        runId: current.runId,
-        subView: subView(tab),
-        sessionId: props.sessionId,
-        // A Save writes the run record, which every other tab is drawing.
-        // The same counter an approval bumps, so a change made here and one
-        // arriving from outside take the identical path.
-        onWrite: () => setReload((value) => value + 1),
-        // Passed as a prop rather than put in the `key`, which is the
-        // opposite of what every widget view does here and is deliberate.
-        // A bumped key REMOUNTS, and this component holds something a
-        // remount would throw away: the sections fetched from Canvas. The
-        // professor presses Fetch, ticks two sections, presses Save — and a
-        // remount at that moment would empty the list they had just used
-        // and make them spend another request to get it back. The component
-        // puts this in its own fetch URL instead, so the record is re-read
-        // and the catalogue survives.
-        revision: reload,
-        names: names,
-        ask: props.ask,
-        focus: integrationsFocus,
-        key: current.runId,
-      });
-    }
-    if (tab === "tasks" && subView(tab) === "unpublished") {
-      return h(Unpublished, {
-        runId: current.runId,
-        sessionId: props.sessionId,
-        revision: reload,
-        onWrite: () => setReload((value) => value + 1),
-        openPublish: openPublish,
-        ask: props.ask,
-        names: names,
-        key: current.runId,
-      });
-    }
-    const view = SUBVIEWS[tab] ? subView(tab) : TABS.find((t) => t.id === tab).view;
-    const frame = h(WidgetFrame, {
-      view: view,
+    return h(Inspector, {
       runId: current.runId,
-      dark: dark,
-      drafts: drafts,
-      // Only the class list resolves identities, so only it is ever asked
-      // to. A `names` state left on while the professor moves to the
-      // gradebook must not quietly name people there too.
-      names: NAMED_TABS.has(tab) && names,
       sessionId: props.sessionId,
-      title: TABS.find((t) => t.id === tab).label,
-      // Run, view, theme, draft mode and identity mode in the key:
-      // switching any of them replaces the frame rather than leaving a
-      // document holding a payload for a question the professor is no
-      // longer asking. Identity belongs here for a sharper reason than the
-      // others — a frame kept across the switch back to Pseudonyms would go
-      // on displaying the names it already had.
-      key:
-        view +
-        "|" +
-        current.runId +
-        "|" +
-        (tab === "students" && names ? "n" : "p") +
-        "|" +
-        (dark ? "d" : "l") +
-        "|" +
-        (drafts ? "m" : "r") +
-        "|" +
-        reload,
+      revision: everything,
+      mention: mentionAndShow,
+      openPlace: openPlace,
+      key: current.runId,
     });
-    if (tab === "progress" && view === "gradebook") {
-      return h(
-        React.Fragment,
-        null,
-        h(GradebookStatus, {
-          runId: current.runId,
-          sessionId: props.sessionId,
-          revision: reload,
-          key: "status|" + current.runId,
-          names: names,
-          ask: props.ask,
-          onWrite: () => setReload((value) => value + 1),
-        }),
-        h(GradebookPanes, {
-          runId: current.runId,
-          sessionId: props.sessionId,
-          revision: reload,
-          names: names,
-          ask: props.ask,
-          key: "panes|" + current.runId,
-          onWrite: () => setReload((value) => value + 1),
-        }),
-        frame,
-      );
-    }
-    return frame;
   };
 
   return h(
@@ -713,8 +620,9 @@ export function ProfessorPane(props) {
         "div",
         { className: "pp-titlerow" },
         h("div", { className: "pp-title" }, current ? current.title : "Course"),
-        // The term plan as the page, over the harness. Beside Publish
-        // because, like it, it is about the run rather than about the tab.
+        // The course's places, over the conversation: the way in when the
+        // course navigator is not in the sidebar. Beside Publish because,
+        // like it, it is about the run rather than about this column.
         current
           ? h(
               "button",
@@ -726,7 +634,7 @@ export function ProfessorPane(props) {
                   "to have the assistant fill it; Esc returns to the chat.",
                 onClick: () => setCourseMode(true),
               },
-              "Course mode",
+              "Open course",
             )
           : null,
         // Publishing is not a tab and not a sub-view, and putting it here
@@ -808,108 +716,16 @@ export function ProfessorPane(props) {
             ),
           )
         : null,
-      h(
-        "div",
-        { className: "pp-tabs", role: "tablist" },
-        TABS.map((entry) =>
-          h(
-            "button",
-            {
-              type: "button",
-              role: "tab",
-              className: "pp-tab",
-              "aria-selected": tab === entry.id,
-              // The label is the accessible name and the hint is only the
-              // hover text. A bare `title` would become the name instead,
-              // which reads as "Resolved, read-only" in a screen reader
-              // where the button says "Preferences".
-              "aria-label": entry.label,
-              title: entry.hint,
-              onClick: () => setTab(entry.id),
-              key: entry.id,
-            },
-            entry.label,
-          ),
-        ),
-      ),
     ),
-    // The segmented row: which document, which halves of the course it is
-    // computed over, and — on the class list only — whether people are
-    // named. Preferences has none of it; it is not a view of a run.
-    //
-    // Students gets no Record / + drafts pair, because enrollments are not
-    // agent-writable: there is no drafted class list and never will be, and a pair that changed nothing would be a control implying
-    // an answer it does not have. It gets the identity pair instead.
-    NO_SEGMENTED_ROW.has(tab)
-      ? null
-      : h(
-          "div",
-          { className: "pp-seg" },
-          SUBVIEWS[tab]
-            ? SUBVIEWS[tab].map((entry) =>
-                h(
-                  "button",
-                  {
-                    type: "button",
-                    className: "pp-segbtn",
-                    "aria-pressed": subView(tab) === entry.id,
-                    onClick: () =>
-                      setSubViews((current) =>
-                        Object.assign({}, current, { [tab]: entry.id }),
-                      ),
-                    key: entry.id,
-                  },
-                  entry.label,
-                ),
-              )
-            : null,
-          h("span", { className: "pp-segspacer" }),
-          NO_DRAFT_PAIR.has(tab)
-            ? null
-            : DRAFT_MODES.map((entry) =>
-                h(
-                  "button",
-                  {
-                    type: "button",
-                    className: "pp-segbtn",
-                    "aria-pressed": drafts === entry.drafts,
-                    title: entry.hint,
-                    onClick: () => setDrafts(entry.drafts),
-                    key: entry.label,
-                  },
-                  entry.label,
-                ),
-              ),
-          NAMED_TABS.has(tab)
-            ? IDENTITY_MODES.map((entry) =>
-                h(
-                  "button",
-                  {
-                    type: "button",
-                    className:
-                      "pp-segbtn" + (entry.names && names ? " pp-segbtn-warn" : ""),
-                    "aria-pressed": names === entry.names,
-                    title: entry.hint,
-                    onClick: () => setNames(entry.names),
-                    key: entry.label,
-                  },
-                  entry.label,
-                ),
-              )
-            : null,
-        ),
     // Marks a grade-sheet sync brought in since this browser last looked,
-    // whoever ran it. Over every tab, since a sync is news wherever one is.
+    // whoever ran it. Above the inspector, since a sync is news wherever one is.
     current
       ? h(SheetNotice, {
           runId: current.runId,
           sessionId: props.sessionId,
-          revision: reload,
+          revision: marksVersion,
           key: "notice|" + current.runId,
-          onOpen: () => {
-            setTab("progress");
-            setSubViews((value) => Object.assign({}, value, { progress: "gradebook" }));
-          },
+          onOpen: () => openPlace({ view: "gradebook" }),
           onSync: () => {
             focusCard("sheets");
           },
@@ -931,11 +747,11 @@ export function ProfessorPane(props) {
           runId: current.runId,
           start: current.start,
           end: current.end,
+          request: placeRequest,
           sessionId: props.sessionId,
           dark: dark,
           drafts: drafts,
           setDrafts: setDrafts,
-          reload: reload,
           covered:
             material !== null || publishing !== null || uploading || batch ||
             desk !== null || grading !== null || scansPile !== null,
@@ -950,14 +766,20 @@ export function ProfessorPane(props) {
           setNames: setNames,
           ask: props.ask,
           openPublish: openPublish,
-          onWrite: () => setReload((value) => value + 1),
-          tabs: TABS,
-          onJump: (id) => {
-            setTab(id);
+          // Each view inside names what its own writes changed.
+          wrote: write,
+          // For Course settings: Preferences is per course and term, and
+          // Integrations scrolls to the card a jump named.
+          courseId: current.courseId,
+          term: current.term,
+          integrationsFocus: integrationsFocus,
+          chat: chatBeside,
+          setChat: setChatBeside,
+          onClose: () => {
             setCourseMode(false);
-            if (props.openDetails) props.openDetails();
+            setPlaceRequest(null);
+            setChatBeside(false);
           },
-          onClose: () => setCourseMode(false),
         })
       : null,
     desk && current
@@ -967,7 +789,7 @@ export function ProfessorPane(props) {
           assessment: desk.assessment,
           student: desk.student,
           ask: props.ask,
-          reload: reload,
+          reload: deskVersion,
           onClose: () => setDesk(null),
         })
       : null,
@@ -978,9 +800,9 @@ export function ProfessorPane(props) {
           assessmentId: grading.assessment,
           title: grading.label,
           names: names,
-          revision: reload,
+          revision: gradeVersion,
           ask: props.ask,
-          onWrite: () => setReload((value) => value + 1),
+          onWrite: () => write(["grading"]),
           onClose: () => setGrading(null),
         })
       : null,
@@ -990,9 +812,9 @@ export function ProfessorPane(props) {
           sessionId: props.sessionId,
           pile: scansPile,
           names: names,
-          revision: reload,
+          revision: scansVersion,
           ask: props.ask,
-          onWrite: () => setReload((value) => value + 1),
+          onWrite: () => write(["scans", "files"]),
           onClose: () => setScansPile(null),
         })
       : null,
@@ -1020,13 +842,9 @@ export function ProfessorPane(props) {
           format: material.format,
           papers: material.papers,
           // A draft written under course mode's veil is a draft nobody sees:
-          // the mention lands in the composer, so get out of its way, as an
-          // `ask` from the page does.
-          mention: props.mention && ((text) => {
-            const written = props.mention(text);
-            if (written) setCourseMode(false);
-            return written;
-          }),
+          // the mention lands in the composer, so the chat comes in beside
+          // the place, as for an `ask` from the page.
+          mention: mentionAndShow,
           onClose: () => setMaterial(null),
         }),
   );
@@ -1038,7 +856,7 @@ export function ProfessorPane(props) {
  * `layout` for the open/close verbs, `slots` for the two seats, `sessions`
  * to resolve the session a widget's question should be asked in.
  */
-export const inject = ["slots", "layout", "sessions", "conversation"];
+export const inject = ["slots", "layout", "sessions", "conversation", "workspaces"];
 
 /**
  * The opener.

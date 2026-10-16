@@ -13,7 +13,7 @@
  * a second copy.
  */
 const CSS_ID = "dsh-professor-pane/pane.css";
-const CSS = `
+const PANE_CSS = `
 .pp-root{display:flex;flex-direction:column;height:100%;min-width:0;
   background:var(--dsw-alias-bg-l1,transparent);color:var(--dsw-alias-label-primary,inherit)}
 .pp-head{flex:none;padding:10px 12px 0;border-bottom:1px solid var(--dsw-alias-border-l2,#e3e3e6)}
@@ -506,11 +506,28 @@ button.pp-modallink:hover{color:var(--dsw-alias-label-primary,#1a1a1a)}
 .pp-modalpanelabel{flex:none;font-size:11px;font-weight:600;padding:4px 10px;
   color:var(--dsw-alias-label-tertiary,#6b6b6b)}
 @media (max-width:720px){.pp-modalbody{flex-direction:column}}
-/* Course mode: the term plan as the page, over the harness.
+/* Course mode: the place is the page, from the navigator to the window's edge.
    One layer under the material overlay (4000), because a deck opened FROM
-   the term plan must land on top of it, and narrower margins than a deck,
-   because three columns of sixteen weeks want the width. */
-.pp-veil.pp-coursemode{z-index:3900;padding:14px clamp(10px,2vw,28px) 16px}
+   the term plan must land on top of it. No margin, no dimmed backdrop, no
+   card: it is not a dialog over the chat but what the centre shows, and a
+   sixteen-week grid or a gradebook wants every pixel. */
+.pp-veil.pp-coursemode{z-index:3900;padding:0;background:var(--dsw-alias-bg-l1,#fff)}
+.pp-coursemode > .pp-modal{border:0;border-radius:0;box-shadow:none}
+/* With the chat beside it: a rule between the two, the chat to the right. */
+.pp-coursemode.pp-beside{border-right:1px solid var(--dsw-alias-border-l2,#e3e3e6)}
+/* Too narrow for both: the place steps aside, mounted, and a pill brings it back. */
+.pp-coursemode.pp-away{visibility:hidden;pointer-events:none}
+/* At the top, under the chat's header: the bottom belongs to the composer. */
+.pp-backpill{position:fixed;z-index:3900;right:12px;top:84px;
+  min-height:32px;padding:0 16px;box-shadow:0 4px 16px rgba(0,0,0,.18)}
+/* The shell's own conversation column moved into a strip at the right (see
+   useChatBeside in client/materials.js): the sidebar's track, the track the
+   place covers, then the chat. !important because AppFrame writes its widths
+   inline; the attribute comes off as soon as the chat is put away. */
+[data-pp-split]{grid-template-columns:var(--pp-side,280px) minmax(0,1fr) var(--pp-chat,440px)!important}
+[data-pp-split] > [data-pp-col=centre]{grid-column:3!important;grid-row:1!important;min-width:0}
+[data-pp-split] > [data-pp-col=details]{grid-column:2!important;grid-row:1!important;visibility:hidden}
+[data-pp-split] > [data-pp-col=handle]{display:none!important}
 .pp-coursebody{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
 /* A course-wide view (Students, Gradebook, Tasks) over the weeks, which
    stay mounted beneath so they come back where they were left. */
@@ -528,7 +545,7 @@ button.pp-modallink:hover{color:var(--dsw-alias-label-primary,#1a1a1a)}
 .pp-coursebody .pp-frame{background:transparent}
 .pp-coursehead{flex-wrap:wrap}
 /* The run picker's look, at a header's size: one control among the buttons. */
-.pp-coursehead .pp-jump{width:auto;margin:0;flex:none}
+.pp-coursehead .pp-modaltitle{flex:none;max-width:240px;margin-right:6px}
 .pp-coursehead label{display:inline-flex;gap:5px;align-items:center;font-size:11px;
   color:var(--dsw-alias-label-secondary,#555);cursor:pointer}
 /* The publish dialog's body. Unlike the material modal there is no frame to
@@ -1142,6 +1159,63 @@ a.pp-syncbtn,label.pp-syncbtn{text-decoration:none}
 .pp-gbcompose{flex:none;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-top:1px solid var(--dsw-alias-border-l2,#e3e3e6)}
 .pp-gbask{width:100%;box-sizing:border-box;resize:vertical;min-height:54px}
 @media (max-width:1100px){.pp-gbassist{flex:1 1 auto;max-width:none}}
+
+/* The course navigator: the left sidebar's workspace region. */
+.pp-nav{display:flex;flex-direction:column;min-height:0;height:100%;font-size:13px;color:var(--dsw-alias-label-primary,#111)}
+.pp-nav-scroll{flex:1 1 auto;min-height:0;overflow-y:auto;padding:0 4px 8px 0}
+.pp-nav-course{position:relative;display:flex;flex-direction:column;gap:3px;width:100%;box-sizing:border-box;text-align:left;font:inherit;color:inherit;
+  padding:8px 10px;border-radius:10px;cursor:pointer;background:var(--dsw-alias-bg-l1,#fff);border:1px solid var(--dsw-alias-border-l2,#e3e3e6)}
+.pp-nav-course:hover{border-color:var(--dsw-alias-border-l3,#c9c9ce)}
+.pp-nav-coursetitle{display:flex;align-items:center;gap:6px;font-weight:600;font-size:13.5px}
+.pp-nav-coursetitle span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-nav-coursesub{font-size:11.5px;color:var(--dsw-alias-label-secondary,#444)}
+.pp-nav-bar{height:3px;border-radius:2px;background:var(--dsw-alias-fill-secondary,#f2f2f4);margin-top:4px;overflow:hidden}
+.pp-nav-bar i{display:block;height:3px;background:#2f6fd6;border-radius:2px}
+.pp-nav-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;padding:4px;border-radius:10px;
+  background:var(--dsw-alias-bg-l1,#fff);border:1px solid var(--dsw-alias-border-l3,#c9c9ce);box-shadow:0 8px 24px rgba(0,0,0,.12)}
+.pp-nav-label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#888);margin:14px 6px 4px}
+.pp-nav-label span{flex:1}
+.pp-nav-row{display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;text-align:left;font:inherit;color:inherit;
+  background:0 0;border:0;border-radius:8px;padding:6px 8px;cursor:pointer;min-width:0}
+.pp-nav-row:hover{background:var(--dsw-alias-fill-secondary,#f2f2f4)}
+.pp-nav-row[aria-current=true]{background:var(--dsw-alias-fill-secondary,#f2f2f4);font-weight:600}
+.pp-nav-row svg{flex:none;color:var(--dsw-alias-label-secondary,#444)}
+.pp-nav-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-nav-meta{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary,#888)}
+.pp-nav-badge{flex:none;font-size:11px;padding:1px 7px;border-radius:8px;background:rgba(214,140,30,.16);color:#9a5b00}
+body[data-ds-dark-theme] .pp-nav-badge{color:#f0b45c}
+.pp-nav-week{display:flex;flex-direction:column;gap:1px;padding:2px 0}
+.pp-nav-line{display:flex;align-items:baseline;gap:6px;padding:3px 8px;font-size:12px;min-width:0}
+.pp-nav-line .pp-nav-text{color:var(--dsw-alias-label-primary,#111)}
+.pp-nav-quiet{color:var(--dsw-alias-label-tertiary,#888);font-size:12px;padding:3px 8px}
+.pp-nav-icon{flex:none;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:0;background:0 0;
+  color:var(--dsw-alias-label-secondary,#444);cursor:pointer;padding:0}
+.pp-nav-icon:hover{background:var(--dsw-alias-fill-secondary,#f2f2f4)}
+.pp-nav-dot{flex:none;width:6px;height:6px;border-radius:50%;background:#2f6fd6}
+.pp-nav-foot{flex:none;border-top:1px solid var(--dsw-alias-border-l2,#e3e3e6);padding-top:6px;margin-top:4px}
+.pp-nav-rail{display:flex;flex-direction:column;align-items:center;gap:4px;padding-top:4px}
+.pp-nav-rail .pp-nav-icon{width:36px;height:36px;border-radius:8px;position:relative}
+.pp-nav-mono{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:11px;
+  background:var(--dsw-alias-fill-secondary,#f2f2f4);margin-bottom:6px;cursor:pointer;border:0;color:inherit}
+.pp-nav-pip{position:absolute;top:5px;right:5px;width:7px;height:7px;border-radius:50%;background:#d68c1e}
+.pp-nav-rail .pp-nav-icon[aria-current=true]{background:var(--dsw-alias-fill-secondary,#f2f2f4);color:var(--dsw-alias-label-primary,#111)}
+
+/* The right column as an inspector: focus, waiting, recent changes. */
+.pp-insp{flex:1;min-height:0;overflow-y:auto;padding:4px 8px 24px;font-size:13px;color:var(--dsw-alias-label-primary,#111)}
+.pp-insp-section{padding:6px 0 4px}
+.pp-insp-section+.pp-insp-section{border-top:1px solid var(--dsw-alias-border-l2,#e3e3e6);margin-top:6px}
+.pp-insp-label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#888);margin:6px 4px 4px}
+.pp-insp-label span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-insp-line{display:flex;align-items:baseline;gap:6px;flex:1;min-width:0;width:100%;box-sizing:border-box;text-align:left;font:inherit;font-size:12.5px;color:inherit;
+  background:0 0;border:0;border-radius:7px;padding:5px 6px;cursor:pointer}
+.pp-insp-line:hover{background:var(--dsw-alias-fill-secondary,#f2f2f4)}
+.pp-insp-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp-insp-meta{flex:none;font-size:11px;color:var(--dsw-alias-label-tertiary,#888)}
+.pp-insp-quiet{color:var(--dsw-alias-label-tertiary,#888);font-size:12px;padding:3px 6px}
+.pp-insp-change{display:flex;align-items:center;gap:2px;min-width:0}
+.pp-insp-act{flex:none;font:inherit;font-size:11px;padding:2px 8px;border-radius:6px;cursor:pointer;color:var(--dsw-alias-label-secondary,#444);
+  background:0 0;border:1px solid var(--dsw-alias-border-l2,#e3e3e6)}
+.pp-insp-act:hover{border-color:var(--dsw-alias-border-l3,#c9c9ce)}
 `;
 
 if (
@@ -1151,6 +1225,6 @@ if (
   const tag = document.createElement("style");
   tag.dataset.plugin = "dsh-professor-pane";
   tag.dataset.pluginCss = CSS_ID;
-  tag.textContent = CSS;
+  tag.textContent = PANE_CSS;
   document.head.appendChild(tag);
 }

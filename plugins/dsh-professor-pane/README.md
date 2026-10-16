@@ -1,27 +1,49 @@
 # dsh-professor-pane
 
-The right column of the DeepSeek Harness, as the professor's visualization pane.
+The professor's course, in three parts of the DeepSeek Harness (since 2026-10-16):
 
-Six buttons across the top of it — **Course outline**, **Students**,
-**Progress**, **Tasks**, **Preferences**, **Integrations** — and under most of
-them a segmented row of sub-views. The header names the run and its term dates,
-and offers a picker when the workspace holds more than one offering.
+* **Left — where.** The course navigator takes the sidebar's workspace
+  region: the course and its week, this week's meetings and deadlines, the
+  course's places (**Weeks**, **Tasks**, **Students**, **Gradebook**,
+  **Concepts**, **Materials**, **Files**), this course's chats, and **Course
+  settings** at the foot. *Folders and search* hands the seat back to the
+  stock browser. See `client/navigator.js`.
+* **Centre — the work.** One thing at a time: the chat, or a place.
+* **Right — whatever the centre is not.** Beside a chat, the inspector: what
+  is waiting (marks, drafts by kind, weeks with gaps) and the records changed
+  last, each a press into the composer or into its place. Its header names the
+  run, with **Open course**, **Publish** and **Upload**. See
+  `client/inspector.js` and `server/inspector.js` (`/api/recent`). The week is
+  the navigator's *This week*, not drawn twice. Beside a place, the chat.
 
-| Button | What it draws | Where it comes from |
+Since 2026-10-16 (late), a place is the page: it runs from the navigator to
+the window's right edge with no margin or card, and covers the inspector,
+which has nothing to say beside the place that draws it. **Chat** in its
+header brings the conversation in as a strip at the right — the shell's own
+column, moved, not a copy (`useChatBeside` in `client/materials.js`) — and
+any press that starts a turn or writes into the composer does the same rather
+than closing the place. Opening another chat from the navigator keeps the
+place open beside it. On a window too narrow for both (under about 560px of
+place), the place steps aside for the chat and a pill at the top brings it
+back.
+
+The places, as course mode draws them:
+
+| Place | What it draws | Where it comes from |
 | --- | --- | --- |
-| Course outline | The term plan a student reads: outcomes, the assessment table with declared weights, then week by week with each week's module, meetings and deadlines. Every piece of graded work carries a link to the brief students read, or says it has none — and every week says what it is still waiting for | `course_outline` |
-| Course outline · Grading policy | With a `grading_scheme` on the run, how the grade is built: one bar of the whole grade, a segment per block (ВСК1 / ВСК2 / Final at Narxoz) split by kind of work; then a card per block — its weight against what its members add up to, the kinds of work with count and per-item share, each assessment with its date and a tick once marks are in, the dates the block spans, and whether each Canvas course has the block's assignment group mapped; then anything counting in no block. The written policy and the run's facts follow. Without a scheme, the flat list of weights and their total | the run's `grading_scheme`, its assessments, `gradebook` for which have marks (`server/grading-view.js`) |
+| Materials · Student's outline | The term plan a student reads: outcomes, the assessment table with declared weights, then week by week with each week's module, meetings and deadlines. Every piece of graded work carries a link to the brief students read, or says it has none — and every week says what it is still waiting for | `course_outline` |
+| Materials · Grading policy | With a `grading_scheme` on the run, how the grade is built: one bar of the whole grade, a segment per block (ВСК1 / ВСК2 / Final at Narxoz) split by kind of work; then a card per block — its weight against what its members add up to, the kinds of work with count and per-item share, each assessment with its date and a tick once marks are in, the dates the block spans, and whether each Canvas course has the block's assignment group mapped; then anything counting in no block. The written policy and the run's facts follow. Without a scheme, the flat list of weights and their total | the run's `grading_scheme`, its assessments, `gradebook` for which have marks (`server/grading-view.js`) |
 | Students | The class list by subgroup, named or pseudonymous, with each student's marks so far, and under each row what they actually handed in. A submission with a link gets **repository** and **Start defence**: the pane clones the fork pinned to the hand-in, then sends `/defend-submission` so the session's model drafts the questions, which are drawn there as drafts. **Open defence desk** opens them over the harness, where each answer is recorded, kept and transcribed through the `transcription` connection, and **Follow-up question** asks the session for one more | the enrollments, `gradebook` for the marks, the run's submissions and item responses, and for a defence `pin.yaml` in the submissions folder and `output/<RUN>/defence/` |
-| Progress · Concepts | Concepts in teaching order against students by pseudonym, with the mean proportion of marks earned on evidence tagged with each | `class_progress` |
-| Progress · Gradebook | One score per student per assessment, from approved decisions only, with the rows that must not be exported and the reason for each. Above it, one line per assessment something was handed in for: how many are graded, and how many of those marks Canvas has | `gradebook`; the line is `/api/unpublished` |
+| Concepts | Concepts in teaching order against students by pseudonym, with the mean proportion of marks earned on evidence tagged with each | `class_progress` |
+| Gradebook | One score per student per assessment, from approved decisions only, with the rows that must not be exported and the reason for each. Above it, one line per assessment something was handed in for: how many are graded, and how many of those marks Canvas has | `gradebook`; the line is `/api/unpublished` |
 | Tasks | Work with no date and a button that sets one, grades awaiting approval, outstanding submissions, open signals, interventions | `action_inbox` |
 | Tasks · Unpublished | What the course holds that has not gone out: marks not in Canvas (and whether a Canvas assignment exists for them), materials changed since they were published, and drafts a publication leaves out — each with the press that sends it | `/api/unpublished` (`server/unpublished.js`) |
-| Preferences | The DataLayer preference layers, each with its own file path and its own values | the preference files |
-| Integrations | What this run is wired to outside the workspace, and what it is not: the gradebook target, the Canvas course and host, the spreadsheet, which credentials are present, and which Canvas section feeds which subgroup | the run record, `lms.toml`, `connections.json`, the environment |
+| Course settings · Preferences | The DataLayer preference layers, each with its own file path and its own values | the preference files |
+| Course settings · Integrations | What this run is wired to outside the workspace, and what it is not: the gradebook target, the Canvas course and host, the spreadsheet, which credentials are present, and which Canvas section feeds which subgroup | the run record, `lms.toml`, `connections.json`, the environment |
 
 ## Course mode
 
-**Course mode**, beside Publish in the header, opens the whole term over the
+**Open course** in the header, or any place in the navigator, opens the term over the
 harness: one grid, week 1 to week N, in three columns — **Lecture** (each
 meeting with its own materials, the deck first), **Graded work** (one column,
 the type on the chip and the weight in bold) and **Outcomes** (what the week's
@@ -32,8 +54,8 @@ four of [`COURSE-MODE.md`](COURSE-MODE.md), designed in
 Every hole on it is a press that names what it starts — *Draft deck*, *Plan
 module*, *Check date*, *Set weight*, *Write brief*, *Set dates* — and sends a
 prompt naming the week, the module and the records into the open session. The
-overlay then closes, so the professor lands on the turn they started: the
-conversation is underneath, not replaced, which is the "chat as a button" half.
+chat then comes in beside the place, so the professor watches the turn they
+started without losing where they were, which is the "chat as a button" half.
 Holes are ranked by the payload's `weeks[].urgency` — this week and next
 filled, later outlined, weeks already taught grey — and the strip counts them
 the same way from `totals.gaps_by_urgency`. Runs of two or more unplanned weeks
@@ -59,8 +81,8 @@ otherwise:
 
 It shares the pane's Record / + drafts state, and adds **Preview as student**:
 the record alone with no hole drawn, which is what `ainar page` publishes.
-Escape, the backdrop or × closes it; a deck opened from it lands on top of it
-and closes first.
+Escape or × closes it (Escape typed in the chat beside it is the chat's); a
+deck opened from it lands on top of it and closes first.
 
 Why a page of the pane's own rather than the widget: the widget is one column
 by construction — it is what ChatGPT and Claude Desktop draw beside a reply,
@@ -68,6 +90,40 @@ and what the public page renders — and the layout declares no full-width seat,
 so this takes the material overlay's idiom. `server/course-mode.js` draws it on
 the host, from the same payload with the same material links, into the same
 sandboxed frame, sending the same two messages (`ask`, `view`).
+
+## The course navigator
+
+The left sidebar's region between New Session and Settings is the course, not
+the folder tree. From the top:
+
+| Part | Shows | Opens |
+| --- | --- | --- |
+| Course block | the run the open chat stands in: title, code, term, *week N of M* | a menu of the other registered folders; picking one starts a chat there |
+| This week | the current week's module, its meetings (*no date*, *no deck* when missing) and what falls due; with nothing due, when the next thing is | course mode on **Teaching** |
+| Course | Weeks (with the count of weeks that have a gap), Tasks (with the count of suggested marks waiting), Students, Gradebook, Files | course mode on **Planning**, or that course-wide view |
+| Chats | this course's chats only, newest first, six until *All N chats* | the chat; **+** starts a new one here |
+| Foot | Integrations · Folders and search | course mode's Integrations · the stock browser |
+
+Every figure is from `/api/navigator` (`server/navigator.js`), which picks
+fields out of the outline over the record and the inbox over the whole course;
+it adds nothing up.
+
+It takes the `sidebar.workspaces` seat at priority -1, shadowing
+`ui-workspace`'s WorkspaceBrowser the way the pane shadows `details`. The
+browser stays registered: **Folders and search** withdraws the navigator so it
+renders again — search, rename, archive, reorder, add a folder — and puts a
+**Course view** button in the sidebar's footer to come back. The choice is kept
+in the browser's local storage. The browser is not drawn inside the navigator
+because it is composed from its own private store, locale and directory-flow
+hole, none of which reach another registrant.
+
+A place press is a request to the pane (`requestPlace` in
+`client/navigator.js`): the pane answers it if it is mounted, and takes it on
+mount if the press had to start a chat in this course first. With the
+navigator in the sidebar, course mode starts at the sidebar's right edge rather
+than covering it, so a second place moves it. A chat pressed while a place is
+open is carried (`carryPlace`): the place is kept, unannounced, for the pane of
+the new chat, which reopens it with the chat beside it.
 
 ## Opening a deck, or a homework brief
 
@@ -638,27 +694,79 @@ inside it has an opaque origin and cannot call back to the routes a Save needs.
 ## The two halves
 
 ```
-index.js        host: one prefix route, /professor-pane — the route table
+index.js        host: the plugin — one prefix route, /professor-pane, and the
+                dev reload of everything under server/
+server/router.js  the route table: matches a path to a route, resolves the
+                session's workspace, turns a throw into the answer
+server/routes/*.js  the routes, one module per area (core, defence, files,
+                scans, grade, preferences, syncs, integrations, canvas, plan,
+                grading, materials, publish, views, public)
+server/course-data.js  what course mode is drawn from, for /api/course and
+                the server page alike
+shared/*.js     course mode's words, icons and stylesheet, loaded by the
+                server page and bundled into the client alike
+client/course/*.jsx  course mode's four readings, in React, in a shadow root
 server/*.js     host: what the routes assemble, one module per concern
                 (workspace, preferences, integrations, lms-writes, connections,
                 page, course-views, checklist, students, defence-desk,
                 materials, serve-file, actions, http, …)
 client/*.js     browser: the pane, one module per tab or concern
-client/build.mjs  joins them into lib/client.js
+client/build.mjs  bundles them into lib/client.js with esbuild
 lib/client.js   browser: the built file dsh serves — do not edit by hand
 cordis.patch.yml  the loader entry that makes both halves load
 ```
 
-**Edit `client/`, then run `npm run build`.** dsh serves exactly one browser
-file per package — `exports["./client"]`, at `/plugins/<id>/client.js`, and
-nothing else under that prefix — and every client half under
-`node_modules/@deepseek-ai` is one `window.__ModuleLoader__.load({ id, factory })`
-registration. So the modules in `client/` are joined into that one file and the
-result is committed. The join is `client/build.mjs` rather than a bundler: the
-modules share one factory scope, as they did when this was a single file, and
-need nothing from npm, so dropping their `import`/`export` lines and
-concatenating them is the whole job. `test/client-build.test.mjs` fails when
-the built file is out of step with the sources.
+**Edit `client/`, then run `npm run build`** — or keep `npm run watch` running
+while you work. dsh serves exactly one browser file per package —
+`exports["./client"]`, at `/plugins/<id>/client.js`, and a `client.js.map`
+beside it — and every client half under `node_modules/@deepseek-ai` is one
+`window.__ModuleLoader__.load({ id, factory })` registration. So `client/` is
+bundled by esbuild from `client/main.js` into that one file, CommonJS wrapped in
+the registration, and the result is committed:
+
+* `react` and `react-dom` are external — the bundle `require`s them and the
+  loader answers with the host's copy. Everything else, npm packages included,
+  is bundled.
+* `.jsx` and `.tsx` modules may use JSX, compiled to `h`/`Fragment` imported
+  from `client/react.js` (the classic transform; the loader has no
+  `react/jsx-runtime`).
+* Every module must be reached by an import from `client/main.js` — a module
+  that only runs for its side effect, like `style.js`, is imported bare. The
+  build refuses one that is not, since a bundler would silently leave it out.
+* `npm run watch` rebuilds on save and writes a source map; dsh's dev chain
+  (`dsh-client-hmr`) polls the file and swaps the new module into the open
+  page, no reload. Run `npm run build` before committing: the committed build
+  has no map, and `test/client-build.test.mjs` fails when the built file is out
+  of step with the sources.
+
+**Edit `server/`, and the next request runs it** — no harness restart. dsh
+imports `index.js` once, and it keeps it that way: the route table is imported
+with a generation number on its URL, a resolve hook hands that number to
+everything it imports (ours, and `@ainar/core`'s TypeScript), and a watch on
+`server/` and `ainar-node/src/` bumps the number on a save. The terminal running
+the harness says `professor-pane: server reloaded (generation N)`; a save that
+does not load (a syntax error mid-edit) is reported there and the last good
+server keeps answering. Module-level caches start empty after a reload.
+`index.js` itself still needs a restart, and `PROFESSOR_PANE_RELOAD=0` turns
+reloading off.
+
+**A new route** is an entry in the `routes` array of the area's module in
+`server/routes/` — `{ paths | prefixes | views, handle(c) }` — and nothing else;
+`server/router.js` says what `c` carries, and the table refuses a path claimed
+twice.
+
+**What redraws, and when** — `client/data.js`. There is no pane-wide reload
+counter: every reader follows a version of the *areas* it reads. The course
+files are fingerprinted per area (the first folder or file under a course:
+`assessments`, `modules`, `records`, `version`, …), one watcher per session polls
+that, and only readers of an area that moved ask again — whoever moved it. A
+write the pane makes calls `wrote(sessionId, tags)`: tags name what it changed
+outside the course files (`integrations`, `syncs`, `scans`, `files`, `grading`,
+`defence`), and the revision is asked at once for what it changed inside them.
+Readers keep their last answer on screen while they ask again; frames are never
+remounted to refresh — course mode swaps the new page in, a shared widget's page
+is replaced only once the new one is in hand, and not at all if it is the same.
+A new reader picks its areas from `AREAS`; a new write names its tags.
 
 ### The routes
 
@@ -678,7 +786,7 @@ the built file is out of step with the sources.
 | `POST /professor-pane/api/canvas/marks?run=` | an assessment's marks, per subgroup's Canvas course: `lms plan`, or `lms push --confirm` with `confirm: true`; `link: {group, assignmentId}` binds an existing Canvas assignment first. Body is `{assessment, confirm?, link?}` |
 | `POST /professor-pane/api/publish?run=` | plan or perform one publication; body is `{target, assessment, repo, group, message, edit, confirm}`. Without `confirm` it reads and writes nothing |
 | `POST /professor-pane/api/approve` | gone since 2026-09-29: answers 410 and says where approval went |
-| `GET /professor-pane/api/revision?session=` | a hash over every YAML under `courses/`, for the pane's refresh poll |
+| `GET /professor-pane/api/revision?session=` | a hash over every YAML under `courses/`, and one per area (`assessments`, `modules`, `records`, `version`, …), for the pane's refresh poll; `&fresh=1` skips the one-second cache, for the check right after the pane's own write |
 | `GET /professor-pane/api/scans?run=&assessment=&names=` | the Scans tab: the run's scanned piles, the six steps with how far each has got, every planned paper with its lane and candidates. Written and roster names only with `names=1` |
 | `GET /professor-pane/api/scans/crop?run=&assessment=&file=&pages=` | the top of a paper's first page, from the edge to 2.2 inches (the title, the Name line, and a name written above the title) as PNG, drawn by `pdftoppm` and kept in the private `_inbox/_crops/`. With `whole=N`, page N of the paper whole at 45 dpi — how two papers that resolve to one student are compared |
 | `POST /professor-pane/api/scans/assign?run=&assessment=` | say who papers are; body is one `{pages, file, student \| reject \| skip}`, or `{papers: [...]}` of them from the review. Spawns `ainar scans assign --assignments` |
@@ -693,6 +801,7 @@ the built file is out of step with the sources.
 | `POST /professor-pane/api/grade/points-only?run=&assessment=` | no written rubric: one criterion per question. Spawns `ainar grade points-only` |
 | `GET /professor-pane/view/<outline\|progress\|gradebook\|tasks>?run=&dark=&drafts=` | one widget document with its payload embedded |
 | `GET /professor-pane/view/checklist?run=&dark=` | what is not finished, drawn here — no widget behind it, and no `drafts=` |
+| `GET /professor-pane/api/course?run=&mode=&drafts=&student=&week=` | what course mode is drawn from, as JSON: the outline payload with material links and record paths, and per reading `status`, `evidence` (teaching, evidence) or `locks` (planning). The pane's React view (client/course/) draws it |
 | `GET /professor-pane/view/course?run=&dark=&drafts=&student=&mode=` | course mode, drawn here: `mode=planning` (structure), `mode=teaching` (this week, with class figures), otherwise the three-column term table; `student=1` draws the record alone, no hole, and is ignored for teaching |
 
 `drafts=1` computes the payload over the whole course, drafts included; without

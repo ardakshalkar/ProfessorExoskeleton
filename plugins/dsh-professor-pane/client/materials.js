@@ -4,13 +4,16 @@
  */
 
 import { decodeIssues, Message, useJson } from "./common.js";
+import { AREAS, useVersion } from "./data.js";
+import { CourseView } from "./course/view.jsx";
 import { courseModeEscape } from "./course-escape.js";
 import { GradebookPanes } from "./gradebook.js";
 import { GradebookStatus, Unpublished } from "./marks.js";
 import { Files } from "./files.js";
 import { Integrations } from "./integrations.js";
+import { Preferences } from "./preferences.js";
 import { h, React, ReactDOM } from "./react.js";
-import { BASE, DRAFT_MODES, IDENTITY_MODES, scoped, SUBVIEWS } from "./tabs.js";
+import { BASE, DRAFT_MODES, IDENTITY_MODES, PLACE_SHOWN_EVENT, scoped, SUBVIEWS } from "./tabs.js";
 
 /**
  * A widget document in an iframe, delivered as `srcdoc` rather than `src`.
@@ -54,7 +57,7 @@ import { BASE, DRAFT_MODES, IDENTITY_MODES, scoped, SUBVIEWS } from "./tabs.js";
  * The failure text on the route is HTML for this reason too: it arrives
  * here as a document and goes into the frame like any other.
  */
-export function WidgetFrame(props) {
+function WidgetFrame(props) {
   const url = scoped(
     BASE +
       "/view/" +
@@ -76,9 +79,16 @@ export function WidgetFrame(props) {
     props.sessionId,
   );
   const [doc, setDoc] = React.useState(null);
+  // The URL the frame's document was loaded from. A fetch for the same URL
+  // under a new `revision` is the same page with newer records; any other URL
+  // is a different page, and the frame says it is reading until it arrives.
+  const loaded = React.useRef(null);
+  // The HTML the frame is showing now.
+  const shownHtml = React.useRef(null);
   React.useEffect(() => {
     let live = true;
-    setDoc(null);
+    const same = loaded.current === url;
+    if (!same) setDoc(null);
     fetch(url)
       .then((response) =>
         response.text().then((text) => ({
@@ -92,7 +102,18 @@ export function WidgetFrame(props) {
         })),
       )
       .then((value) => {
-        if (live) setDoc(value);
+        if (!live) return;
+        if (!same) {
+          loaded.current = url;
+          shownHtml.current = value.html;
+          setDoc(value);
+          return;
+        }
+        // The same page, newer: replaced once the new one is in hand — no
+        // blank in between — and not at all when nothing on it moved.
+        if (value.html === shownHtml.current) return;
+        shownHtml.current = value.html;
+        setDoc(value);
       })
       .catch((error) => {
         if (live) setDoc({ failed: String(error.message || error) });
@@ -100,7 +121,7 @@ export function WidgetFrame(props) {
     return () => {
       live = false;
     };
-  }, [url]);
+  }, [url, props.revision]);
 
   if (doc === null) return h(Message, null, "Reading the course model…");
   if (doc.failed) return h(Message, { error: true }, doc.failed);
@@ -339,48 +360,159 @@ const defaultCourseMode = (start, end) => {
 const COURSE_VIEWS = [
   { id: "students", label: "Students", hint: "The class list, by subgroup — names and marks, so private" },
   { id: "gradebook", label: "Gradebook", hint: "Every mark by assessment, and how much of it Canvas has" },
+  // The class by concept: what used to be the right column's Progress tab.
+  { id: "concepts", label: "Concepts", hint: "The class, by concept — what has been shown and what has not" },
   { id: "tasks", label: "Tasks", hint: "What is waiting for you, what is ready, what has not gone out" },
+  // What the course has got, by kind rather than by week: the right
+  // column's old Course outline sub-views, the student's outline last.
+  { id: "materials", label: "Materials", hint: "Assessments, slides, exams, the grading policy, and the outline a student reads" },
   // The private material itself — scanned papers, recorded answers — which
   // lives outside the course folder, so has no other place to be seen whole.
   { id: "files", label: "Files", hint: "Scans and audio: where they are stored, how much there is, each pile" },
   // Last: not the course but its roads out — Canvas, the sheet, the
-  // repositories — and the rows a sync was not sure of, by name.
-  { id: "integrations", label: "Integrations", hint: "Canvas, the grade sheet and GitHub: where each stands, and what is waiting for you" },
+  // repositories — and what the skills assume. Opened twice a term.
+  { id: "settings", label: "Course settings", hint: "Integrations — Canvas, the grade sheet, GitHub — and the preferences the skills assume" },
 ];
+
+/**
+ * The views drawn as more than one document, and which: the first is the
+ * default. Each is a real view of the run, not a filter over one payload.
+ */
+const VIEW_SUBS = {
+  tasks: SUBVIEWS.tasks,
+  materials: [
+    { id: "assessments", label: "Assessments" },
+    { id: "slides", label: "Slides" },
+    { id: "exams", label: "Exams" },
+    { id: "grading", label: "Grading policy" },
+    { id: "outline", label: "Student's outline" },
+  ],
+  settings: [
+    { id: "integrations", label: "Integrations" },
+    { id: "preferences", label: "Preferences" },
+  ],
+};
+
+/** Older names a request may still use: the Integrations view became Course settings. */
+const VIEW_ALIASES = {
+  integrations: { view: "settings", sub: "integrations" },
+  preferences: { view: "settings", sub: "preferences" },
+};
+
+/** A request with its view resolved through `VIEW_ALIASES`. */
+const resolveRequest = (request) => {
+  if (!request || !VIEW_ALIASES[request.view]) return request;
+  return { ...request, ...VIEW_ALIASES[request.view], sub: request.sub || VIEW_ALIASES[request.view].sub };
+};
 
 /** The Status view's words for a connection, as the Integrations tab says them. */
 const CONNECTION_STATE = { ready: "connected", partial: "partly set up", absent: "not set up" };
 
 export function CourseMode(props) {
   const close = props.onClose;
+  // What each place reads, followed separately (client/data.js): the weeks
+  // and the course-wide documents read across the course; the settings, the
+  // queues and the gradebook's own panels follow their areas. `props.wrote`
+  // is how a view says what its own write changed.
+  const everything = useVersion(AREAS.everything);
+  const integrationsVersion = useVersion(AREAS.integrations);
+  const syncsVersion = useVersion(AREAS.syncs);
+  const marksVersion = useVersion(AREAS.marks);
+  const gradingVersion = useVersion(AREAS.grading);
+  const filesVersion = useVersion(AREAS.files);
   const [student, setStudent] = React.useState(false);
-  const [mode, setMode] = React.useState(() => defaultCourseMode(props.start, props.end));
+  // `props.request` is a place pressed in the left sidebar: a reading
+  // (`mode`) or a course-wide view (`view`). It decides where course mode
+  // opens, and moves it when a second place is pressed while it is open.
+  const request = resolveRequest(props.request || null);
+  const known = (id, list) => list.some((entry) => entry.id === id);
+  const [mode, setMode] = React.useState(() =>
+    request && known(request.mode, COURSE_MODES) ? request.mode : defaultCourseMode(props.start, props.end),
+  );
   // A course-wide view, when one is chosen, in place of the reading; the
   // reading is kept so the weeks come back as they were left.
-  const [view, setView] = React.useState(null);
-  const [taskSub, setTaskSub] = React.useState(SUBVIEWS.tasks[0].id);  // The week Teaching was last stepped to. The page steps without a round
+  const [view, setView] = React.useState(() => (request && known(request.view, COURSE_VIEWS) ? request.view : null));
+  // Which document each many-document view shows, by view; the first listed
+  // until chosen, and kept when the professor leaves the view and comes back.
+  const [subs, setSubs] = React.useState(() =>
+    request && VIEW_SUBS[request.view] && known(request.sub, VIEW_SUBS[request.view]) ? { [request.view]: request.sub } : {},
+  );
+  const subOf = (id) => (VIEW_SUBS[id] ? subs[id] || VIEW_SUBS[id][0].id : null);
+  const setSub = (id, sub) => setSubs((value) => Object.assign({}, value, { [id]: sub }));
+  React.useEffect(() => {
+    if (!request) return;
+    if (known(request.view, COURSE_VIEWS)) {
+      setView(request.view);
+      if (VIEW_SUBS[request.view] && known(request.sub, VIEW_SUBS[request.view])) setSub(request.view, request.sub);
+    } else if (known(request.mode, COURSE_MODES)) {
+      setMode(request.mode);
+      setView(null);
+    }
+  }, [request ? request.n : null]);
+  const taskSub = subOf("tasks");
+  // What is on screen, said to the pane (the inspector's focus) and to the
+  // navigator (which marks the place as current); null once closed.
+  const onShown = props.onShown;
+  React.useEffect(() => {
+    const place = { mode: mode, view: view };
+    if (onShown) onShown(place);
+    window.dispatchEvent(new CustomEvent(PLACE_SHOWN_EVENT, { detail: place }));
+  }, [mode, view]);
+  React.useEffect(
+    () => () => window.dispatchEvent(new CustomEvent(PLACE_SHOWN_EVENT, { detail: null })),
+    [],
+  );  // The week Teaching was last stepped to. The page steps without a round
   // trip and reports each step; it is held in a ref so a step redraws
   // nothing, and copied into `week` only when Teaching is drawn again — on
   // coming back to it, or when the record or the drafts toggle changes.
   const stepped = React.useRef(null);
   const [week, setWeek] = React.useState(null);
   React.useEffect(() => {
-    const onMessage = (event) => {
-      const data = event.data;
-      if (!data || data.source !== "professor-pane" || data.kind !== "teaching-week") return;
-      if (Number.isInteger(data.week) && data.week > 0 && data.week < 100) stepped.current = data.week;
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
-  React.useEffect(() => {
     setWeek(stepped.current);
-  }, [props.reload, props.drafts]);
+  }, [everything, props.drafts]);
   const chooseMode = (id) => {
     if (id === "teaching") setWeek(stepped.current);
     setMode(id);
     setView(null);
   };
+  // With the course navigator in the sidebar, course mode is the centre and
+  // the sidebar stays usable beside it: pressing another place moves it, and
+  // a chat opens over it. So the veil starts at the sidebar's right edge,
+  // followed as the sidebar collapses to its rail or is dragged wider. The
+  // column is found from the navigator outwards — the outermost ancestor
+  // still flush with the window's left edge and narrower than half of it —
+  // rather than by the shell's class names, which are hashed. With the stock
+  // browser in the seat there is no navigator, and the veil covers it all.
+  const [left, setLeft] = React.useState(0);
+  // The right edge is the window's: a place is the page, and the inspector,
+  // which says what is waiting beside a chat, has nothing to add beside the
+  // place that draws it. With the chat asked for (`props.chat`), the shell's
+  // own conversation column is moved into a strip at the right — see
+  // `useChatBeside` — and the place stops at it; on a window too narrow for
+  // both, the place steps aside and the chat has the screen.
+  const beside = useChatBeside(Boolean(props.chat), left);
+  const veilRef = React.useRef(null);
+  React.useLayoutEffect(() => {
+    const nav = document.querySelector(".pp-nav, .pp-nav-rail");
+    if (!nav) return undefined;
+    let column = null;
+    for (let node = nav.parentElement; node && node !== document.body; node = node.parentElement) {
+      const rect = node.getBoundingClientRect();
+      // Not a zero-width box: the shell wraps seats in `display: contents`
+      // elements, which measure 0 wide at 0 and would put the edge there.
+      if (rect.left <= 0.5 && rect.width > 0 && rect.width < window.innerWidth / 2) column = node;
+    }
+    if (column === null) return undefined;
+    const measure = () => setLeft(Math.round(column.getBoundingClientRect().right));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(column);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
   // Teaching, Evidence and the course-wide views carry class figures or
   // names, so there is no student version of any of them to preview.
   const private_ = view !== null || mode === "teaching" || mode === "evidence";
@@ -388,17 +520,21 @@ export function CourseMode(props) {
   React.useEffect(() => {
     const onKey = (event) => {
       if (event.key !== "Escape") return;
+      // A key pressed in the chat beside the place is the chat's: Escape
+      // there stops a turn or clears a menu, and must not shut the place.
+      const target = event.target;
+      if (props.chat && veilRef.current && target instanceof Node && target !== document.body && !veilRef.current.contains(target)) return;
       // A deck opened from the term plan sits on top and owns Escape: it
       // closes first, and this stays where the professor was reading.
       if (courseModeEscape({ covered: props.covered }) === "close") close();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [close, props.covered]);
+  }, [close, props.covered, props.chat]);
   // Canvas, in one line: the row the Integrations tab's Status view draws,
   // from the same payload. Nothing is computed here but the words.
   const wiring = useJson(
-    scoped(BASE + "/api/integrations?run=" + encodeURIComponent(props.runId || "") + "&r=" + props.reload, props.sessionId),
+    scoped(BASE + "/api/integrations?run=" + encodeURIComponent(props.runId || "") + "&r=" + integrationsVersion, props.sessionId),
   );
   const canvas =
     wiring.phase === "ready" && wiring.value && !wiring.value.error
@@ -408,10 +544,10 @@ export function CourseMode(props) {
   // How many sync rows wait for the professor, for the header line. Read
   // without names: a count needs none.
   const syncs = useJson(
-    scoped(BASE + "/api/syncs?run=" + encodeURIComponent(props.runId || "") + "&r=" + props.reload, props.sessionId),
+    scoped(BASE + "/api/syncs?run=" + encodeURIComponent(props.runId || "") + "&r=" + syncsVersion, props.sessionId),
   );
   // The last answer of each read is kept while the next one loads, so a
-  // confirm or a run — which bump `reload` — does not blank the line.
+  // confirm or a run — which move their versions — does not blank the line.
   const shown = React.useRef({ canvas: null, waiting: 0 });
   if (wiring.phase === "ready") shown.current.canvas = canvas;
   if (syncs.phase === "ready") {
@@ -428,7 +564,7 @@ export function CourseMode(props) {
         h(Files, {
           runId: props.runId,
           sessionId: props.sessionId,
-          revision: props.reload,
+          revision: filesVersion,
           onUpload: props.onUpload,
           onOpenScans: props.onOpenScans,
           onRecordings: props.onRecordings,
@@ -436,24 +572,53 @@ export function CourseMode(props) {
         }),
       );
     }
-    if (view === "integrations") {
+    if (view === "settings") {
       return h(
         "div",
         { className: "pp-cviewpad" },
-        h(Integrations, {
-          runId: props.runId,
-          sessionId: props.sessionId,
-          onWrite: props.onWrite,
-          revision: props.reload,
-          names: props.names,
-          ask: props.ask,
-          key: props.runId,
-        }),
+        subOf("settings") === "preferences"
+          ? h(Preferences, { courseId: props.courseId || "", term: props.term || "", sessionId: props.sessionId })
+          : h(Integrations, {
+              runId: props.runId,
+              sessionId: props.sessionId,
+              onWrite: () => props.wrote(["integrations"]),
+              revision: integrationsVersion,
+              names: props.names,
+              ask: props.ask,
+              focus: props.integrationsFocus,
+              key: props.runId,
+            }),
       );
+    }
+    if (view === "concepts") {
+      return h(WidgetFrame, {
+        key: "progress|" + props.dark + "|" + props.drafts,
+        revision: everything,
+        view: "progress",
+        runId: props.runId,
+        sessionId: props.sessionId,
+        dark: props.dark,
+        drafts: props.drafts,
+        title: "Concepts",
+      });
+    }
+    if (view === "materials") {
+      const sub = subOf("materials");
+      return h(WidgetFrame, {
+        key: sub + "|" + props.dark + "|" + props.drafts,
+        revision: everything,
+        view: sub,
+        runId: props.runId,
+        sessionId: props.sessionId,
+        dark: props.dark,
+        drafts: props.drafts,
+        title: (VIEW_SUBS.materials.find((entry) => entry.id === sub) || { label: "Materials" }).label,
+      });
     }
     if (view === "students") {
       return h(WidgetFrame, {
-        key: "students|" + props.names + "|" + props.dark + "|" + props.reload,
+        key: "students|" + props.names + "|" + props.dark,
+        revision: everything,
         view: "students",
         runId: props.runId,
         sessionId: props.sessionId,
@@ -469,21 +634,22 @@ export function CourseMode(props) {
         h(GradebookStatus, {
           runId: props.runId,
           sessionId: props.sessionId,
-          revision: props.reload,
+          revision: marksVersion,
           names: props.names,
           ask: props.ask,
-          onWrite: props.onWrite,
+          onWrite: () => props.wrote(["grading"]),
         }),
         h(GradebookPanes, {
           runId: props.runId,
           sessionId: props.sessionId,
-          revision: props.reload,
+          revision: gradingVersion,
           names: props.names,
           ask: props.ask,
-          onWrite: props.onWrite,
+          onWrite: () => props.wrote(["grading"]),
         }),
         h(WidgetFrame, {
-          key: "gradebook|" + props.dark + "|" + props.drafts + "|" + props.reload,
+          key: "gradebook|" + props.dark + "|" + props.drafts,
+          revision: everything,
           view: "gradebook",
           runId: props.runId,
           sessionId: props.sessionId,
@@ -497,15 +663,16 @@ export function CourseMode(props) {
       return h(Unpublished, {
         runId: props.runId,
         sessionId: props.sessionId,
-        revision: props.reload,
-        onWrite: props.onWrite,
+        revision: marksVersion,
+        onWrite: () => props.wrote(["integrations", "grading"]),
         openPublish: props.openPublish,
         ask: props.ask,
         names: props.names,
       });
     }
     return h(WidgetFrame, {
-      key: taskSub + "|" + props.names + "|" + props.dark + "|" + props.drafts + "|" + props.reload,
+      key: taskSub + "|" + props.names + "|" + props.dark + "|" + props.drafts,
+      revision: everything,
       view: taskSub,
       runId: props.runId,
       sessionId: props.sessionId,
@@ -530,33 +697,48 @@ export function CourseMode(props) {
       entry.label,
     );
   // The views that name people follow the pane's Names / Pseudonyms choice.
-  const named = view === "students" || view === "integrations" || (view === "tasks" && taskSub !== "unpublished");
+  const named = view === "students" || (view === "settings" && subOf("settings") === "integrations") || (view === "tasks" && taskSub !== "unpublished");
+  // With the navigator in the sidebar the places are chosen there, and this
+  // header keeps only the readings of the weeks. Without it — the stock
+  // browser in the seat, nothing measured — the row is the only way in.
+  const navigator = left > 0;
+  const viewEntry = view ? COURSE_VIEWS.find((entry) => entry.id === view) || null : null;
 
+  const placeName = viewEntry ? viewEntry.label : navigator ? "Weeks" : props.title;
+  const setChat = props.setChat || (() => {});
   return ReactDOM.createPortal(
     h(
+      React.Fragment,
+      null,
+      h(
       "div",
       {
-        className: "pp-veil pp-coursemode",
-        onMouseDown: (event) => {
-          if (event.target === event.currentTarget) close();
-        },
+        ref: veilRef,
+        className:
+          "pp-veil pp-coursemode" +
+          (beside.mode === "side" ? " pp-beside" : "") +
+          (beside.mode === "swap" ? " pp-away" : ""),
+        style: { left: left + "px", right: (beside.mode === "side" ? beside.width : 0) + "px" },
+        "aria-hidden": beside.mode === "swap" ? "true" : undefined,
       },
       h(
         "div",
         {
           className: "pp-modal",
-          role: "dialog",
-          "aria-modal": "true",
+          role: "region",
           "aria-label": "Course mode — " + props.title,
-          onMouseDown: (event) => event.stopPropagation(),
         },
         h(
           "div",
           { className: "pp-modalhead pp-coursehead" },
-          h("div", { className: "pp-modaltitle" }, props.title + " · course mode"),
+          // The place, not the course: the course is named in the navigator
+          // beside it and in the column, and here it only crowded the row.
+          h("div", { className: "pp-modaltitle", title: props.title }, placeName),
+          // The readings of the weeks. Under a place they are the way back to
+          // the weeks, so they stay, unpressed.
           COURSE_MODES.map((entry) => segment(entry, view === null && mode === entry.id, () => chooseMode(entry.id), false)),
-          h("span", { className: "pp-segsep", "aria-hidden": "true" }),
-          COURSE_VIEWS.map((entry) => segment(entry, view === entry.id, () => setView(entry.id), preview)),
+          navigator ? null : h("span", { className: "pp-segsep", "aria-hidden": "true" }),
+          navigator ? null : COURSE_VIEWS.map((entry) => segment(entry, view === entry.id, () => setView(entry.id), preview)),
           h("span", { className: "pp-segspacer" }),
           DRAFT_MODES.map((entry) =>
             h(
@@ -598,7 +780,10 @@ export function CourseMode(props) {
                   className: "pp-wiring pp-wiring-" + (canvasLine ? canvasLine.state : "ready") + (waiting ? " pp-wiring-waiting" : ""),
                   title: preview ? "Private — not shown while previewing as a student" : "Open Integrations",
                   disabled: preview,
-                  onClick: () => setView("integrations"),
+                  onClick: () => {
+                    setSub("settings", "integrations");
+                    setView("settings");
+                  },
                 },
                 [
                   canvasLine ? "Canvas: " + (CONNECTION_STATE[canvasLine.state] || canvasLine.state) : null,
@@ -618,19 +803,18 @@ export function CourseMode(props) {
             { type: "button", className: "pp-publishbtn", title: "Scanned papers, an exam paper and its key, or recorded defences", onClick: props.onUpload },
             "Upload",
           ),
+          // The conversation beside the place: a press on a hole starts a
+          // turn there, and this is how to look at it again or put it away.
           h(
-            "select",
+            "button",
             {
-              className: "pp-runs pp-jump",
-              value: "",
-              "aria-label": "Open a tab in the pane",
-              title: "Close course mode and open this tab in the pane",
-              onChange: (event) => {
-                if (event.target.value) props.onJump(event.target.value);
-              },
+              type: "button",
+              className: "pp-segbtn",
+              "aria-pressed": Boolean(props.chat),
+              title: props.chat ? "Put the chat away; the place takes the width" : "The chat beside this place",
+              onClick: () => setChat(!props.chat),
             },
-            h("option", { value: "" }, "Open in pane…"),
-            props.tabs.map((entry) => h("option", { value: entry.id, key: entry.id, title: entry.hint }, entry.label)),
+            "Chat",
           ),
           h(
             "button",
@@ -647,9 +831,10 @@ export function CourseMode(props) {
         h(
           "div",
           { className: "pp-coursebody" },
-          h(WidgetFrame, {
-            key: props.reload,
-            view: "course",
+          // The weeks, drawn here by React from the course data
+          // (client/course/): a refresh re-renders in place, and a Planning
+          // drop moves its bar before the write is made.
+          h(CourseView, {
             runId: props.runId,
             sessionId: props.sessionId,
             dark: props.dark,
@@ -657,19 +842,21 @@ export function CourseMode(props) {
             student: preview,
             mode: mode,
             week: mode === "teaching" ? week : null,
-            title: "Course mode",
+            onStep: (n) => {
+              stepped.current = n;
+            },
           }),
           // The weeks stay mounted under a course-wide view, so coming back
           // to them keeps the place and the scroll.
           view
             ? h(
                 "section",
-                { className: "pp-cview", "aria-label": (COURSE_VIEWS.find((entry) => entry.id === view) || { label: "Integrations" }).label },
-                view === "tasks" || named
+                { className: "pp-cview", "aria-label": viewEntry ? viewEntry.label : "Course" },
+                VIEW_SUBS[view] || named
                   ? h(
                       "div",
                       { className: "pp-cviewbar" },
-                      view === "tasks" ? SUBVIEWS.tasks.map((entry) => segment(entry, taskSub === entry.id, () => setTaskSub(entry.id), false)) : null,
+                      VIEW_SUBS[view] ? VIEW_SUBS[view].map((entry) => segment(entry, subOf(view) === entry.id, () => setSub(view, entry.id), false)) : null,
                       h("span", { className: "pp-segspacer" }),
                       // The pane's own choice, the same state, so the two never differ.
                       named
@@ -695,9 +882,104 @@ export function CourseMode(props) {
             : null,
         ),
       ),
+      ),
+      // The place stepped aside for the chat on a narrow window: the way back.
+      beside.mode === "swap"
+        ? h(
+            "button",
+            { type: "button", className: "pp-primary pp-backpill", onClick: () => setChat(false) },
+            "‹ " + placeName,
+          )
+        : null,
     ),
     document.body,
   );
+}
+
+/** The chat strip's width at a window width: a third of it, within reason. */
+const chatWidth = (viewport) => Math.max(380, Math.min(520, Math.round(viewport * 0.32)));
+
+/** The narrowest a place may be with the chat beside it; below, they swap. */
+const PLACE_MIN = 560;
+
+/**
+ * The shell's conversation column, moved beside an open place.
+ *
+ * The chat is not drawn twice: it stays the shell's own column, with its
+ * composer, its turns and its scroll. AppFrame lays the columns out as one
+ * grid — sidebar, centre, details — with the widths in an inline
+ * `grid-template-columns`. While the chat is asked for, the grid gets
+ * `data-pp-split`, and the stylesheet re-tracks it: the sidebar at its own
+ * width, then a track the place covers (the details column goes there,
+ * hidden), then the chat at `chatWidth`. The columns are found by structure
+ * — the grid above `.pp-root`, the child holding the pane, the child holding
+ * the navigator — since the shell's class names are hashed. The sidebar's
+ * track is read off AppFrame's own inline value and followed as it changes,
+ * so collapsing or dragging the sidebar still works.
+ *
+ * Returns `{ mode, width }`: "none", "side" (the strip is `width` wide at the
+ * window's right) or "swap" (too narrow for both; the place steps aside).
+ */
+function useChatBeside(wanted, left) {
+  const [viewport, setViewport] = React.useState(() => window.innerWidth);
+  React.useEffect(() => {
+    const onResize = () => setViewport(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const width = chatWidth(viewport);
+  const mode = !wanted ? "none" : viewport - left - width >= PLACE_MIN ? "side" : "swap";
+  React.useLayoutEffect(() => {
+    if (mode !== "side") return undefined;
+    const pane = document.querySelector(".pp-root");
+    let frame = null;
+    for (let node = pane ? pane.parentElement : null; node && node !== document.body; node = node.parentElement) {
+      if (getComputedStyle(node).display === "grid" && node.children.length >= 3) {
+        frame = node;
+        break;
+      }
+    }
+    if (frame === null) return undefined;
+    const columns = Array.from(frame.children).slice(0, 3);
+    const details = columns.find((column) => column.contains(pane));
+    const nav = document.querySelector(".pp-nav, .pp-nav-rail");
+    const sidebar = columns.find((column) => column !== details && nav && column.contains(nav)) || columns[0];
+    const centre = columns.find((column) => column !== details && column !== sidebar);
+    if (!details || !centre) return undefined;
+    const follow = () => {
+      const track = String(frame.style.gridTemplateColumns || "").trim().split(/\s+/)[0] || "";
+      const side = /^\d+(\.\d+)?px$/.test(track) ? track : Math.round(sidebar.getBoundingClientRect().width) + "px";
+      if (frame.style.getPropertyValue("--pp-side") !== side) frame.style.setProperty("--pp-side", side);
+    };
+    follow();
+    frame.style.setProperty("--pp-chat", width + "px");
+    centre.setAttribute("data-pp-col", "centre");
+    details.setAttribute("data-pp-col", "details");
+    // The details column's drag handle: a narrow child past the columns, to
+    // the right of the sidebar's own. Left where AppFrame put it, it would
+    // sit in the chat strip and resize a column nobody can see.
+    const sideRight = sidebar.getBoundingClientRect().right;
+    const handles = Array.from(frame.children)
+      .slice(3)
+      .filter((child) => {
+        const rect = child.getBoundingClientRect();
+        return rect.width > 0 && rect.width <= 16 && rect.left > sideRight + 16;
+      });
+    for (const handle of handles) handle.setAttribute("data-pp-col", "handle");
+    frame.setAttribute("data-pp-split", "");
+    const observer = new MutationObserver(follow);
+    observer.observe(frame, { attributes: true, attributeFilter: ["style"] });
+    return () => {
+      observer.disconnect();
+      frame.removeAttribute("data-pp-split");
+      centre.removeAttribute("data-pp-col");
+      details.removeAttribute("data-pp-col");
+      for (const handle of handles) handle.removeAttribute("data-pp-col");
+      frame.style.removeProperty("--pp-side");
+      frame.style.removeProperty("--pp-chat");
+    };
+  }, [mode, width]);
+  return { mode, width };
 }
 
 export function MaterialModal(props) {
