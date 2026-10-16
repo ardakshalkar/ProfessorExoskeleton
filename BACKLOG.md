@@ -1623,11 +1623,17 @@ is worth building.
       opened `version.yaml` with their own YAML code (`lms-writes.js` ×3,
       `grading-writes.js`) now go through `editRunRecord` — byte-identical
       output on copies of the real and the sample record, and the grading
-      smoke test's final record identical but for timestamps. Two findings,
-      both open: re-emitting the document re-wraps long lines, so one Canvas
-      setting rewrites ~40 lines of the real `version.yaml` (it did before
-      too; `record-edit.ts` wants a narrower nested edit); and clearing a key
-      under an absent `extensions` threw — `clearIn` now guards it.
+      smoke test's final record identical but for timestamps. Two findings:
+      clearing a key under an absent `extensions` threw — `clearIn` now
+      guards it; and re-emitting the document re-wraps long lines. *Closed
+      2026-10-16:* `editRecords` now splices only the changed values into the
+      original text (`spliceEdits`), proved by reading back and by comment
+      lines, else the whole document as before. On the real `version.yaml`
+      the "~40 lines" was a positional count (every line after an insert
+      counted); by a real diff it was already only the edit's lines. The
+      re-wrap was real in the course's other hand-written files: one nested
+      set on copies of `concepts.yaml` went from 307 changed lines to 2,
+      `modules.yaml` 64 → 2, `outcomes.yaml` 27 → 2.
 - [ ] **MOD-4** A command registry for the CLI. `bin/ainar.ts` is ~4,900 lines:
       a hand-written `HELP` string and a 46-case `switch` with whole subsystems
       inline (`defence` ~690 lines, `scans`, `roster`, `publish`,

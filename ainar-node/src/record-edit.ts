@@ -504,7 +504,9 @@ const spliceEdits = (
  * re-wraps the long ones, `lineWidth: 0` joins the folded ones, and 88 — the
  * width `yaml-out.ts` emits at — does both somewhere. The first time this was
  * used to stamp two checksums, it rewrote twenty-four lines nobody had asked
- * it to touch.
+ * it to touch. (`editRecords` now splices only what changed — `spliceEdits` —
+ * and re-emits the whole document only when it cannot prove the splice, which
+ * is the case this text edit still never reaches.)
  *
  * Setting a scalar needs none of that. The line is found, the line is
  * replaced, and every other byte of the file is the byte it was — including
