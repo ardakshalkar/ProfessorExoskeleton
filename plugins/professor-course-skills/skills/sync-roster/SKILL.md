@@ -20,6 +20,11 @@ writes: courses/<COURSE>/enrollments.yaml, and ~/.ainar/roster (outside the work
 > - **Nobody is marked dropped** unless the professor asks for `--drop-absent`
 >   in this turn.
 
+> **The pane is optional here.** The command runs from the CLI. Where the text
+> below says the professor saves a Canvas token in the pane, without the pane
+> they export the environment variable the refusal names. The Students tab
+> reloading by itself is a pane nicety; without it, nothing needs refreshing.
+
 ## Do this
 
 ```bash

@@ -22,6 +22,14 @@ writes: records
 > - Never do by hand what a command does exactly — splitting, matching a number
 >   to the roster, `score-items`.
 
+> **Needs the Course pane for review.** Splitting, matching, reading and
+> scoring run from the CLI. The professor's own steps, confirming a near-miss
+> name, spoiled copies and reviewing the answers (**Scans → Grade the
+> answers**), are in the pane. Without it, give the professor the exact
+> `ainar scans assign … --student / --reject / --skip` command for each
+> unresolved paper and the `ainar grade status RUN --assessment A` output for review. Do not
+> point them at a tab they do not have.
+
 # Grade scanned paper exams
 
 A scan carries names and handwriting, so it never enters the repository. It

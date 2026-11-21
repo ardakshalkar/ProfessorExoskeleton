@@ -22,6 +22,14 @@ version: 2026.11.2
 > - Write the questions with `ainar defence questions`, not by hand: it checks
 >   every criterion and every cited line against the code you were shown.
 
+> **Needs the Course pane for one step.** `ainar defence prepare` clones the
+> student's repository into a private folder; the pane runs it. With no pane,
+> the professor can run `ainar defence prepare RUN --assessment A --student S`
+> in a terminal themselves. Until the repository is cloned, say so and stop;
+> everything after that (reading the code, drafting questions, the grade
+> proposal) is done here. The drafts are written to files; without the pane
+> the professor reads them there, since there is no pane to show them in.
+
 # Prepare an oral defence
 
 **Arguments:** `ASSESSMENT RUN STUDENT`, in that order — what the pane sends.

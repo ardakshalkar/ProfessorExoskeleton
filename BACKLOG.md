@@ -2813,7 +2813,7 @@ is worth building.
       or empty folder and runs `ainar new course`. It also checks for a missing
       `node` and says, in one line, how to install it, instead of failing on
       the first command. `S` · depends: PLG-5
-- [ ] **PLG-7** Skills that need the pane. In `defend-submission`,
+- [x] **PLG-7** (done 2026-11-21; a "needs the pane" note after the non-negotiables in each) Skills that need the pane. In `defend-submission`,
       `grading-proposal`, and the pane steps of `grade-scans`, `publish` and
       `sync-roster`, say so up front and do the rest without it. Do not
       pretend a button exists. `S` · depends: PLG-5

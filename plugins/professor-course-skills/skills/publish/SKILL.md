@@ -34,6 +34,13 @@ writes: record
 > - Read the plan out loud before the confirming run. A professor who has not
 >   been told what would change has not decided.
 
+> **Needs the Course pane to send grades.** Publishing the course page, a
+> Telegram announcement and a starter repository does not. Sending marks to
+> Canvas is the professor's red button in the pane (§ "Grades: preview here,
+> send from the pane"). With no pane, do the preview and stop: say that the
+> send needs the pane, and never run `lms push --target canvas-api` as a
+> substitute.
+
 # Publish
 
 **Needs:** a modelled course, and `bin/ainar publish`. Without the CLI, nothing

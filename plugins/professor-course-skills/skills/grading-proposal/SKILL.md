@@ -27,6 +27,14 @@ writes: record
 > - **No student name, email or institutional number**, in the file, the
 >   note or the reply.
 
+> **Needs the Course pane to apply a proposal.** The pane's policy editor is
+> where a proposal is loaded, compared and applied; the "fast path" below is
+> what a pane message triggers. With no pane there is no editor message to
+> start from, so ask the professor for the policy as it stands (or read it
+> from the record), record the proposal with `ainar grading`, and say plainly
+> that applying it is theirs to do by editing the record themselves. Do not
+> describe a button they do not have.
+
 # Propose a change to the grading policy
 
 ## Fast path — a request from the pane
