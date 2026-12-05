@@ -33,6 +33,10 @@ import {
   chooseNext,
   defenceSessionPayload,
   defenceTarget,
+  liveInfo,
+  openExaminer,
+  recordExaminerSteering,
+  recordExaminerTurn,
   splitWhole,
   statementFor,
   transcriptionInfo,
@@ -205,11 +209,13 @@ export const routes = [
             withdrawConsent(target.place, at);
           } else if (action === "agree" || action === "decline") {
             const transcription = transcriptionInfo();
+            const live = liveInfo();
             recordConsent(target.place, target.ids, {
               agreed: action === "agree",
               at,
-              statement: statementFor(transcription),
+              statement: statementFor(transcription, live),
               provider: transcription.error ? transcription.configured?.name ?? null : transcription.name,
+              ...(live ? { live: live.name } : {}),
             });
           } else {
             throw new Error(`${action || "nothing"} is not an answer to the consent statement`);
@@ -286,6 +292,37 @@ export const routes = [
         .catch((error) => sendJson(res, 200, { unavailable: String(error?.message ?? error) }));
     },
   },
+  // LVE: the live examiner. `/live` mints a session for the browser to open
+  // (an ephemeral token, never the key; `handle` resumes one past Gemini's
+  // ten-minute connection limit). `/live/turn` keeps what it did: a question
+  // begun or the end, as a decision in the session. `/live/steer` keeps what
+  // the professor told it (Wait, Continue, words), for the replay.
+  {
+    paths: ["/api/defence/live", "/api/defence/live/turn", "/api/defence/live/steer"],
+    handle(c) {
+      const { req, res, url, path, runId, workspace, root } = c;
+      if (req.method !== "POST") return sendJson(res, 200, { error: "This is a POST." });
+      let target;
+      try {
+        target = defenceTarget(workspace, root, runId, url.searchParams);
+      } catch (error) {
+        return sendJson(res, 200, { error: String(error?.message ?? error) });
+      }
+      return readBody(req)
+        .then((text) => {
+          const body = text ? JSON.parse(text) : {};
+          if (path === "/api/defence/live") {
+            const handle = typeof body.handle === "string" && /^[\w./+=-]{1,4096}$/.test(body.handle) ? body.handle : null;
+            const minutes = Number.isInteger(body.minutes) && body.minutes >= 3 && body.minutes <= 60 ? body.minutes : 15;
+            return openExaminer(target, root, handle, minutes);
+          }
+          if (path === "/api/defence/live/steer") return recordExaminerSteering(target, body);
+          return recordExaminerTurn(target, root, body);
+        })
+        .then((result) => sendJson(res, 200, result))
+        .catch((error) => sendJson(res, 200, path === "/api/defence/live" ? { unavailable: String(error?.message ?? error) } : { error: String(error?.message ?? error) }));
+    },
+  },
   // AGT-5: a caption for a few seconds of an answer still being given. The
   // piece is transcribed through the same connection and forgotten; see
   // `captionAudio` for why nothing of it is kept.
@@ -350,13 +387,17 @@ export const routes = [
       // Where the professor held the speak key, as `1.2-3.4,8-9.5` seconds
       // from the start of the take (AGT-6). Anything malformed is dropped,
       // not guessed at.
-      const professorSpoke = String(url.searchParams.get("professor") ?? "")
-        .split(",")
-        .map((part) => /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(part.trim()))
-        .filter(Boolean)
-        .map((match) => [Number(match[1]), Number(match[2])])
-        .filter(([from, to]) => to > from)
-        .slice(0, 200);
+      const rangesOf = (name) =>
+        String(url.searchParams.get(name) ?? "")
+          .split(",")
+          .map((part) => /^(\d+(?:\.\d+)?)-(\d+(?:\.\d+)?)$/.exec(part.trim()))
+          .filter(Boolean)
+          .map((match) => [Number(match[1]), Number(match[2])])
+          .filter(([from, to]) => to > from)
+          .slice(0, 400);
+      const professorSpoke = rangesOf("professor");
+      // LVE: where the live examiner's voice was playing, the same way.
+      const assistantSpoke = rangesOf("assistant");
       // AGT-11: in a whole defence, where the professor pressed for a new
       // question, as `12.3:Q2,40.1` — seconds, and the question picked if any.
       const marks = String(url.searchParams.get("marks") ?? "")
@@ -375,6 +416,7 @@ export const routes = [
             mime,
             seconds: Number.isFinite(seconds) ? seconds : null,
             professorSpoke,
+            assistantSpoke,
             marks,
             // When listening began, for the replay; an epoch in milliseconds.
             askedAt: /^\d{10,14}$/.test(url.searchParams.get("asked") ?? "")

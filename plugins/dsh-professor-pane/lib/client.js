@@ -1165,6 +1165,7 @@ a.pp-syncbtn,label.pp-syncbtn{text-decoration:none}
 .pp-drawerbody{overflow:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:8px;font-size:12.5px}
 .pp-dcaption{margin:2px 0 6px;font-size:13px;line-height:1.45;font-style:italic;overflow-wrap:anywhere}
 .pp-dpartial{color:var(--dsw-alias-label-tertiary,#6b6b6b)}
+.pp-dtell{flex:1 1 220px;min-width:160px;font:inherit;font-size:13px;padding:4px 8px;border:1px solid var(--dsw-alias-separator-primary,#d0d0d0);border-radius:6px;background:transparent;color:inherit}
 .pp-dhandsdots{display:flex;align-items:flex-start;gap:12px}
 .pp-dhandsbody{flex:1;min-width:0}
 .pp-ddots{flex:none;display:block;width:64px;height:64px}
@@ -1838,6 +1839,324 @@ function CaptionsLine(props) {
   ) : null;
 }
 
+// client/defence-examiner.js
+var KICKOFF = "[Professor] The student is ready and has agreed to be recorded. Greet them briefly and begin.";
+var WAIT = "[Professor] Wait. Stop speaking and say nothing until I say continue.";
+var CONTINUE = "[Professor] Continue the defence.";
+var RECONNECTS = 6;
+var floatsOf = (base64) => {
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  const samples = new Int16Array(bytes.buffer, 0, Math.floor(bytes.length / 2));
+  const out = new Float32Array(samples.length);
+  for (let index = 0; index < samples.length; index += 1) out[index] = samples[index] / 32768;
+  return out;
+};
+var mergeRanges = (ranges, gap = 0.3) => {
+  const sorted = ranges.filter((range) => range[1] > range[0]).sort((a, b) => a[0] - b[0]);
+  const out = [];
+  for (const range of sorted) {
+    const last = out[out.length - 1];
+    if (last && range[0] <= last[1] + gap) last[1] = Math.max(last[1], range[1]);
+    else out.push([range[0], range[1]]);
+  }
+  return out.map(([from, to]) => [Math.floor(from * 10) / 10, Math.ceil(to * 10) / 10]);
+};
+function useExaminer(endpoint, marks, whole, onAsk, audioNow) {
+  const [examiner, setExaminer] = React.useState(null);
+  const run2 = React.useRef(null);
+  const onAskRef = React.useRef(onAsk);
+  onAskRef.current = onAsk;
+  const audioNowRef = React.useRef(audioNow);
+  audioNowRef.current = audioNow;
+  const patch = (change) => setExaminer((current) => current ? Object.assign({}, current, change) : current);
+  const silence = (state) => {
+    for (const source of state.sources) {
+      try {
+        source.onended = null;
+        source.stop();
+      } catch {
+      }
+    }
+    state.sources = [];
+    const now = audioNowRef.current();
+    state.ranges = state.ranges.map((range) => range[1] > now ? [range[0], Math.max(range[0], now)] : range);
+    state.playAt = 0;
+  };
+  const send2 = (state, message) => {
+    if (state.socket && state.socket.readyState === 1) state.socket.send(JSON.stringify(message));
+  };
+  const tellText = (state, text) => send2(state, { realtimeInput: { text } });
+  const held = (state) => state.holding || state.pHold;
+  const steer = (action, text) => fetch(endpoint("/api/defence/live/steer"), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, text: text || void 0, take_seconds: audioNowRef.current() })
+  }).then((response) => response.json()).then((result) => result.error && patch({ error: "not kept for the replay: " + result.error })).catch(() => patch({ error: "an instruction to the assistant was not kept for the replay" }));
+  const followSpeakKey = (state) => {
+    const pressed = marks.current.held !== null;
+    if (pressed && !state.pHold) {
+      state.pHold = true;
+      silence(state);
+      state.line = "";
+      if (!state.holding) tellText(state, WAIT);
+    } else if (!pressed && state.pHold) {
+      state.pHold = false;
+      if (!state.holding) tellText(state, CONTINUE);
+    }
+  };
+  const play = (state, base64) => {
+    if (held(state) || whole.current.paused !== null || !state.out) return;
+    const floats = floatsOf(base64);
+    if (!floats.length) return;
+    const out = state.out;
+    const buffer = out.createBuffer(1, floats.length, state.session.outputRate);
+    buffer.copyToChannel(floats, 0);
+    const source = out.createBufferSource();
+    source.buffer = buffer;
+    source.connect(out.destination);
+    const startAt = Math.max(out.currentTime + 0.02, state.playAt || 0);
+    source.start(startAt);
+    state.playAt = startAt + buffer.duration;
+    const from = audioNowRef.current() + (startAt - out.currentTime);
+    state.ranges.push([from, from + buffer.duration]);
+    state.sources.push(source);
+    source.onended = () => {
+      state.sources = state.sources.filter((entry) => entry !== source);
+    };
+  };
+  const toolCall = (state, call) => {
+    const name = String(call.name || "");
+    const args = call.args || {};
+    const wasHeld = held(state);
+    send2(state, { toolResponse: { functionResponses: [{ id: call.id, name, response: { result: wasHeld ? "not asked: the professor has you waiting" : "noted", scheduling: "SILENT" } }] } });
+    fetch(endpoint("/api/defence/live/turn"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, args, after: state.after, by: state.session.by, held: wasHeld })
+    }).then((response) => response.json()).then((result) => {
+      if (result.error) {
+        patch({ error: result.error });
+        return;
+      }
+      if (wasHeld) return;
+      const decision = result.decision || {};
+      if (decision.action === "done") {
+        patch({ done: decision.why || "the assistant thinks the defence is complete" });
+        return;
+      }
+      if (result.question) {
+        state.after = result.question.id;
+        patch({ asking: result.question.id, why: decision.why || "" });
+        onAskRef.current(result.question);
+      } else if (decision.notes && decision.notes.length) {
+        patch({ error: decision.notes.join("; ") });
+      }
+    }).catch((error) => patch({ error: String(error) }));
+  };
+  const onMessage = (state, message) => {
+    if (message.setupComplete) {
+      state.ready = true;
+      patch({ status: "live", error: null });
+      if (!state.started) {
+        state.started = true;
+        send2(state, { clientContent: { turns: [{ role: "user", parts: [{ text: KICKOFF }] }], turnComplete: true } });
+      }
+      return;
+    }
+    if (message.sessionResumptionUpdate && message.sessionResumptionUpdate.newHandle) {
+      state.handle = message.sessionResumptionUpdate.newHandle;
+    }
+    if (message.goAway) state.goingAway = true;
+    if (message.toolCall && Array.isArray(message.toolCall.functionCalls)) {
+      for (const call of message.toolCall.functionCalls) toolCall(state, call);
+    }
+    const content = message.serverContent;
+    if (!content) return;
+    if (content.interrupted) silence(state);
+    for (const part of content.modelTurn && content.modelTurn.parts || []) {
+      if (part.inlineData && part.inlineData.data) play(state, part.inlineData.data);
+    }
+    if (content.outputTranscription && content.outputTranscription.text && !held(state)) {
+      state.line += content.outputTranscription.text;
+      patch({ line: state.line });
+    }
+    if (content.inputTranscription && content.inputTranscription.text) {
+      state.heard = (state.heard + content.inputTranscription.text).slice(-400);
+      patch({ heard: state.heard });
+    }
+    if (content.turnComplete || content.interrupted) {
+      if (state.line.trim()) {
+        state.said = state.said.concat([state.line.trim()]).slice(-6);
+        patch({ said: state.said });
+      }
+      state.line = "";
+      patch({ line: "" });
+    }
+  };
+  const connect = (state) => {
+    fetch(endpoint("/api/defence/live"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(state.handle ? { handle: state.handle } : {})
+    }).then((response) => response.json()).then((result) => {
+      if (!state.active) return;
+      if (!result.session) {
+        patch({ status: "failed", error: result.unavailable || result.error || "the assistant could not be reached" });
+        return;
+      }
+      state.session = result.session;
+      let socket;
+      try {
+        socket = new WebSocket(result.session.url);
+      } catch (error) {
+        patch({ status: "failed", error: "the page may not open a socket to the assistant: " + String(error) });
+        return;
+      }
+      state.socket = socket;
+      state.ready = false;
+      state.goingAway = false;
+      patch({ status: "connecting", by: result.session.by });
+      socket.onopen = () => send2(state, { setup: result.session.setup });
+      socket.onmessage = (event) => {
+        const parse = (text) => {
+          try {
+            onMessage(state, JSON.parse(text));
+          } catch {
+          }
+        };
+        if (typeof event.data === "string") parse(event.data);
+        else if (event.data && typeof event.data.text === "function") event.data.text().then(parse);
+      };
+      socket.onerror = () => {
+      };
+      socket.onclose = (event) => {
+        if (state.socket !== socket) return;
+        state.socket = null;
+        state.ready = false;
+        if (!state.active) return;
+        if (state.handle && state.reconnects < RECONNECTS) {
+          state.reconnects += 1;
+          patch({ status: "connecting" });
+          connect(state);
+          return;
+        }
+        patch({ status: "failed", error: "the assistant's connection closed" + (event && event.reason ? ": " + event.reason : "") });
+      };
+    }).catch((error) => state.active && patch({ status: "failed", error: String(error) }));
+  };
+  const start = (stream) => {
+    stopNow();
+    const state = {
+      active: true,
+      socket: null,
+      session: null,
+      ready: false,
+      started: false,
+      handle: null,
+      goingAway: false,
+      reconnects: 0,
+      holding: false,
+      pHold: false,
+      after: null,
+      line: "",
+      heard: "",
+      said: [],
+      ranges: [],
+      sources: [],
+      playAt: 0,
+      out: null,
+      input: null
+    };
+    run2.current = state;
+    setExaminer({ status: "connecting", by: null, line: "", said: [], heard: "", holding: false, done: null, error: null, asking: null, why: "" });
+    try {
+      state.out = new AudioContext();
+      const input = new AudioContext();
+      const source = input.createMediaStreamSource(stream);
+      const node = input.createScriptProcessor(4096, 1, 1);
+      node.onaudioprocess = (event) => {
+        if (!state.ready || whole.current.paused !== null || !state.session) return;
+        followSpeakKey(state);
+        const ratio = input.sampleRate / state.session.inputRate;
+        send2(state, {
+          realtimeInput: {
+            audio: { data: pcmBase64(event.inputBuffer.getChannelData(0), ratio, false), mimeType: "audio/pcm;rate=" + state.session.inputRate }
+          }
+        });
+      };
+      source.connect(node);
+      node.connect(input.destination);
+      state.input = { audio: input, source, node };
+    } catch (error) {
+      patch({ status: "failed", error: "no audio here: " + String(error) });
+      return;
+    }
+    connect(state);
+  };
+  const hold = (holding) => {
+    const state = run2.current;
+    if (!state) return;
+    state.holding = holding;
+    if (holding) {
+      silence(state);
+      state.line = "";
+      if (!state.pHold) tellText(state, WAIT);
+    } else if (!state.pHold) {
+      tellText(state, CONTINUE);
+    }
+    steer(holding ? "wait" : "continue");
+    patch({ holding, line: "" });
+  };
+  const tell = (text) => {
+    const state = run2.current;
+    const words = String(text || "").trim();
+    if (!state || !words) return false;
+    tellText(state, "[Professor] " + words);
+    steer("tell", words);
+    return true;
+  };
+  const stopNow = () => {
+    const state = run2.current;
+    if (!state) return [];
+    state.active = false;
+    silence(state);
+    try {
+      if (state.socket) state.socket.close();
+    } catch {
+    }
+    try {
+      if (state.input) {
+        state.input.node.disconnect();
+        state.input.source.disconnect();
+        if (state.input.audio.state !== "closed") state.input.audio.close();
+      }
+      if (state.out && state.out.state !== "closed") state.out.close();
+    } catch {
+    }
+    run2.current = null;
+    return mergeRanges(state.ranges);
+  };
+  const stop = () => {
+    const ranges = stopNow();
+    setExaminer(null);
+    return ranges;
+  };
+  const pause = (paused) => {
+    const state = run2.current;
+    if (!state || state.holding) return;
+    if (paused) {
+      silence(state);
+      tellText(state, WAIT);
+    } else {
+      tellText(state, CONTINUE);
+    }
+  };
+  React.useEffect(() => () => stopNow(), []);
+  return { examiner, setExaminer, startExaminer: start, stopExaminer: stop, holdExaminer: hold, tellExaminer: tell, pauseExaminer: pause };
+}
+
 // client/defence-marks.js
 function useProfessorMarks() {
   const marks = React.useRef({ origin: null, held: null, ranges: [] });
@@ -2122,7 +2441,7 @@ function TakeView(props) {
       "div",
       { className: "pp-dtranscript" },
       answer.transcript.segments.map((segment, index) => {
-        const other = segment.speaker === "professor" ? "You: " : segment.speaker === "unknown" ? "Other voice: " : "";
+        const other = segment.speaker === "professor" ? "You: " : segment.speaker === "assistant" ? "Assistant: " : segment.speaker === "unknown" ? "Other voice: " : "";
         return h(
           "span",
           {
@@ -2275,20 +2594,131 @@ function GradeRow(props) {
     )
   );
 }
+var examinerBlocked = (desk) => {
+  const live = desk.data && desk.data.live;
+  if (!live) return "No assistant voice is set up: add a live connection (Gemini) and its key under Integrations.";
+  if (live.error) return live.name + " cannot run yet: " + live.error;
+  const consent = desk.data.consent;
+  if (consent && consent.agreed && !consent.withdrawn_at && !consent.live) {
+    return "The student agreed before the assistant was set up, so they were not told it would hear them. Ask them again in Consent.";
+  }
+  return null;
+};
+function ModeButtons(props) {
+  const desk = props.desk;
+  const mode = desk.mode;
+  const blocked = examinerBlocked(desk);
+  return h(
+    "span",
+    { className: "pp-approverow", role: "group", "aria-label": "Mode" },
+    h(
+      "button",
+      {
+        type: "button",
+        className: "pp-segbtn",
+        "aria-pressed": mode === "whole",
+        title: "One recording of the whole conversation, transcribed as it goes; divided into its questions afterwards.",
+        onClick: () => desk.chooseMode("whole")
+      },
+      "Whole defence"
+    ),
+    h(
+      "button",
+      {
+        type: "button",
+        className: "pp-segbtn",
+        "aria-pressed": mode === "live",
+        title: blocked || "The assistant asks aloud, from the prepared questions, the rubric and the code, and follows up; you can stop it or tell it what to do at any moment. One recording, as a whole defence.",
+        onClick: () => desk.chooseMode("live")
+      },
+      "The assistant asks"
+    ),
+    h(
+      "button",
+      {
+        type: "button",
+        className: "pp-segbtn",
+        "aria-pressed": mode === "questions",
+        title: "Hands-free, one take per question: an answer ends after a pause, and the next question comes up by itself.",
+        onClick: () => desk.chooseMode("questions")
+      },
+      "Question by question"
+    )
+  );
+}
+function ExaminerPanel(props) {
+  const desk = props.desk;
+  const examiner = desk.examiner;
+  const [words, setWords] = React.useState("");
+  if (!examiner) return null;
+  const send2 = () => {
+    if (desk.tellExaminer(words)) setWords("");
+  };
+  const status = examiner.status === "failed" ? "The assistant stopped: " + (examiner.error || "no reason given") + ". The recording goes on; ask the questions yourself." : examiner.status === "connecting" ? "Connecting to the assistant…" : examiner.status === "ended" ? null : examiner.holding ? "The assistant is waiting. Continue hands back to it." : examiner.done ? "The assistant thinks the defence is done: " + examiner.done + " Press Stop when you are." : null;
+  return h(
+    "div",
+    { className: "pp-dhands" },
+    examiner.line || examiner.said.length ? h(
+      "div",
+      { className: "pp-dcaption", "aria-live": "polite" },
+      h("span", { className: "pp-dim" }, "Assistant: "),
+      examiner.line || examiner.said[examiner.said.length - 1]
+    ) : null,
+    examiner.why ? h("div", { className: "pp-dim" }, (examiner.asking ? examiner.asking + ": " : "") + examiner.why) : null,
+    status ? h("div", { className: examiner.status === "failed" ? "pp-dwarn" : "pp-dim", role: "status" }, status) : null,
+    examiner.status !== "failed" && examiner.status !== "ended" && examiner.error ? h("div", { className: "pp-dwarn" }, examiner.error) : null,
+    examiner.status === "live" || examiner.status === "connecting" ? h(
+      "div",
+      { className: "pp-approverow" },
+      h(
+        "button",
+        {
+          type: "button",
+          className: "pp-segbtn" + (examiner.holding ? "" : " pp-drec"),
+          title: examiner.holding ? "Hand the defence back to the assistant." : "Silence the assistant now; it waits until you press Continue.",
+          onClick: () => desk.holdExaminer(!examiner.holding)
+        },
+        examiner.holding ? "▶ Continue" : "✋ Wait"
+      ),
+      h("input", {
+        type: "text",
+        className: "pp-dtell",
+        placeholder: "Tell the assistant… (the student does not hear this)",
+        value: words,
+        "aria-label": "Tell the assistant",
+        onChange: (event) => setWords(event.target.value),
+        onKeyDown: (event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            send2();
+          }
+          event.stopPropagation();
+        }
+      }),
+      h("button", { type: "button", className: "pp-segbtn", disabled: !words.trim(), onClick: send2 }, "Tell")
+    ) : null
+  );
+}
 function StartRow(props) {
   const desk = props.desk;
   const mode = desk.mode;
+  const blocked = mode === "live" ? examinerBlocked(desk) : null;
   return h(
     "div",
     { className: "pp-approverow" },
-    // AGT-11: the two modes, each with its own start; the whole defence first.
-    h(
-      "span",
-      { className: "pp-approverow", role: "group", "aria-label": "Mode" },
-      h("button", { type: "button", className: "pp-segbtn", "aria-pressed": mode === "whole", onClick: () => desk.chooseMode("whole") }, "Whole defence"),
-      h("button", { type: "button", className: "pp-segbtn", "aria-pressed": mode === "questions", onClick: () => desk.chooseMode("questions") }, "Question by question")
-    ),
-    mode === "whole" ? h(
+    // AGT-11: the modes, each with its own start; the whole defence first.
+    h(ModeButtons, { desk }),
+    mode === "live" ? h(
+      "button",
+      {
+        type: "button",
+        className: "pp-segbtn pp-drec",
+        disabled: Boolean(desk.recording || desk.sending || blocked),
+        title: blocked || "Records the whole defence while the assistant asks aloud. You can stop it or tell it what to do at any moment.",
+        onClick: desk.recordWhole
+      },
+      "● Start: the assistant asks"
+    ) : mode === "whole" ? h(
       "button",
       {
         type: "button",
@@ -2324,6 +2754,7 @@ function StartRow(props) {
       h("input", { type: "checkbox", checked: desk.liveCaptions, onChange: (event) => desk.setLiveCaptions(event.target.checked) }),
       " live captions while the student answers"
     ),
+    blocked ? h("div", { className: "pp-dwarn" }, blocked) : null,
     desk.pending > 0 ? h("span", { className: "pp-dim" }, desk.pending + " answer(s) transcribing…") : null
   );
 }
@@ -2437,10 +2868,11 @@ function RecordingPanel(props) {
       h(
         "div",
         { className: "pp-dhandsline" },
-        h("b", null, whole ? "The whole defence" + (wholeMarks.length ? " · question " + (wholeMarks.length + 1) : "") : recording.question),
+        h("b", null, whole ? "The whole defence" + (wholeMarks.length ? " · question " + (wholeMarks.length + (desk.examiner ? 0 : 1)) : "") : recording.question),
         (recording.paused ? " · paused at " : " · recording ") + clock(desk.elapsed) + (phase === "speaking" ? " · hearing a voice" : phase === "professor" ? " · you are speaking" : "")
       ),
       h(CaptionsLine, { captions: desk.captions, question: recording.question }),
+      whole && desk.examiner ? h(ExaminerPanel, { desk }) : null,
       h(
         "div",
         { className: "pp-approverow" },
@@ -2565,33 +2997,10 @@ function DefenceStage(props) {
     }
     if (recording) return speakButtonFor(desk);
     if (handsFree || proposal || desk.sending || splitting) return null;
-    return h(
-      "span",
-      { className: "pp-approverow", role: "group", "aria-label": "Mode" },
-      h(
-        "button",
-        {
-          type: "button",
-          className: "pp-segbtn",
-          "aria-pressed": mode === "whole",
-          title: "One recording of the whole conversation, transcribed as it goes; divided into its questions afterwards.",
-          onClick: () => desk.chooseMode("whole")
-        },
-        "Whole defence"
-      ),
-      h(
-        "button",
-        {
-          type: "button",
-          className: "pp-segbtn",
-          "aria-pressed": mode === "questions",
-          title: "Hands-free, one take per question: an answer ends after a pause, and the next question comes up by itself.",
-          onClick: () => desk.chooseMode("questions")
-        },
-        "Question by question"
-      )
-    );
+    return h(ModeButtons, { desk });
   };
+  const examiner = wholeRec ? desk.examiner : null;
+  const assistantLine = examiner ? examiner.line || (examiner.said.length ? examiner.said[examiner.said.length - 1] : "") : "";
   const questions = data && data.questions || [];
   const entry = stageQuestionId ? questions.find((q) => q.id === stageQuestionId) : null;
   const lastId = captions && captions.question;
@@ -2600,7 +3009,8 @@ function DefenceStage(props) {
   const pickedMark = wholeRec && wholeMarks.length ? wholeMarks[wholeMarks.length - 1] : null;
   const picked = pickedMark && pickedMark.question_id ? questions.find((q) => q.id === pickedMark.question_id) : null;
   const latestSplit = (data && data.splits || []).filter((entry2) => entry2.question_id === "Q0").slice(-1)[0] || null;
-  const heading = wholeRec ? "The whole defence" + (recording.paused ? " · paused" : "") + (wholeMarks.length ? " · question " + (wholeMarks.length + 1) + (picked ? " (" + picked.id + ")" : "") : "") : splitting ? "Dividing the defence into its questions…" : entry ? entry.id + (entry.follows ? " · follow-up on " + entry.follows : "") + (entry.criterion_id ? " · " + ((data.criteria || []).find((c) => c.id === entry.criterion_id) || {}).title : "") : shown ? shown.kind === "whole" ? "The whole defence, recorded" : shown.id + " answered" : consented ? "Ready" : "Before anything is recorded";
+  const questionNumber = wholeMarks.length + (desk.examiner && wholeRec ? 0 : 1);
+  const heading = wholeRec ? "The whole defence" + (recording.paused ? " · paused" : "") + (wholeMarks.length ? " · question " + questionNumber + (picked ? " (" + picked.id + ")" : "") : "") : splitting ? "Dividing the defence into its questions…" : entry ? entry.id + (entry.follows ? " · follow-up on " + entry.follows : "") + (entry.criterion_id ? " · " + ((data.criteria || []).find((c) => c.id === entry.criterion_id) || {}).title : "") : shown ? shown.kind === "whole" ? "The whole defence, recorded" : shown.id + " answered" : consented ? "Ready" : "Before anything is recorded";
   const words = captions && (!stageQuestionId || captions.question === stageQuestionId) ? captions : null;
   const heardWords = words ? words.pieces.slice(words.from || 0).map((piece) => piece.text).join(" ").split(/\s+/).filter(Boolean) : [];
   const spoken = heardWords.length > 80 ? ["…"].concat(heardWords.slice(-80)) : heardWords;
@@ -2615,11 +3025,11 @@ function DefenceStage(props) {
       h(
         "div",
         { className: "pp-stageq" },
-        h("b", null, heading.replace(/ · undefined$/, "")),
-        picked ? h("div", null, picked.text) : entry && entry.kind !== "whole" ? h("div", null, entry.text) : !consented ? h("div", null, "Open the drawer: the student agrees first.") : !recording && !handsFree && !shown ? h(
+        h("b", null, heading.replace(/ · undefined$/, "") + (examiner ? " · the assistant asks" : "")),
+        assistantLine ? h("div", null, assistantLine) : picked ? h("div", null, picked.text) : entry && entry.kind !== "whole" ? h("div", null, entry.text) : !consented ? h("div", null, "Open the drawer: the student agrees first.") : !recording && !handsFree && !shown ? h(
           "div",
           null,
-          mode === "whole" ? "One recording of the whole defence, transcribed as you talk. Press Space at each new question; it is divided into its questions afterwards." : "Hands-free, one question at a time: an answer ends after a pause, and the next question comes up."
+          mode === "whole" ? "One recording of the whole defence, transcribed as you talk. Press Space at each new question; it is divided into its questions afterwards." : mode === "live" ? "The assistant asks aloud, from the prepared questions, the rubric and the code, and follows up. You can make it wait, or tell it what to ask, at any moment. It does not mark." : "Hands-free, one question at a time: an answer ends after a pause, and the next question comes up."
         ) : null
       ),
       busy ? h(
@@ -2647,6 +3057,7 @@ function DefenceStage(props) {
         h("span", { className: "pp-stagebtnlabel" }, bigLabel + (recording ? " · " + clock(desk.elapsed) : ""))
       ),
       h("div", { className: "pp-approverow pp-stagerow" }, stageRow()),
+      examiner ? h(ExaminerPanel, { desk }) : null,
       /*
        * A fixed few lines, the newest at the bottom: the box is anchored to
        * its foot and clips the top, fading it, so a long answer never pushes
@@ -2670,7 +3081,7 @@ function DefenceStage(props) {
       h(
         "div",
         { className: "pp-dim" },
-        stagePhase === "professor" ? "You are speaking — not the answer" : handsFree && handsFree.phase === "speaking" && handsFree.silent ? "pause " + (handsFree.silent / 1e3).toFixed(1) + " s — the answer ends at 2.5 s" : splitting ? "The session's model is reading the dialogue, your presses as hints." : stagePhase === "thinking" ? "Transcribing and choosing what to ask next…" : proposal ? "The next question is waiting in the drawer" : wholeRec && live ? "Space: a new question · Hold P to speak · Asking this, in the drawer, names a prepared one" : live ? "Hold P to speak · Space ends the answer" : desk.sending ? "Transcribing the recording…" : !recording && !handsFree && latestSplit && mode === "whole" ? "Divided into " + latestSplit.parts.length + " question(s)" + (latestSplit.approval === "approved" ? ", checked" : " — check them in the drawer") : ""
+        stagePhase === "professor" ? "You are speaking — not the answer" : handsFree && handsFree.phase === "speaking" && handsFree.silent ? "pause " + (handsFree.silent / 1e3).toFixed(1) + " s — the answer ends at 2.5 s" : splitting ? "The session's model is reading the dialogue, your presses as hints." : stagePhase === "thinking" ? "Transcribing and choosing what to ask next…" : proposal ? "The next question is waiting in the drawer" : wholeRec && live ? "Space: a new question · Hold P to speak · Asking this, in the drawer, names a prepared one" : live ? "Hold P to speak · Space ends the answer" : desk.sending ? "Transcribing the recording…" : !recording && !handsFree && latestSplit && mode !== "questions" ? "Divided into " + latestSplit.parts.length + " question(s)" + (latestSplit.approval === "approved" ? ", checked" : " — check them in the drawer") : ""
       )
     ),
     h(
@@ -2773,7 +3184,12 @@ function DefenceDesk(props) {
   const [manualVoiced, setManualVoiced] = React.useState(false);
   const [view, chooseView] = useRememberedChoice("professor-pane.defence-view", (stored) => stored || "stage");
   const [drawer, setDrawer] = React.useState(true);
-  const [mode, chooseMode] = useRememberedChoice("professor-pane.defence-mode", (stored) => stored === "questions" ? "questions" : "whole");
+  const [mode, chooseMode] = useRememberedChoice(
+    "professor-pane.defence-mode",
+    (stored) => stored === "questions" || stored === "live" ? stored : "whole"
+  );
+  const modeRef = React.useRef(mode);
+  modeRef.current = mode;
   const whole = React.useRef({ started: null, marks: [], paused: null, pausedMs: 0 });
   const [wholeMarks, setWholeMarks] = React.useState([]);
   const [splitting, setSplitting] = React.useState(null);
@@ -2793,6 +3209,17 @@ function DefenceDesk(props) {
   const { marks, professorTalking, openMarks, closeMarks, speakDown, speakUp } = useProfessorMarks();
   const { captions, setCaptions, liveCaptions, setLiveCaptions, startCaptions, stopCaptions, heard } = useCaptions(endpoint, marks, whole);
   const { screen, screenState, readAloud, setReadAloud, readAloudRef, showOnScreen, openScreen } = useStudentScreen(props, dataRef);
+  const markRef = React.useRef(null);
+  const { examiner, startExaminer, stopExaminer, holdExaminer, tellExaminer, pauseExaminer } = useExaminer(
+    endpoint,
+    marks,
+    whole,
+    (question) => {
+      if (!(dataRef.current && dataRef.current.questions || []).some((entry) => entry.id === question.id)) setTick((value) => value + 1);
+      if (markRef.current) markRef.current(question.id);
+    },
+    () => audioNow()
+  );
   const consented = !!(data && data.consent && data.consent.agreed && !data.consent.withdrawn_at);
   const [confirmWithdraw, setConfirmWithdraw] = React.useState(false);
   const [consentBusy, setConsentBusy] = React.useState(false);
@@ -2851,12 +3278,13 @@ function DefenceDesk(props) {
       loop.current = null;
     }
   }, []);
-  const upload = (questionId, blob, seconds, ranges, askedAt, pressed) => {
+  const upload = (questionId, blob, seconds, ranges, askedAt, pressed, assistantRanges) => {
     const spoke = (ranges || []).map((range) => range[0].toFixed(1) + "-" + range[1].toFixed(1)).join(",");
+    const played = (assistantRanges || []).map((range) => range[0].toFixed(1) + "-" + range[1].toFixed(1)).join(",");
     const marked = (pressed || []).map((mark) => mark.at.toFixed(1) + (mark.question_id ? ":" + mark.question_id : "")).join(",");
     setPending((count) => count + 1);
     let kept = null;
-    return fetch(endpoint("/api/defence/answer", "&question=" + encodeURIComponent(questionId) + "&seconds=" + seconds.toFixed(1) + (spoke ? "&professor=" + spoke : "") + (marked ? "&marks=" + marked : "") + (askedAt ? "&asked=" + Math.round(askedAt) : "")), {
+    return fetch(endpoint("/api/defence/answer", "&question=" + encodeURIComponent(questionId) + "&seconds=" + seconds.toFixed(1) + (spoke ? "&professor=" + spoke : "") + (played ? "&assistant=" + played : "") + (marked ? "&marks=" + marked : "") + (askedAt ? "&asked=" + Math.round(askedAt) : "")), {
       method: "POST",
       headers: { "Content-Type": blob.type },
       body: blob
@@ -2902,11 +3330,13 @@ function DefenceDesk(props) {
     setCaptions((value) => value ? Object.assign({}, value, { from: value.pieces.length }) : value);
     showOnScreen("Q0", "listening", false, questionId || null);
   };
+  markRef.current = markQuestion;
   const pauseWhole = () => {
     const media = recorder.current;
     const current = whole.current;
     if (!media || media.state !== "recording" || current.paused !== null || typeof media.pause !== "function") return;
     speakUp();
+    pauseExaminer(true);
     media.pause();
     current.paused = Date.now();
     setRecording((value) => value ? Object.assign({}, value, { paused: true }) : value);
@@ -2921,6 +3351,7 @@ function DefenceDesk(props) {
     current.paused = null;
     if (marks.current.origin !== null) marks.current.origin += gap;
     media.resume();
+    pauseExaminer(false);
     setRecording((value) => value ? Object.assign({}, value, { paused: false }) : value);
     showOnScreen("Q0", "listening", false, lastPicked());
   };
@@ -2970,6 +3401,7 @@ function DefenceDesk(props) {
       };
       media.onstop = () => {
         stopCaptions();
+        const assistantRanges = stopExaminer();
         stream.getTracks().forEach((track) => track.stop());
         if (meter) {
           clearInterval(meter.timer);
@@ -2995,7 +3427,7 @@ function DefenceDesk(props) {
           return;
         }
         setSending(questionId);
-        upload(questionId, blob, seconds, closeMarks(), started, pressed).then((kept) => {
+        upload(questionId, blob, seconds, closeMarks(), started, pressed, assistantRanges).then((kept) => {
           setSending(null);
           if (kept && kept.question_id === "Q0" && kept.transcript && !kept.withdrawn) split(kept.question_id, kept.take);
         });
@@ -3009,6 +3441,7 @@ function DefenceDesk(props) {
       openMarks(started);
       showOnScreen(questionId, "listening");
       startCaptions(stream, questionId, type);
+      if (modeRef.current === "live" && questionId === "Q0") startExaminer(stream);
     }).catch((error) => setSaid({ error: true, text: "No microphone: " + String(error && error.message ? error.message : error) }));
   };
   const stop = () => {
@@ -3312,7 +3745,15 @@ function DefenceDesk(props) {
       return recording.paused ? resumeWhole() : markQuestion(null);
     }
     if (sending || splitting) return;
-    if (mode === "whole") return recordWhole();
+    if (mode === "live") {
+      const blocked = examinerBlocked({ data });
+      if (blocked) {
+        setSaid({ error: true, text: blocked });
+        setDrawer(true);
+        return;
+      }
+    }
+    if (mode === "whole" || mode === "live") return recordWhole();
     if (!data.questions.some((entry) => entry.kind !== "whole")) {
       setSaid({ error: true, text: "No prepared questions yet: Start defence drafts them, or take the defence whole." });
       setDrawer(true);
@@ -3354,6 +3795,9 @@ function DefenceDesk(props) {
     said,
     mode,
     chooseMode,
+    examiner,
+    holdExaminer,
+    tellExaminer,
     chooser,
     setChooser,
     drawer,
@@ -3407,7 +3851,7 @@ function DefenceDesk(props) {
           ),
           h("button", { type: "button", className: "pp-close", "aria-label": "Close", disabled: busy, onClick: close }, "×")
         ),
-        view === "stage" && data && !data.error && (data.questions.length || mode === "whole") ? h("div", { className: "pp-publishbody pp-stagebody" }, h(DefenceStage, { desk })) : h(
+        view === "stage" && data && !data.error && (data.questions.length || mode !== "questions") ? h("div", { className: "pp-publishbody pp-stagebody" }, h(DefenceStage, { desk })) : h(
           "div",
           { className: "pp-publishbody" },
           // Where the voice goes, said before anything is recorded.
@@ -7783,12 +8227,36 @@ function Accounts(props) {
       "A transcription service is added with ainar connections add NAME --type transcription --provider openai|elevenlabs --model M --price-per-minute USD; its token is then pasted here."
     )
   );
+  const examiners = ofType("live");
+  const liveRow = h(
+    AccountRow,
+    {
+      service: "file",
+      mark: "Lv",
+      name: "Assistant voice",
+      key: "live",
+      connected: examiners.some((entry) => configured(entry.tokenEnv) || entry.tokenInEnv),
+      status: examiners.length ? examiners.map(
+        (entry) => entry.name + " · " + [entry.provider, entry.model || "gemini-4-live"].filter(Boolean).join(" ") + (configured(entry.tokenEnv) || entry.tokenInEnv ? "" : " · no key")
+      ).join("; ") : "not set up · the assistant cannot ask a defence aloud",
+      action: examiners.length ? "Change" : "How to connect",
+      open: open2 === "live",
+      onToggle: () => toggle("live"),
+      error: errors.live
+    },
+    examiners.map((entry) => h("div", { key: entry.name }, secret("live", entry.tokenEnv))),
+    h(
+      "p",
+      { className: "pp-as" },
+      "The assistant asks a defence aloud through Gemini Live. Add it with ainar connections add gemini --type live --provider gemini --model gemini-4-live, then paste a Gemini API key (Google AI Studio → Get API key) here. The key stays on this computer; the browser only gets a token for one defence, and the student is told their voice goes to Google before they agree."
+    )
+  );
   const covered = new Set(
     [
       canvas.tokenEnv,
       google.tokenEnv,
       github.tokenEnv,
-      ...connections.filter((entry) => ["telegram", "moodle", "transcription"].includes(entry.type)).map((entry) => entry.tokenEnv)
+      ...connections.filter((entry) => ["telegram", "moodle", "transcription", "live"].includes(entry.type)).map((entry) => entry.tokenEnv)
     ].filter(Boolean)
   );
   const others = Object.keys(refs).filter((name) => !covered.has(name) && refs[name] && (refs[name].configured || connections.some((entry) => entry.tokenEnv === name))).sort();
@@ -7808,7 +8276,7 @@ function Accounts(props) {
     // Connected first, in their own order; then the rest, under a label, so
     // the services this computer actually uses are the top of the list.
     (() => {
-      const all = [canvasRow, googleRow, githubRow, telegramRow, moodleRow, transcriptionRow];
+      const all = [canvasRow, googleRow, githubRow, telegramRow, moodleRow, transcriptionRow, liveRow];
       const on = all.filter((row) => row.props.connected);
       const off = all.filter((row) => !row.props.connected);
       return h(
@@ -11898,7 +12366,7 @@ function Files(props) {
 }
 
 // client/connections-menu.js
-var MARK = { canvas: "Cv", sheets: "GS", github: "GH", telegram: "Tg", moodle: "Md", transcription: "Tr" };
+var MARK = { canvas: "Cv", sheets: "GS", github: "GH", telegram: "Tg", moodle: "Md", transcription: "Tr", live: "Lv" };
 var RANK = { bad: 3, warn: 2, ok: 1 };
 var plural5 = (count, one, many) => count + " " + (count === 1 ? one : many);
 var connectionsOf = (data, roads, checks) => {
@@ -11975,6 +12443,14 @@ var connectionsOf = (data, roads, checks) => {
     const what = [transcription.provider, transcription.model].filter(Boolean).join(" · ");
     out.push(
       saved ? { id: "transcription", name: "Transcription", tone: "ok", state: "key saved", line: (what || "A provider") + ", for recorded defences.", fix: null, syncs: [] } : { id: "transcription", name: "Transcription", tone: "bad", state: "no key", line: "No key is saved for " + (what || "the provider") + ".", fix: "setup", syncs: [] }
+    );
+  }
+  const live = (data.registry && data.registry.connections || []).find((entry) => entry.type === "live");
+  if (live) {
+    const saved = Boolean(refs[live.tokenEnv] && refs[live.tokenEnv].configured || live.tokenInEnv);
+    const what = [live.provider, live.model || "gemini-4-live"].filter(Boolean).join(" · ");
+    out.push(
+      saved ? { id: "live", name: "Assistant voice", tone: "ok", state: "key saved", line: what + ", asks defences aloud.", fix: null, syncs: [] } : { id: "live", name: "Assistant voice", tone: "bad", state: "no key", line: "No key is saved for " + what + ".", fix: "setup", syncs: [] }
     );
   }
   const contacts = data.contacts || {};

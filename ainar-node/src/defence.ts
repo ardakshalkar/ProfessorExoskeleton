@@ -509,6 +509,12 @@ export interface Answer {
    */
   professor_spoke?: Range[];
   /**
+   * LVE: where the live examiner's voice was playing during this take, in
+   * seconds from its start. Those words are the assistant's, never the
+   * student's, and its voice is not taken for the student's.
+   */
+  assistant_spoke?: Range[];
+  /**
    * In a whole defence, where the professor pressed for a new question, in
    * seconds from the start of the take, and which prepared question it was
    * when they picked one. Hints for the split, not cuts: a press a little
@@ -535,7 +541,34 @@ export interface Session {
   decisions?: Decision[];
   /** Whether the student agreed to be recorded, to what, and when (AGT-7). */
   consent?: Consent;
+  /** LVE: what the professor told the live examiner, so a question it asked on their word is not taken for its own. */
+  steering?: Steering[];
 }
+
+/**
+ * One instruction from the professor to the live examiner (LVE): made it
+ * wait, handed back, or told it something the student did not hear. Kept
+ * beside the decisions, so an appeal reads "the professor told it to ask
+ * about the metric" before "it asked about the metric".
+ */
+export interface Steering {
+  at: string;
+  /** Seconds into the whole take, when it was recording. */
+  take_seconds: number | null;
+  action: "wait" | "continue" | "tell";
+  text?: string;
+}
+
+/** Keep one instruction to the examiner. */
+export const recordSteering = (
+  place: DefencePlace,
+  ids: { submission_id: string; assessment_id: string; student_id: string },
+  entry: Steering,
+): void => {
+  const session = readSession(place.session) ?? { ...ids, answers: [] };
+  session.steering = [...(session.steering ?? []), entry];
+  writeSession(place.session, session);
+};
 
 /**
  * The student's agreement to be recorded (AGT-7), as the professor confirmed
@@ -550,6 +583,12 @@ export interface Consent {
   statement: string;
   /** The transcription connection named in the statement. */
   provider: string | null;
+  /**
+   * LVE: the live examiner connection named in the statement, when one was
+   * set up. The examiner is opened only when the student agreed to a
+   * statement that named it.
+   */
+  live?: string | null;
   /** When the student withdrew it. Recording stops; what was recorded is kept and marked. */
   withdrawn_at?: string;
 }
@@ -562,7 +601,11 @@ export const consentGiven = (session: Session | null): boolean =>
  * What the student is told before they agree: what is recorded, who hears
  * it, and that they may stop. Built from the provider actually in use.
  */
-export const consentStatement = (transcription: { name: string; provider: string; model: string; local: boolean } | null): string =>
+export const consentStatement = (
+  transcription: { name: string; provider: string; model: string; local: boolean } | null,
+  /** LVE: the live examiner, when one is set up; the statement then says the questions may be asked by it. */
+  live: { name: string; provider: string; model: string } | null = null,
+): string =>
   [
     "This oral defence will be recorded: your spoken answers, as audio.",
     transcription
@@ -570,6 +613,11 @@ export const consentStatement = (transcription: { name: string; provider: string
         ? `The recordings are transcribed on this machine (${transcription.model}) and do not leave it.`
         : `The recordings are sent to ${transcription.provider === "elevenlabs" ? "ElevenLabs" : "the transcription provider"} (${transcription.name}, ${transcription.model}) to be transcribed.`
       : "No transcription service is set up yet; the recordings are kept on this machine until one is.",
+    ...(live
+      ? [
+          `The questions may be asked aloud by an AI assistant: your voice is then streamed live to ${live.provider === "gemini" ? "Google (Gemini Live)" : live.provider} (${live.name}, ${live.model}) so it can hear your answers and ask the next question. It does not mark you.`,
+        ]
+      : []),
     "Your professor reads the transcripts and decides your mark; the system only proposes.",
     "You may ask to stop at any time.",
   ].join(" ");
@@ -643,6 +691,7 @@ export const saveAnswer = (options: {
   mime: string;
   seconds?: number | null;
   professorSpoke?: Range[];
+  assistantSpoke?: Range[];
   marks?: Mark[];
   askedAt?: string | null;
   now?: Date;
@@ -675,6 +724,7 @@ export const saveAnswer = (options: {
     seconds: typeof options.seconds === "number" && options.seconds > 0 ? Math.round(options.seconds * 10) / 10 : null,
     transcript: null,
     ...(options.professorSpoke?.length ? { professor_spoke: options.professorSpoke } : {}),
+    ...(options.assistantSpoke?.length ? { assistant_spoke: options.assistantSpoke } : {}),
     ...(options.marks?.length ? { marks: options.marks } : {}),
   };
   session.answers.push(answer);
@@ -739,7 +789,10 @@ export const transcribeTake = async (options: {
       { language: options.language ?? null, prompt: transcriptionPrompt(options.question) },
     );
     return setTranscript(place, answer.question_id, answer.take, {
-      transcript: labelSpeakers(transcript, answer.professor_spoke ?? [], { wholeDefence: answer.question_id === WHOLE_DEFENCE }),
+      transcript: labelSpeakers(transcript, answer.professor_spoke ?? [], {
+        wholeDefence: answer.question_id === WHOLE_DEFENCE,
+        assistant: answer.assistant_spoke ?? [],
+      }),
     });
   } catch (error) {
     return setTranscript(place, answer.question_id, answer.take, { error: (error as Error).message });
@@ -817,6 +870,7 @@ export const nextPrompt = (context: {
           .map((segment) => {
             const text = segment.confidence === "low" ? `[unsure: ${segment.text}]` : segment.text;
             if (segment.speaker === "professor") return `[professor: ${segment.text}]`;
+            if (segment.speaker === "assistant") return `[assistant: ${segment.text}]`;
             if (segment.speaker === "unknown") return `[another voice: ${segment.text}]`;
             return text;
           })
@@ -985,7 +1039,7 @@ export const editQuestion = (file: string, questionId: string, text: string): Qu
 
 export interface ReplayEntry {
   at: string;
-  kind: "consent" | "withdrawn" | "decision" | "answer" | "split";
+  kind: "consent" | "withdrawn" | "decision" | "steering" | "answer" | "split";
   text: string;
 }
 
@@ -1022,9 +1076,11 @@ export const replay = (session: Session | null, questions: Question[]): ReplayEn
     const what =
       decision.action === "done"
         ? "chose to end the defence"
-        : decision.action === "follow_up"
-          ? `wrote a follow-up, ${decision.question_id}: "${chosen?.text ?? "?"}"`
-          : `chose ${decision.question_id}: "${chosen?.text ?? "?"}"`;
+        : !decision.question_id
+          ? "made no usable choice"
+          : decision.action === "follow_up"
+            ? `wrote a follow-up, ${decision.question_id}: "${chosen?.text ?? "?"}"`
+            : `chose ${decision.question_id}: "${chosen?.text ?? "?"}"`;
     entries.push({
       at: decision.at,
       kind: "decision",
@@ -1035,6 +1091,19 @@ export const replay = (session: Session | null, questions: Question[]): ReplayEn
         (decision.notes?.length ? ` (${decision.notes.join("; ")})` : ""),
     });
   }
+  for (const entry of session.steering ?? []) {
+    const when = typeof entry.take_seconds === "number" ? ` (${entry.take_seconds.toFixed(1)}s into the take)` : "";
+    entries.push({
+      at: entry.at,
+      kind: "steering",
+      text:
+        entry.action === "wait"
+          ? `The professor made the assistant wait${when}.`
+          : entry.action === "continue"
+            ? `The professor handed back to the assistant${when}.`
+            : `The professor told the assistant${when}, unheard by the student: "${entry.text ?? ""}"`,
+    });
+  }
   for (const answer of session.answers) {
     const heard = answer.transcript;
     const words = heard
@@ -1042,7 +1111,9 @@ export const replay = (session: Session | null, questions: Question[]): ReplayEn
           .map((segment) =>
             segment.speaker === "professor"
               ? `[professor: ${segment.text}]`
-              : segment.speaker === "unknown"
+              : segment.speaker === "assistant"
+                ? `[assistant: ${segment.text}]`
+                : segment.speaker === "unknown"
                 ? `[another voice: ${segment.text}]`
                 : segment.confidence === "low"
                   ? `[unsure: ${segment.text}]`
@@ -1143,6 +1214,7 @@ export const defenceEvidence = (context: {
   const line = (answer: Answer, segment: Segment): string => {
     const at = `${answer.question_id} take ${answer.take} @ ${segment.start.toFixed(1)}s`;
     if (segment.speaker === "professor") return `  (professor asks, @ ${segment.start.toFixed(1)}s) ${segment.text}`;
+    if (segment.speaker === "assistant") return `  (the assistant asks, @ ${segment.start.toFixed(1)}s) ${segment.text}`;
     if (segment.speaker === "unknown") return `  (another voice, @ ${segment.start.toFixed(1)}s — not citable) ${segment.text}`;
     return `  [${at}] ${segment.text}${segment.confidence === "low" ? "   (unsure transcription — listen before citing)" : ""}`;
   };
@@ -1482,6 +1554,7 @@ export const assignVoices = (place: DefencePlace, questionId: string, take: numb
   answer.transcript = labelSpeakers(answer.transcript, answer.professor_spoke ?? [], {
     wholeDefence: questionId === WHOLE_DEFENCE,
     professorVoices: voices,
+    assistant: answer.assistant_spoke ?? [],
   });
   writeSession(place.session, session);
   return answer;
@@ -1534,7 +1607,7 @@ export const partOf = (parts: SplitPart[], segment: Segment): number | null => {
 
 export const SPLIT_SYSTEM = [
   "You divide the transcript of a university oral defence, recorded in one piece, into its questions.",
-  "Each part begins where the professor asks something new and ends where the next begins. You never grade and never judge the answers.",
+  "Each part begins where the professor, or the assistant asking on their behalf, asks something new and ends where the next begins. You never grade and never judge the answers.",
   "Your only output is the parts, as JSON.",
 ].join(" ");
 
@@ -1545,7 +1618,7 @@ export const splitPrompt = (context: { answer: Answer; questions: Question[]; cr
   const { answer } = context;
   const prepared = context.questions.filter((question) => question.kind !== "whole");
   const voice = (segment: Segment): string =>
-    segment.speaker === "professor" ? "PROFESSOR" : segment.speaker === "unknown" ? "OTHER" : segment.speaker === "student" ? "STUDENT" : segment.speaker_id ?? "VOICE";
+    segment.speaker === "professor" ? "PROFESSOR" : segment.speaker === "assistant" ? "ASSISTANT" : segment.speaker === "unknown" ? "OTHER" : segment.speaker === "student" ? "STUDENT" : segment.speaker_id ?? "VOICE";
   return [
     `## Prepared questions`,
     ...(prepared.length
@@ -1555,9 +1628,11 @@ export const splitPrompt = (context: { answer: Answer; questions: Question[]; cr
     "## Rubric criteria",
     ...(context.criteria.length ? context.criteria.map((criterion) => `${criterion.criterion_id}: ${criterion.title}${criterion.description ? ` — ${criterion.description}` : ""}`) : ["(none)"]),
     "",
-    "## Where the professor pressed for a new question",
+    ...(answer.assistant_spoke?.length
+      ? ["## Where the assistant began each question (it asked them aloud; these starts are exact, not hints)"]
+      : ["## Where the professor pressed for a new question"]),
     ...(answer.marks?.length
-      ? answer.marks.map((mark) => `${mark.at.toFixed(1)}s${mark.question_id ? ` — they picked ${mark.question_id}` : ""}`)
+      ? answer.marks.map((mark) => `${mark.at.toFixed(1)}s${mark.question_id ? ` — ${answer.assistant_spoke?.length ? "it asked" : "they picked"} ${mark.question_id}` : ""}`)
       : ["(no presses: find every question from the words)"]),
     "",
     `## The dialogue (${answer.seconds ? `${answer.seconds}s` : "length unknown"}; ${answer.transcript?.speakers?.unclear ? "voices not settled, so the labels may be wrong — judge from what is said" : "voices as labelled"})`,

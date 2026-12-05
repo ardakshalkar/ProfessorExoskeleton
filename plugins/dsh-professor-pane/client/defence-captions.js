@@ -9,7 +9,7 @@ import { h, React } from "./react.js";
 const CAPTION_MS = 5000;
 
 /** Float samples at the microphone's rate to 16-bit PCM at the stream's, as base64. */
-const pcmBase64 = (input, ratio, silent) => {
+export const pcmBase64 = (input, ratio, silent) => {
   const length = Math.floor(input.length / ratio);
   const pcm = new Int16Array(length);
   if (!silent) {

@@ -241,13 +241,49 @@ export function Accounts(props) {
     ),
   );
 
+  // ---- The assistant's voice (LVE) ---------------------------------------
+  const examiners = ofType("live");
+  const liveRow = h(
+    AccountRow,
+    {
+      service: "file",
+      mark: "Lv",
+      name: "Assistant voice",
+      key: "live",
+      connected: examiners.some((entry) => configured(entry.tokenEnv) || entry.tokenInEnv),
+      status: examiners.length
+        ? examiners
+            .map(
+              (entry) =>
+                entry.name +
+                " · " +
+                [entry.provider, entry.model || "gemini-4-live"].filter(Boolean).join(" ") +
+                (configured(entry.tokenEnv) || entry.tokenInEnv ? "" : " · no key"),
+            )
+            .join("; ")
+        : "not set up · the assistant cannot ask a defence aloud",
+      action: examiners.length ? "Change" : "How to connect",
+      open: open === "live",
+      onToggle: () => toggle("live"),
+      error: errors.live,
+    },
+    examiners.map((entry) => h("div", { key: entry.name }, secret("live", entry.tokenEnv))),
+    h(
+      "p",
+      { className: "pp-as" },
+      "The assistant asks a defence aloud through Gemini Live. Add it with ainar connections add gemini --type live --provider gemini " +
+        "--model gemini-4-live, then paste a Gemini API key (Google AI Studio → Get API key) here. The key stays on this computer; " +
+        "the browser only gets a token for one defence, and the student is told their voice goes to Google before they agree.",
+    ),
+  );
+
   // ---- everything else the registry names -------------------------------
   const covered = new Set(
     [
       canvas.tokenEnv,
       google.tokenEnv,
       github.tokenEnv,
-      ...connections.filter((entry) => ["telegram", "moodle", "transcription"].includes(entry.type)).map((entry) => entry.tokenEnv),
+      ...connections.filter((entry) => ["telegram", "moodle", "transcription", "live"].includes(entry.type)).map((entry) => entry.tokenEnv),
     ].filter(Boolean),
   );
   const others = Object.keys(refs)
@@ -273,7 +309,7 @@ export function Accounts(props) {
     // Connected first, in their own order; then the rest, under a label, so
     // the services this computer actually uses are the top of the list.
     (() => {
-      const all = [canvasRow, googleRow, githubRow, telegramRow, moodleRow, transcriptionRow];
+      const all = [canvasRow, googleRow, githubRow, telegramRow, moodleRow, transcriptionRow, liveRow];
       const on = all.filter((row) => row.props.connected);
       const off = all.filter((row) => !row.props.connected);
       return h(

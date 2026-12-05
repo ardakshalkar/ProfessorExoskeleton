@@ -187,6 +187,7 @@ export const registryConnections = () => {
     telegram: "AINAR_TELEGRAM_BOT_TOKEN",
     github: "AINAR_GITHUB_TOKEN",
     transcription: "AINAR_TRANSCRIPTION_TOKEN",
+    live: "AINAR_LIVE_TOKEN",
   };
 
   const connections = Object.entries(table)

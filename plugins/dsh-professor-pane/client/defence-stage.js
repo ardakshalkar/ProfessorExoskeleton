@@ -8,7 +8,9 @@ import { ScreenRow } from "./defence-screen.js";
 import {
   clock,
   ConsentPanel,
+  ExaminerPanel,
   GradeRow,
+  ModeButtons,
   ProposalPanel,
   QuestionItem,
   speakButtonFor,
@@ -104,33 +106,11 @@ export function DefenceStage(props) {
     }
     if (recording) return speakButtonFor(desk);
     if (handsFree || proposal || desk.sending || splitting) return null;
-    return h(
-      "span",
-      { className: "pp-approverow", role: "group", "aria-label": "Mode" },
-      h(
-        "button",
-        {
-          type: "button",
-          className: "pp-segbtn",
-          "aria-pressed": mode === "whole",
-          title: "One recording of the whole conversation, transcribed as it goes; divided into its questions afterwards.",
-          onClick: () => desk.chooseMode("whole"),
-        },
-        "Whole defence",
-      ),
-      h(
-        "button",
-        {
-          type: "button",
-          className: "pp-segbtn",
-          "aria-pressed": mode === "questions",
-          title: "Hands-free, one take per question: an answer ends after a pause, and the next question comes up by itself.",
-          onClick: () => desk.chooseMode("questions"),
-        },
-        "Question by question",
-      ),
-    );
+    return h(ModeButtons, { desk });
   };
+  // LVE: while the assistant asks, what it is saying stands in for the question.
+  const examiner = wholeRec ? desk.examiner : null;
+  const assistantLine = examiner ? examiner.line || (examiner.said.length ? examiner.said[examiner.said.length - 1] : "") : "";
 
   const questions = (data && data.questions) || [];
   const entry = stageQuestionId ? questions.find((q) => q.id === stageQuestionId) : null;
@@ -142,8 +122,11 @@ export function DefenceStage(props) {
   const pickedMark = wholeRec && wholeMarks.length ? wholeMarks[wholeMarks.length - 1] : null;
   const picked = pickedMark && pickedMark.question_id ? questions.find((q) => q.id === pickedMark.question_id) : null;
   const latestSplit = ((data && data.splits) || []).filter((entry) => entry.question_id === "Q0").slice(-1)[0] || null;
+  // With the assistant asking, its first question is the first mark; without
+  // it, the talk before the first press is question 1.
+  const questionNumber = wholeMarks.length + (desk.examiner && wholeRec ? 0 : 1);
   const heading = wholeRec
-    ? "The whole defence" + (recording.paused ? " · paused" : "") + (wholeMarks.length ? " · question " + (wholeMarks.length + 1) + (picked ? " (" + picked.id + ")" : "") : "")
+    ? "The whole defence" + (recording.paused ? " · paused" : "") + (wholeMarks.length ? " · question " + questionNumber + (picked ? " (" + picked.id + ")" : "") : "")
     : splitting
       ? "Dividing the defence into its questions…"
       : entry
@@ -171,8 +154,10 @@ export function DefenceStage(props) {
       h(
         "div",
         { className: "pp-stageq" },
-        h("b", null, heading.replace(/ · undefined$/, "")),
-        picked
+        h("b", null, heading.replace(/ · undefined$/, "") + (examiner ? " · the assistant asks" : "")),
+        assistantLine
+          ? h("div", null, assistantLine)
+          : picked
           ? h("div", null, picked.text)
           : entry && entry.kind !== "whole"
             ? h("div", null, entry.text)
@@ -184,7 +169,9 @@ export function DefenceStage(props) {
                     null,
                     mode === "whole"
                       ? "One recording of the whole defence, transcribed as you talk. Press Space at each new question; it is divided into its questions afterwards."
-                      : "Hands-free, one question at a time: an answer ends after a pause, and the next question comes up.",
+                      : mode === "live"
+                        ? "The assistant asks aloud, from the prepared questions, the rubric and the code, and follows up. You can make it wait, or tell it what to ask, at any moment. It does not mark."
+                        : "Hands-free, one question at a time: an answer ends after a pause, and the next question comes up.",
                   )
                 : null,
       ),
@@ -215,6 +202,7 @@ export function DefenceStage(props) {
         h("span", { className: "pp-stagebtnlabel" }, bigLabel + (recording ? " · " + clock(desk.elapsed) : "")),
       ),
       h("div", { className: "pp-approverow pp-stagerow" }, stageRow()),
+      examiner ? h(ExaminerPanel, { desk }) : null,
       /*
        * A fixed few lines, the newest at the bottom: the box is anchored to
        * its foot and clips the top, fading it, so a long answer never pushes
@@ -264,7 +252,7 @@ export function DefenceStage(props) {
                       ? "Hold P to speak · Space ends the answer"
                       : desk.sending
                         ? "Transcribing the recording…"
-                        : !recording && !handsFree && latestSplit && mode === "whole"
+                        : !recording && !handsFree && latestSplit && mode !== "questions"
                           ? "Divided into " + latestSplit.parts.length + " question(s)" + (latestSplit.approval === "approved" ? ", checked" : " — check them in the drawer")
                           : "",
       ),

@@ -20,7 +20,7 @@ import { useSheetCheck } from "./marks.js";
 import { h, React, ReactDOM } from "./react.js";
 import { SyncCard, when } from "./syncs.js";
 
-const MARK = { canvas: "Cv", sheets: "GS", github: "GH", telegram: "Tg", moodle: "Md", transcription: "Tr" };
+const MARK = { canvas: "Cv", sheets: "GS", github: "GH", telegram: "Tg", moodle: "Md", transcription: "Tr", live: "Lv" };
 const RANK = { bad: 3, warn: 2, ok: 1 };
 const plural = (count, one, many) => count + " " + (count === 1 ? one : many);
 
@@ -138,6 +138,17 @@ export const connectionsOf = (data, roads, checks) => {
       saved
         ? { id: "transcription", name: "Transcription", tone: "ok", state: "key saved", line: (what || "A provider") + ", for recorded defences.", fix: null, syncs: [] }
         : { id: "transcription", name: "Transcription", tone: "bad", state: "no key", line: "No key is saved for " + (what || "the provider") + ".", fix: "setup", syncs: [] },
+    );
+  }
+  // LVE: the assistant's voice for a defence, when one is set up.
+  const live = ((data.registry && data.registry.connections) || []).find((entry) => entry.type === "live");
+  if (live) {
+    const saved = Boolean((refs[live.tokenEnv] && refs[live.tokenEnv].configured) || live.tokenInEnv);
+    const what = [live.provider, live.model || "gemini-4-live"].filter(Boolean).join(" · ");
+    out.push(
+      saved
+        ? { id: "live", name: "Assistant voice", tone: "ok", state: "key saved", line: what + ", asks defences aloud.", fix: null, syncs: [] }
+        : { id: "live", name: "Assistant voice", tone: "bad", state: "no key", line: "No key is saved for " + what + ".", fix: "setup", syncs: [] },
     );
   }
 

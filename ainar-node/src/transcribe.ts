@@ -56,8 +56,12 @@ export interface Segment {
   confidence?: "low";
   /** The provider's own label for a voice (`speaker_0`), where it separates voices. */
   speaker_id?: string;
-  /** Whose words these are, as `labelSpeakers` decided (AGT-6). Only `student` is evidence. */
-  speaker?: "student" | "professor" | "unknown";
+  /**
+   * Whose words these are, as `labelSpeakers` decided (AGT-6). Only `student`
+   * is evidence. `assistant` is the live examiner's voice (LVE), heard back
+   * through the room's speakers.
+   */
+  speaker?: "student" | "professor" | "assistant" | "unknown";
 }
 
 /**
@@ -475,20 +479,29 @@ export const labelSpeakers = (
     wholeDefence?: boolean;
     /** The provider's labels the professor said are their own voice. */
     professorVoices?: string[];
+    /**
+     * LVE: where the live examiner was speaking, in seconds from the take's
+     * start, as the desk timed its playback. Those words are the assistant's,
+     * never the student's, and the voice that spoke them is not ranked.
+     */
+    assistant?: Range[];
   } = {},
 ): Transcript => {
   const length = (segment: Segment): number => Math.max(0, segment.end - segment.start);
+  const within = (ranges: Range[], segment: Segment): number =>
+    ranges.reduce((sum, [from, to]) => sum + Math.max(0, Math.min(to, segment.end) - Math.max(from, segment.start)), 0);
   const marked = transcript.segments.map((segment) => {
     if (!professor.length || !transcript.timed) return false;
-    const overlap = professor.reduce(
-      (sum, [from, to]) => sum + Math.max(0, Math.min(to, segment.end) - Math.max(from, segment.start)),
-      0,
-    );
-    return overlap / Math.max(length(segment), 0.001) >= 0.5;
+    return within(professor, segment) / Math.max(length(segment), 0.001) >= 0.5;
+  });
+  const assistant = options.assistant ?? [];
+  const spokenByAssistant = transcript.segments.map((segment, at) => {
+    if (!assistant.length || !transcript.timed || marked[at]) return false;
+    return within(assistant, segment) / Math.max(length(segment), 0.001) >= 0.5;
   });
 
   if (!transcript.timed) {
-    const unclear = professor.length > 0;
+    const unclear = professor.length > 0 || assistant.length > 0;
     return {
       ...transcript,
       segments: transcript.segments.map((segment) => ({ ...segment, speaker: unclear ? ("unknown" as const) : ("student" as const) })),
@@ -496,7 +509,7 @@ export const labelSpeakers = (
         method: "assumed",
         unclear,
         ...(unclear
-          ? { note: "this model gives no timestamps, so the professor's marked words cannot be cut out of the answer" }
+          ? { note: "this model gives no timestamps, so the professor's or the assistant's words cannot be cut out of the answer" }
           : { note: "this model does not separate voices; every word is taken for the student's" }),
       },
     };
@@ -506,7 +519,7 @@ export const labelSpeakers = (
   // A whole defence with no separated voices and nothing marked: the
   // professor's questions are in there with the answers, and nothing says
   // which are which. Kept, and never cited.
-  if (!ids.length && options.wholeDefence && !professor.length) {
+  if (!ids.length && options.wholeDefence && !professor.length && !assistant.length) {
     return {
       ...transcript,
       segments: transcript.segments.map((segment) => ({ ...segment, speaker: "unknown" as const })),
@@ -522,9 +535,9 @@ export const labelSpeakers = (
       ...transcript,
       segments: transcript.segments.map((segment, at) => ({
         ...segment,
-        speaker: marked[at] ? ("professor" as const) : ("student" as const),
+        speaker: marked[at] ? ("professor" as const) : spokenByAssistant[at] ? ("assistant" as const) : ("student" as const),
       })),
-      speakers: professor.length
+      speakers: professor.length || assistant.length
         ? { method: "marked", unclear: false }
         : { method: "assumed", unclear: false, note: "no voices were separated and none marked; every word is taken for the student's" },
     };
@@ -534,10 +547,23 @@ export const labelSpeakers = (
     ...transcript.segments.filter((segment, at) => marked[at] && segment.speaker_id).map((s) => s.speaker_id!),
     ...(options.professorVoices ?? []),
   ]);
+  // A voice is the assistant's when most of its time falls where the desk
+  // was playing the examiner back.
+  const assistantTime = new Map<string, [number, number]>();
+  transcript.segments.forEach((segment, at) => {
+    if (!segment.speaker_id || marked[at]) return;
+    const entry = assistantTime.get(segment.speaker_id) ?? [0, 0];
+    entry[0] += spokenByAssistant[at] ? length(segment) : 0;
+    entry[1] += length(segment);
+    assistantTime.set(segment.speaker_id, entry);
+  });
+  const assistantIds = new Set(
+    [...assistantTime].filter(([id, [inside, all]]) => !professorIds.has(id) && all > 0 && inside / all >= 0.5).map(([id]) => id),
+  );
   const told = (options.professorVoices ?? []).length > 0;
   const time = new Map<string, number>();
   transcript.segments.forEach((segment, at) => {
-    if (!segment.speaker_id || marked[at] || professorIds.has(segment.speaker_id)) return;
+    if (!segment.speaker_id || marked[at] || spokenByAssistant[at] || professorIds.has(segment.speaker_id) || assistantIds.has(segment.speaker_id)) return;
     time.set(segment.speaker_id, (time.get(segment.speaker_id) ?? 0) + length(segment));
   });
   const ranked = [...time].sort((a, b) => b[1] - a[1]);
@@ -548,7 +574,7 @@ export const labelSpeakers = (
 
   let note: string | undefined;
   if (!student) note = "only the professor's voice was heard";
-  else if (options.wholeDefence && !professorIds.size) {
+  else if (options.wholeDefence && !professorIds.size && !assistantIds.size) {
     note = "a whole defence in one recording: say which voice is yours, and the other is taken for the student's";
   } else if (!told && total > 0 && second / total >= UNCLEAR_SHARE) {
     note = `two voices spoke about as much (${Math.round((ranked[0]![1] / total) * 100)}% and ${Math.round((second / total) * 100)}%), so which is the student's is not clear`;
@@ -560,7 +586,9 @@ export const labelSpeakers = (
       speaker:
         marked[at] || (segment.speaker_id && professorIds.has(segment.speaker_id))
           ? ("professor" as const)
-          : !segment.speaker_id
+          : spokenByAssistant[at] || (segment.speaker_id && assistantIds.has(segment.speaker_id))
+            ? ("assistant" as const)
+            : !segment.speaker_id
             ? ("unknown" as const)
             : segment.speaker_id === student
               ? ("student" as const)

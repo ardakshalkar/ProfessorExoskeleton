@@ -4261,7 +4261,8 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
             if (heard?.speakers?.unclear) out(`    VOICES UNCLEAR — not the student's for certain: ${heard.speakers.note ?? ""}`);
             else if (heard?.speakers?.method === "assumed") out(`    (${heard.speakers.note ?? "voices not separated"})`);
             for (const segment of heard?.segments ?? []) {
-              const who = segment.speaker === "professor" ? "PROFESSOR " : segment.speaker === "unknown" ? "OTHER VOICE " : "";
+              const who =
+                segment.speaker === "professor" ? "PROFESSOR " : segment.speaker === "assistant" ? "ASSISTANT " : segment.speaker === "unknown" ? "OTHER VOICE " : "";
               out(
                 `    [${segment.start.toFixed(1)}s] ${who}${segment.text}` +
                   (segment.confidence === "low" ? "  (LOW CONFIDENCE — listen to it)" : ""),

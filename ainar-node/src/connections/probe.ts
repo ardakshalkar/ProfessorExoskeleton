@@ -249,6 +249,11 @@ export const probe = async (
     if (connection.type === "canvas") return await probeCanvas(connection, transport);
     if (connection.type === "moodle") return await probeMoodle(connection, transport);
     if (connection.type === "telegram") return await probeTelegram(connection, transport);
+    // A voice service is not asked: each call is billed by the minute, and
+    // the first defence or transcription says soon enough whether the key works.
+    if (connection.type === "transcription" || connection.type === "live") {
+      return answered(connection, null, `${connection.tokenEnv} is set. Its validity is not checked here; the first use will tell.`);
+    }
     return await probeSheets(connection, transport);
   } catch (error) {
     // A transport failure is "the request never happened", which is a different

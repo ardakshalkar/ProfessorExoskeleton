@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { studentScreenPage } from "../server/student-screen.js";
 import { labelSpeakers } from "../../../ainar-node/src/transcribe.ts";
 import { checkSplit } from "../../../ainar-node/src/defence.ts";
+import { examinerTurn } from "../../../ainar-node/src/live.ts";
 
 const PORT = Number(process.env.PORT ?? 3091);
 const client = new URL("../lib/client.js", import.meta.url);
@@ -35,6 +36,9 @@ let streaming = true;
 const streamed = { sessions: 0, chunks: 0, loudChunks: 0, commits: 0, sampleRates: [] };
 const STATEMENT = "This oral defence will be recorded: your spoken answers, as audio. The recordings are transcribed on this machine (mock) and do not leave it. You may ask to stop at any time.";
 const overrides = [];
+// LVE: what the mock Gemini socket saw, and what the desk told the server.
+const examined = { sessions: 0, setups: [], kickoffs: 0, audioChunks: 0, texts: [], toolResponses: 0, turns: [], handles: [], steering: [] };
+const LIVE = { name: "gemini", provider: "gemini", model: "gemini-4-live" };
 
 const page = `<!doctype html>
 <html><head><meta charset="utf-8"><title>Defence desk — test page</title>
@@ -82,6 +86,114 @@ setInterval(() => fetch("/received").then((r) => r.json()).then((list) => {
 }), 1000);
 </script></body></html>`;
 
+/** One server frame: text (opcode 1) or binary (2), any length. */
+const frame = (opcode, body) => {
+  const head =
+    body.length < 126
+      ? Buffer.from([0x80 | opcode, body.length])
+      : body.length < 65536
+        ? Buffer.from([0x80 | opcode, 126, body.length >> 8, body.length & 255])
+        : (() => {
+            const b = Buffer.alloc(10);
+            b[0] = 0x80 | opcode;
+            b[1] = 127;
+            b.writeBigUInt64BE(BigInt(body.length), 2);
+            return b;
+          })();
+  return Buffer.concat([head, body]);
+};
+
+/** Client frames, unmasked, as they arrive. */
+const reader = (onMessage) => {
+  let buffer = Buffer.alloc(0);
+  return (data) => {
+    buffer = Buffer.concat([buffer, data]);
+    while (buffer.length >= 2) {
+      const opcode = buffer[0] & 15;
+      let length = buffer[1] & 127;
+      let at = 2;
+      if (length === 126) { length = buffer.readUInt16BE(2); at = 4; }
+      else if (length === 127) { length = Number(buffer.readBigUInt64BE(2)); at = 10; }
+      const masked = buffer[1] & 128;
+      const need = at + (masked ? 4 : 0) + length;
+      if (buffer.length < need) return;
+      const mask = masked ? buffer.subarray(at, at + 4) : null;
+      const payload = Buffer.from(buffer.subarray(at + (masked ? 4 : 0), need));
+      if (mask) for (let i = 0; i < payload.length; i += 1) payload[i] ^= mask[i % 4];
+      buffer = buffer.subarray(need);
+      onMessage(opcode, payload);
+    }
+  };
+};
+
+/** Half a second of a quiet 330 Hz tone at 24 kHz, as Gemini's base64 PCM. */
+const toneChunk = () => {
+  const pcm = Buffer.alloc(24000);
+  for (let i = 0; i < 12000; i += 1) pcm.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 330 * i) / 24000) * 3000), i * 2);
+  return pcm.toString("base64");
+};
+
+/**
+ * A mock of Gemini Live, as the desk uses it: setupComplete after the setup,
+ * a resumption handle, and on the kickoff a scripted examiner — a question
+ * (a tool call, sent binary as Gemini may), its words, a second of voice —
+ * then every ~3 s of the student's audio the next: a follow-up of its own,
+ * Q2, and the end. Text from the professor is recorded.
+ */
+const mockGemini = (req, socket) => {
+  const accept = createHash("sha1").update(req.headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64");
+  socket.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + accept + "\r\n\r\n");
+  examined.sessions += 1;
+  const send = (value, binary = false) => socket.write(frame(binary ? 2 : 1, Buffer.from(JSON.stringify(value))));
+  const script = [
+    { call: { name: "ask_question", args: { question_id: "Q1", why: "the opening" } }, words: "Hello. Walk me through what your homework does." },
+    { call: { name: "ask_question", args: { text: "Which model does it train, and why that one?", why: "the answer named no model" } }, words: "Which model does it train, and why that one?" },
+    { call: { name: "ask_question", args: { question_id: "Q2", why: "the split has no evidence yet" } }, words: "Why do you split the data at row 80?" },
+    { call: { name: "end_defence", args: { why: "every criterion asked about" } }, words: "Thank you, that is all. Your professor will finish." },
+  ];
+  let step = 0;
+  let heard = 0;
+  let holding = false;
+  const speak = () => {
+    const turn = script[step];
+    if (!turn) return;
+    step += 1;
+    send({ toolCall: { functionCalls: [{ id: "call-" + step, name: turn.call.name, args: turn.call.args }] } }, true);
+    send({ serverContent: { outputTranscription: { text: turn.words } } });
+    send({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: toneChunk() } }] } } });
+    send({ serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: toneChunk() } }] } } });
+    send({ serverContent: { turnComplete: true } });
+  };
+  socket.on(
+    "data",
+    reader((opcode, payload) => {
+      if (opcode === 8) return socket.end();
+      if (opcode !== 1) return;
+      const message = JSON.parse(payload.toString());
+      if (message.setup) {
+        examined.setups.push(message.setup);
+        send({ setupComplete: {} });
+        send({ sessionResumptionUpdate: { newHandle: "handle-" + examined.sessions, resumable: true } });
+      } else if (message.clientContent) {
+        examined.kickoffs += 1;
+        speak();
+      } else if (message.toolResponse) {
+        examined.toolResponses += 1;
+      } else if (message.realtimeInput && message.realtimeInput.text) {
+        examined.texts.push(message.realtimeInput.text);
+        if (/Wait/.test(message.realtimeInput.text)) holding = true;
+        if (/Continue/.test(message.realtimeInput.text)) holding = false;
+      } else if (message.realtimeInput && message.realtimeInput.audio) {
+        examined.audioChunks += 1;
+        heard += 1;
+        if (heard % 6 === 0) send({ serverContent: { inputTranscription: { text: " (heard " + heard + ")" } } });
+        if (!holding && heard % 36 === 0) speak();
+      }
+    }),
+  );
+  socket.on("error", () => {});
+};
+
 const json = (res, value) => {
   res.writeHead(200, { "content-type": "application/json" });
   res.end(JSON.stringify(value));
@@ -110,6 +222,7 @@ http
         answers,
         splits,
         transcription: { name: "mock", provider: "openai", model: "none", local: true, pricePerMinute: 0 },
+        live: LIVE,
         statement: STATEMENT,
         consent,
       });
@@ -201,6 +314,53 @@ http
       if (streaming === "broken") return json(res, { session: { url: "ws://127.0.0.1:9/nothing-here", sampleRate: 16000, expiresInSeconds: 900 } });
       return json(res, { session: { url: `ws://localhost:${PORT}/mock-scribe?token=single-use`, sampleRate: 16000, expiresInSeconds: 900 } });
     }
+    // LVE: the examiner's session — the mock Gemini socket below — and its
+    // turns, checked by the real examinerTurn.
+    if (url.pathname === "/professor-pane/api/defence/live" && req.method === "POST") {
+      const chunks = [];
+      req.on("data", (chunk) => chunks.push(chunk));
+      req.on("end", () => {
+        const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+        if (!consent?.agreed || consent.withdrawn_at) return json(res, { unavailable: "no recorded consent" });
+        if (!consent.live) return json(res, { unavailable: "the statement did not name the assistant" });
+        if (body.handle) examined.handles.push(body.handle);
+        json(res, {
+          session: {
+            url: `ws://localhost:${PORT}/mock-gemini?access_token=ephemeral`,
+            setup: { model: "models/gemini-4-live", generationConfig: { responseModalities: ["AUDIO"] }, sessionResumption: body.handle ? { handle: body.handle } : {} },
+            inputRate: 16000,
+            outputRate: 24000,
+            expiresInSeconds: 1800,
+            by: "gemini/gemini-4-live",
+          },
+        });
+      });
+      return;
+    }
+    if (url.pathname === "/professor-pane/api/defence/live/turn" && req.method === "POST") {
+      const chunks = [];
+      req.on("data", (chunk) => chunks.push(chunk));
+      req.on("end", () => {
+        const body = JSON.parse(Buffer.concat(chunks).toString() || "{}");
+        const criteria = [{ criterion_id: "CRIT-HW1-SPLIT", title: "" }, { criterion_id: "CRIT-HW1-EVAL", title: "" }];
+        const { decision, question } = examinerTurn(body.name, body.args, { questions, criteria, files: [], after: body.after ?? null, by: body.by, at: new Date().toISOString(), held: body.held === true });
+        if (question && !questions.some((q) => q.id === question.id)) questions.push(question);
+        decisions.push(decision);
+        examined.turns.push({ name: body.name, after: body.after ?? null, question: question?.id ?? null });
+        json(res, { decision, index: decisions.length - 1, question });
+      });
+      return;
+    }
+    if (url.pathname === "/professor-pane/api/defence/live/steer" && req.method === "POST") {
+      const chunks = [];
+      req.on("data", (chunk) => chunks.push(chunk));
+      req.on("end", () => {
+        examined.steering.push(JSON.parse(Buffer.concat(chunks).toString() || "{}"));
+        json(res, { ok: true });
+      });
+      return;
+    }
+    if (url.pathname === "/examined") return json(res, { ...examined, decisions, received });
     if (url.pathname === "/streamed") return json(res, streamed);
     if (url.pathname === "/stream-off") return (streaming = false), json(res, { ok: true });
     if (url.pathname === "/stream-broken") return (streaming = "broken"), json(res, { ok: true });
@@ -226,7 +386,7 @@ http
         if (action === "withdraw") {
           consent = { ...consent, withdrawn_at: at };
           for (const a of answers) a.withdrawn = true;
-        } else consent = { agreed: action === "agree", at, statement: STATEMENT, provider: "mock" };
+        } else consent = { agreed: action === "agree", at, statement: STATEMENT, provider: "mock", live: LIVE.name };
         json(res, { consent });
       });
       return;
@@ -241,11 +401,12 @@ http
         const seconds = Number(url.searchParams.get("seconds"));
         const bytes = Buffer.concat(chunks).length;
         const professor = (url.searchParams.get("professor") ?? "").split(",").filter(Boolean).map((p) => p.split("-").map(Number));
+        const assistant = (url.searchParams.get("assistant") ?? "").split(",").filter(Boolean).map((p) => p.split("-").map(Number));
         const marks = (url.searchParams.get("marks") ?? "").split(",").filter(Boolean).map((m) => {
           const [at, id] = m.split(":");
           return id ? { at: Number(at), question_id: id } : { at: Number(at) };
         });
-        received.push({ question, bytes, seconds, type: req.headers["content-type"], professor, marks });
+        received.push({ question, bytes, seconds, type: req.headers["content-type"], professor, assistant, marks });
         const take = answers.filter((a) => a.question_id === question).length + 1;
         const answer = {
           question_id: question, take, audio: `answers/${question}-${take}.webm`, mime: "audio/webm",
@@ -254,7 +415,9 @@ http
           // One mock segment a second, so the professor's marked stretches
           // can be seen cut out by the real labelSpeakers.
           transcript: labelSpeakers({ text: "(mock)", language: "en", seconds, timed: true, provider: "openai", model: "none", at: "", cost_usd: 0,
-            segments: Array.from({ length: Math.max(1, Math.ceil(seconds)) }, (_, i) => ({ start: i, end: Math.min(seconds, i + 1), text: `second${i + 1}` })) }, professor),
+            segments: Array.from({ length: Math.max(1, Math.ceil(seconds)) }, (_, i) => ({ start: i, end: Math.min(seconds, i + 1), text: `second${i + 1}` })) }, professor,
+            { wholeDefence: question === "Q0", assistant }),
+          ...(assistant.length ? { assistant_spoke: assistant } : {}),
         };
         setTimeout(() => {
           answers.push(answer);
@@ -267,6 +430,7 @@ http
     res.end();
   })
   .on("upgrade", (req, socket) => {
+    if (req.url.startsWith("/mock-gemini")) return mockGemini(req, socket);
     // A mock of Scribe's realtime socket, by hand: enough of RFC 6455 for text
     // frames. It decodes each chunk as 16-bit PCM and captions what it hears.
     if (!req.url.startsWith("/mock-scribe")) return socket.destroy();

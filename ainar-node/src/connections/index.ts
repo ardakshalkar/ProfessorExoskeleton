@@ -48,7 +48,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { type Source, credentialsPath, resolveVariable } from "./store.ts";
 
-export const TYPES = ["canvas", "sheets", "moodle", "telegram", "github", "transcription"] as const;
+export const TYPES = ["canvas", "sheets", "moodle", "telegram", "github", "transcription", "live"] as const;
 export type ConnectionType = (typeof TYPES)[number];
 
 /** Where the registry lives when nothing says otherwise. */
@@ -70,6 +70,7 @@ export const DEFAULT_TOKEN_ENV: Record<ConnectionType, string> = {
   telegram: "AINAR_TELEGRAM_BOT_TOKEN",
   github: "AINAR_GITHUB_TOKEN",
   transcription: "AINAR_TRANSCRIPTION_TOKEN",
+  live: "AINAR_LIVE_TOKEN",
 };
 
 /**
@@ -81,6 +82,13 @@ export const DEFAULT_TOKEN_ENV: Record<ConnectionType, string> = {
  * See `src/transcribe.ts`.
  */
 export const TRANSCRIPTION_PROVIDERS = ["openai", "elevenlabs"] as const;
+
+/**
+ * The speech-to-speech services a `live` connection can speak (BACKLOG LVE):
+ * a model that holds the oral defence aloud, hearing the student and asking.
+ * One for now, Gemini Live; see `src/live.ts`.
+ */
+export const LIVE_PROVIDERS = ["gemini"] as const;
 
 /** What is wrong with a connection, and whether it can still be used. */
 export interface Issue {
@@ -108,11 +116,11 @@ export interface Connection {
   keyFile: string | null;
   /** Where a repository this connection creates would land. `github` only. */
   owner: string | null;
-  /** `transcription` only: the wire protocol, one of TRANSCRIPTION_PROVIDERS. */
+  /** `transcription` and `live`: the wire protocol, one of TRANSCRIPTION_PROVIDERS or LIVE_PROVIDERS. */
   provider: string | null;
-  /** `transcription` only: the model that endpoint knows, e.g. `whisper-large-v3`. */
+  /** `transcription` and `live`: the model that endpoint knows, e.g. `whisper-large-v3`, `gemini-4-live`. */
   model: string | null;
-  /** `transcription` only: US dollars per minute of audio, for the cost shown before a batch. */
+  /** `transcription` and `live`: US dollars per minute of audio, for the cost shown before it is spent. */
   pricePerMinute: number | null;
   /**
    * `sheets` only: `oauth` when `tokenEnv` holds a Google REFRESH token from
@@ -306,6 +314,20 @@ export const readConnection = (name: string, raw: unknown): Connection => {
     }
   }
 
+  if (type === "live") {
+    if (!provider || !(LIVE_PROVIDERS as readonly string[]).includes(provider)) {
+      issues.push({
+        code: "bad_provider",
+        severity: "error",
+        message: `live needs a provider, one of ${LIVE_PROVIDERS.join(", ")}`,
+      });
+    }
+    if (baseUrl) {
+      const problem = baseUrlIssue(baseUrl);
+      if (problem) issues.push({ code: "bad_host", severity: "error", message: problem });
+    }
+  }
+
   const credential = text(source.credential);
   if (credential !== null && !(credential === "oauth" && type === "sheets")) {
     issues.push({
@@ -413,6 +435,8 @@ export const hintFor = (connection: Connection): string =>
     telegram: "The bot token @BotFather gave you when the bot was created.",
     transcription:
       "The API key of the speech-to-text provider this connection names. A local Whisper server needs none: set tokenEnv to a variable you leave unset.",
+    live:
+      "A Gemini API key from Google AI Studio (Get API key). It stays on this machine; the browser only ever gets a short-lived token.",
     github:
       "A fine-grained personal access token with Contents: read and write, and Administration: read and write if it must create the repository. github.com → Settings → Developer settings → Personal access tokens.",
   })[connection.type];

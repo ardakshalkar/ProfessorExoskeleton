@@ -22,6 +22,7 @@ import {
   readSession,
   recordDecision,
   recordSplit,
+  recordSteering,
   SPLIT_SYSTEM,
   splitFromMarks,
   splitPrompt,
@@ -32,6 +33,7 @@ import { Ledger } from "@ainar/core/src/lms/ledger.ts";
 import { refuseInsideRepo } from "@ainar/core/src/roster.ts";
 import { submissionsDir } from "@ainar/core/src/scans.ts";
 import { describeTranscription } from "@ainar/core/src/transcribe.ts";
+import { describeLive, examinerInstruction, examinerSetup, examinerTurn, liveConfigFromRegistry, mintLiveSession } from "@ainar/core/src/live.ts";
 
 import { privateFilesVersion } from "./scans.js";
 import { loadedRun } from "./workspace.js";
@@ -368,12 +370,118 @@ export const transcriptionInfo = () => {
   }
 };
 
-/** What a consent statement names: the configured provider, usable or not. */
-export const statementFor = (transcription) =>
-  consentStatement(transcription.error ? transcription.configured ?? null : transcription);
+/**
+ * The live examiner connection as configured (LVE), named even while its key
+ * is missing, for the same reason as the transcription: the statement must
+ * not leave Google out. Null when none is set up.
+ */
+export const liveInfo = () => {
+  try {
+    const described = describeLive(null);
+    if (!described) return null;
+    const { problem, ...rest } = described;
+    return problem ? { ...rest, error: problem } : rest;
+  } catch (error) {
+    return null;
+  }
+};
+
+/** What a consent statement names: the configured providers, usable or not. */
+export const statementFor = (transcription, live = liveInfo()) =>
+  consentStatement(transcription.error ? transcription.configured ?? null : transcription, live);
+
+/** What the examiner reads, from the same digest the hands-free desk gives the session's model. */
+const examinerContext = (target, root) => {
+  const drafted = readDefence(target.place.questions);
+  const pin = readPin(target.place.pin);
+  const code = pin && existsSync(target.place.repo) ? collectCode(target.place.repo) : { files: [], unread: [] };
+  const rubric = allRubrics(target.bundle).get(target.assessment?.rubric_id ?? "") ?? target.assessment?.rubric;
+  const criteria = rubric?.criteria ?? [];
+  const digest = pin
+    ? codeDigest({
+        title: target.assessment?.title ?? target.assessmentId,
+        assessmentId: target.assessmentId,
+        studentId: target.studentId,
+        brief: briefText(root, target.bundle.documents ?? [], target.assessment ?? {}),
+        criteria,
+        pin,
+        files: code.files,
+        unread: code.unread,
+      })
+    : "(the code is not cloned: ask about the work from the brief, and say so to the professor)";
+  return { drafted, questions: drafted?.questions ?? [], criteria, files: code.files, digest };
+};
+
+/**
+ * LVE: one examiner session (or its resumption, `handle`), minted with the
+ * key that stays here. Refused unless the student agreed to a statement that
+ * named the live connection: agreeing to be transcribed is not agreeing to be
+ * heard live by another company.
+ */
+export const openExaminer = async (target, root, handle = null, minutes = 15) => {
+  const consent = readSession(target.place.session)?.consent;
+  if (!consent?.agreed || consent.withdrawn_at) return { unavailable: "no recorded consent" };
+  if (!consent.live) {
+    return { unavailable: "the student agreed before the assistant was set up, so the statement did not name it: ask them again (Consent → they agreed)" };
+  }
+  let config;
+  try {
+    config = liveConfigFromRegistry(consent.live).config;
+  } catch (error) {
+    return { unavailable: String(error?.message ?? error) };
+  }
+  const context = examinerContext(target, root);
+  const languages = target.bundle.course?.language ?? [];
+  const instruction = examinerInstruction({ digest: context.digest, questions: context.questions, criteria: context.criteria, languages, minutes });
+  const setup = examinerSetup({ model: config.model, instruction, languages, handle });
+  return { session: await mintLiveSession(config, setup) };
+};
+
+/**
+ * LVE: what the examiner just did — a question begun, or the end — kept in
+ * the session's decisions (AGT-7), with a question of its own added to the
+ * drafted ones so the recording's mark can name it.
+ */
+export const recordExaminerTurn = (target, root, body) => {
+  const context = examinerContext(target, root);
+  if (!context.drafted) throw new Error("no questions drafted yet; Start defence drafts them");
+  const after = /^Q\d+$/.test(String(body.after ?? "")) ? String(body.after) : null;
+  const by = /^[\w.-]+\/[\w.-]+$/.test(String(body.by ?? "")) ? String(body.by) : "the live examiner";
+  const { decision, question } = examinerTurn(String(body.name ?? ""), body.args ?? {}, {
+    questions: context.questions,
+    criteria: context.criteria,
+    files: context.files,
+    after,
+    by,
+    at: new Date().toISOString(),
+    held: body.held === true,
+  });
+  if (question && !context.questions.some((entry) => entry.id === question.id)) {
+    writeDefence(target.place.questions, { ...context.drafted, questions: [...context.questions, question] });
+  }
+  const index = recordDecision(target.place, target.ids, decision);
+  return { decision, index, question };
+};
+
+/** LVE: keep what the professor told the examiner (Wait, Continue, or words), for the replay. */
+export const recordExaminerSteering = (target, body) => {
+  const action = String(body.action ?? "");
+  if (!["wait", "continue", "tell"].includes(action)) throw new Error(`${action || "nothing"} is not an instruction to the assistant`);
+  const text = action === "tell" ? String(body.text ?? "").trim().slice(0, 2000) : "";
+  if (action === "tell" && !text) throw new Error("nothing to tell the assistant");
+  const seconds = Number(body.take_seconds);
+  recordSteering(target.place, target.ids, {
+    at: new Date().toISOString(),
+    take_seconds: Number.isFinite(seconds) && seconds >= 0 ? Math.round(seconds * 10) / 10 : null,
+    action,
+    ...(text ? { text } : {}),
+  });
+  return { ok: true };
+};
 
 export const defenceSessionPayload = (target) => {
   const transcription = transcriptionInfo();
+  const live = liveInfo();
   const session = readSession(target.place.session);
   const rubric = allRubrics(target.bundle).get(target.assessment?.rubric_id ?? "") ?? target.assessment?.rubric;
   return {
@@ -388,9 +496,11 @@ export const defenceSessionPayload = (target) => {
     answers: session?.answers ?? [],
     splits: session?.splits ?? [],
     transcription,
+    // LVE: the live examiner, if one is set up (its name, model, or why it cannot run).
+    live,
     // AGT-7: what the student is asked to agree to — written here from the
     // provider in use, never by the browser — and what they answered.
-    statement: statementFor(transcription),
+    statement: statementFor(transcription, live),
     consent: session?.consent ?? null,
   };
 };

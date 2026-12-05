@@ -57,7 +57,8 @@ function TakeView(props) {
           "div",
           { className: "pp-dtranscript" },
           answer.transcript.segments.map((segment, index) => {
-            const other = segment.speaker === "professor" ? "You: " : segment.speaker === "unknown" ? "Other voice: " : "";
+            const other =
+              segment.speaker === "professor" ? "You: " : segment.speaker === "assistant" ? "Assistant: " : segment.speaker === "unknown" ? "Other voice: " : "";
             return h(
               "span",
               {
@@ -250,21 +251,162 @@ export function GradeRow(props) {
   );
 }
 
-/** At rest: the two modes, each with its own start, and the desk's switches. */
+/**
+ * LVE: why the assistant cannot ask yet, or null when it can — no live
+ * connection, its key missing, or a consent given before it was set up.
+ */
+export const examinerBlocked = (desk) => {
+  const live = desk.data && desk.data.live;
+  if (!live) return "No assistant voice is set up: add a live connection (Gemini) and its key under Integrations.";
+  if (live.error) return live.name + " cannot run yet: " + live.error;
+  const consent = desk.data.consent;
+  if (consent && consent.agreed && !consent.withdrawn_at && !consent.live) {
+    return "The student agreed before the assistant was set up, so they were not told it would hear them. Ask them again in Consent.";
+  }
+  return null;
+};
+
+/** The three modes, as one segmented group. */
+export function ModeButtons(props) {
+  const desk = props.desk;
+  const mode = desk.mode;
+  const blocked = examinerBlocked(desk);
+  return h(
+    "span",
+    { className: "pp-approverow", role: "group", "aria-label": "Mode" },
+    h(
+      "button",
+      {
+        type: "button",
+        className: "pp-segbtn",
+        "aria-pressed": mode === "whole",
+        title: "One recording of the whole conversation, transcribed as it goes; divided into its questions afterwards.",
+        onClick: () => desk.chooseMode("whole"),
+      },
+      "Whole defence",
+    ),
+    h(
+      "button",
+      {
+        type: "button",
+        className: "pp-segbtn",
+        "aria-pressed": mode === "live",
+        title: blocked || "The assistant asks aloud, from the prepared questions, the rubric and the code, and follows up; you can stop it or tell it what to do at any moment. One recording, as a whole defence.",
+        onClick: () => desk.chooseMode("live"),
+      },
+      "The assistant asks",
+    ),
+    h(
+      "button",
+      {
+        type: "button",
+        className: "pp-segbtn",
+        "aria-pressed": mode === "questions",
+        title: "Hands-free, one take per question: an answer ends after a pause, and the next question comes up by itself.",
+        onClick: () => desk.chooseMode("questions"),
+      },
+      "Question by question",
+    ),
+  );
+}
+
+/**
+ * LVE, while the assistant runs: what it is saying, why it asked, and the
+ * professor's two controls — Wait/Continue, and words to it the student
+ * does not hear. It never ends the recording; Stop is the professor's.
+ */
+export function ExaminerPanel(props) {
+  const desk = props.desk;
+  const examiner = desk.examiner;
+  const [words, setWords] = React.useState("");
+  if (!examiner) return null;
+  const send = () => {
+    if (desk.tellExaminer(words)) setWords("");
+  };
+  const status =
+    examiner.status === "failed"
+      ? "The assistant stopped: " + (examiner.error || "no reason given") + ". The recording goes on; ask the questions yourself."
+      : examiner.status === "connecting"
+        ? "Connecting to the assistant…"
+        : examiner.status === "ended"
+          ? null
+          : examiner.holding
+            ? "The assistant is waiting. Continue hands back to it."
+            : examiner.done
+              ? "The assistant thinks the defence is done: " + examiner.done + " Press Stop when you are."
+              : null;
+  return h(
+    "div",
+    { className: "pp-dhands" },
+    examiner.line || examiner.said.length
+      ? h(
+          "div",
+          { className: "pp-dcaption", "aria-live": "polite" },
+          h("span", { className: "pp-dim" }, "Assistant: "),
+          examiner.line || examiner.said[examiner.said.length - 1],
+        )
+      : null,
+    examiner.why ? h("div", { className: "pp-dim" }, (examiner.asking ? examiner.asking + ": " : "") + examiner.why) : null,
+    status ? h("div", { className: examiner.status === "failed" ? "pp-dwarn" : "pp-dim", role: "status" }, status) : null,
+    examiner.status !== "failed" && examiner.status !== "ended" && examiner.error ? h("div", { className: "pp-dwarn" }, examiner.error) : null,
+    examiner.status === "live" || examiner.status === "connecting"
+      ? h(
+          "div",
+          { className: "pp-approverow" },
+          h(
+            "button",
+            {
+              type: "button",
+              className: "pp-segbtn" + (examiner.holding ? "" : " pp-drec"),
+              title: examiner.holding ? "Hand the defence back to the assistant." : "Silence the assistant now; it waits until you press Continue.",
+              onClick: () => desk.holdExaminer(!examiner.holding),
+            },
+            examiner.holding ? "▶ Continue" : "✋ Wait",
+          ),
+          h("input", {
+            type: "text",
+            className: "pp-dtell",
+            placeholder: "Tell the assistant… (the student does not hear this)",
+            value: words,
+            "aria-label": "Tell the assistant",
+            onChange: (event) => setWords(event.target.value),
+            onKeyDown: (event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                send();
+              }
+              event.stopPropagation();
+            },
+          }),
+          h("button", { type: "button", className: "pp-segbtn", disabled: !words.trim(), onClick: send }, "Tell"),
+        )
+      : null,
+  );
+}
+
+/** At rest: the modes, each with its own start, and the desk's switches. */
 export function StartRow(props) {
   const desk = props.desk;
   const mode = desk.mode;
+  const blocked = mode === "live" ? examinerBlocked(desk) : null;
   return h(
     "div",
     { className: "pp-approverow" },
-    // AGT-11: the two modes, each with its own start; the whole defence first.
-    h(
-      "span",
-      { className: "pp-approverow", role: "group", "aria-label": "Mode" },
-      h("button", { type: "button", className: "pp-segbtn", "aria-pressed": mode === "whole", onClick: () => desk.chooseMode("whole") }, "Whole defence"),
-      h("button", { type: "button", className: "pp-segbtn", "aria-pressed": mode === "questions", onClick: () => desk.chooseMode("questions") }, "Question by question"),
-    ),
-    mode === "whole"
+    // AGT-11: the modes, each with its own start; the whole defence first.
+    h(ModeButtons, { desk }),
+    mode === "live"
+      ? h(
+          "button",
+          {
+            type: "button",
+            className: "pp-segbtn pp-drec",
+            disabled: Boolean(desk.recording || desk.sending || blocked),
+            title: blocked || "Records the whole defence while the assistant asks aloud. You can stop it or tell it what to do at any moment.",
+            onClick: desk.recordWhole,
+          },
+          "● Start: the assistant asks",
+        )
+      : mode === "whole"
       ? h(
           "button",
           {
@@ -304,6 +446,7 @@ export function StartRow(props) {
       h("input", { type: "checkbox", checked: desk.liveCaptions, onChange: (event) => desk.setLiveCaptions(event.target.checked) }),
       " live captions while the student answers",
     ),
+    blocked ? h("div", { className: "pp-dwarn" }, blocked) : null,
     desk.pending > 0 ? h("span", { className: "pp-dim" }, desk.pending + " answer(s) transcribing…") : null,
   );
 }
@@ -453,10 +596,11 @@ export function RecordingPanel(props) {
       h(
         "div",
         { className: "pp-dhandsline" },
-        h("b", null, whole ? "The whole defence" + (wholeMarks.length ? " · question " + (wholeMarks.length + 1) : "") : recording.question),
+        h("b", null, whole ? "The whole defence" + (wholeMarks.length ? " · question " + (wholeMarks.length + (desk.examiner ? 0 : 1)) : "") : recording.question),
         (recording.paused ? " · paused at " : " · recording ") + clock(desk.elapsed) + (phase === "speaking" ? " · hearing a voice" : phase === "professor" ? " · you are speaking" : ""),
       ),
       h(CaptionsLine, { captions: desk.captions, question: recording.question }),
+      whole && desk.examiner ? h(ExaminerPanel, { desk }) : null,
       h(
         "div",
         { className: "pp-approverow" },

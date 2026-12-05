@@ -1130,6 +1130,7 @@ a.pp-syncbtn,label.pp-syncbtn{text-decoration:none}
 .pp-drawerbody{overflow:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:8px;font-size:12.5px}
 .pp-dcaption{margin:2px 0 6px;font-size:13px;line-height:1.45;font-style:italic;overflow-wrap:anywhere}
 .pp-dpartial{color:var(--dsw-alias-label-tertiary,#6b6b6b)}
+.pp-dtell{flex:1 1 220px;min-width:160px;font:inherit;font-size:13px;padding:4px 8px;border:1px solid var(--dsw-alias-separator-primary,#d0d0d0);border-radius:6px;background:transparent;color:inherit}
 .pp-dhandsdots{display:flex;align-items:flex-start;gap:12px}
 .pp-dhandsbody{flex:1;min-width:0}
 .pp-ddots{flex:none;display:block;width:64px;height:64px}

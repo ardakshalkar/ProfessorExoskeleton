@@ -14,12 +14,14 @@
  */
 
 import { useCaptions } from "./defence-captions.js";
+import { useExaminer } from "./defence-examiner.js";
 import { useProfessorMarks } from "./defence-marks.js";
 import { ScreenRow, useStudentScreen } from "./defence-screen.js";
 import { DefenceStage } from "./defence-stage.js";
 import { turnStep } from "./defence-turn.js";
 import {
   ConsentPanel,
+  examinerBlocked,
   GradeRow,
   HandsPanel,
   QuestionItem,
@@ -101,9 +103,14 @@ export function DefenceDesk(props) {
    * recording of the whole conversation, transcribed live, with a press
    * for each new question as a hint; the session's model divides it into
    * its questions afterwards. `questions`: hands-free, one take per
-   * question, the desk choosing what comes next.
+   * question, the desk choosing what comes next. `live` (LVE): a whole
+   * defence in which the assistant asks, aloud, over the live connection.
    */
-  const [mode, chooseMode] = useRememberedChoice("professor-pane.defence-mode", (stored) => (stored === "questions" ? "questions" : "whole"));
+  const [mode, chooseMode] = useRememberedChoice("professor-pane.defence-mode", (stored) =>
+    stored === "questions" || stored === "live" ? stored : "whole",
+  );
+  const modeRef = React.useRef(mode);
+  modeRef.current = mode;
   // The whole take in hand: when it started, the presses so far, and the
   // time spent paused — so every mark is in seconds of audio, not of clock.
   const whole = React.useRef({ started: null, marks: [], paused: null, pausedMs: 0 });
@@ -136,6 +143,19 @@ export function DefenceDesk(props) {
   const { marks, professorTalking, openMarks, closeMarks, speakDown, speakUp } = useProfessorMarks();
   const { captions, setCaptions, liveCaptions, setLiveCaptions, startCaptions, stopCaptions, heard } = useCaptions(endpoint, marks, whole);
   const { screen, screenState, readAloud, setReadAloud, readAloudRef, showOnScreen, openScreen } = useStudentScreen(props, dataRef);
+  // LVE: each question the assistant begins marks the recording, as a
+  // press would, and a follow-up it wrote is read back into the list.
+  const markRef = React.useRef(null);
+  const { examiner, startExaminer, stopExaminer, holdExaminer, tellExaminer, pauseExaminer } = useExaminer(
+    endpoint,
+    marks,
+    whole,
+    (question) => {
+      if (!(dataRef.current && dataRef.current.questions || []).some((entry) => entry.id === question.id)) setTick((value) => value + 1);
+      if (markRef.current) markRef.current(question.id);
+    },
+    () => audioNow(),
+  );
 
   /*
    * AGT-7: consent. Nothing records until the professor confirms the
@@ -226,12 +246,13 @@ export function DefenceDesk(props) {
    * Send one take; transcribed by the server. Resolves either way, having
    * said what went wrong, with the take as the server kept it, or null.
    */
-  const upload = (questionId, blob, seconds, ranges, askedAt, pressed) => {
+  const upload = (questionId, blob, seconds, ranges, askedAt, pressed, assistantRanges) => {
     const spoke = (ranges || []).map((range) => range[0].toFixed(1) + "-" + range[1].toFixed(1)).join(",");
+    const played = (assistantRanges || []).map((range) => range[0].toFixed(1) + "-" + range[1].toFixed(1)).join(",");
     const marked = (pressed || []).map((mark) => mark.at.toFixed(1) + (mark.question_id ? ":" + mark.question_id : "")).join(",");
     setPending((count) => count + 1);
     let kept = null;
-    return fetch(endpoint("/api/defence/answer", "&question=" + encodeURIComponent(questionId) + "&seconds=" + seconds.toFixed(1) + (spoke ? "&professor=" + spoke : "") + (marked ? "&marks=" + marked : "") + (askedAt ? "&asked=" + Math.round(askedAt) : "")), {
+    return fetch(endpoint("/api/defence/answer", "&question=" + encodeURIComponent(questionId) + "&seconds=" + seconds.toFixed(1) + (spoke ? "&professor=" + spoke : "") + (played ? "&assistant=" + played : "") + (marked ? "&marks=" + marked : "") + (askedAt ? "&asked=" + Math.round(askedAt) : "")), {
       method: "POST",
       headers: { "Content-Type": blob.type },
       body: blob,
@@ -295,6 +316,7 @@ export function DefenceDesk(props) {
     setCaptions((value) => (value ? Object.assign({}, value, { from: value.pieces.length }) : value));
     showOnScreen("Q0", "listening", false, questionId || null);
   };
+  markRef.current = markQuestion;
 
   /** Pause a whole defence: one recording still, with the gap left out of it. */
   const pauseWhole = () => {
@@ -302,6 +324,7 @@ export function DefenceDesk(props) {
     const current = whole.current;
     if (!media || media.state !== "recording" || current.paused !== null || typeof media.pause !== "function") return;
     speakUp();
+    pauseExaminer(true);
     media.pause();
     current.paused = Date.now();
     setRecording((value) => (value ? Object.assign({}, value, { paused: true }) : value));
@@ -318,6 +341,7 @@ export function DefenceDesk(props) {
     // it on by the gap, so they stay in seconds of audio too.
     if (marks.current.origin !== null) marks.current.origin += gap;
     media.resume();
+    pauseExaminer(false);
     setRecording((value) => (value ? Object.assign({}, value, { paused: false }) : value));
     showOnScreen("Q0", "listening", false, lastPicked());
   };
@@ -372,6 +396,8 @@ export function DefenceDesk(props) {
         };
         media.onstop = () => {
           stopCaptions();
+          // LVE: the assistant stops with the take; where its voice played is kept with it.
+          const assistantRanges = stopExaminer();
           stream.getTracks().forEach((track) => track.stop());
           if (meter) {
             clearInterval(meter.timer);
@@ -397,7 +423,7 @@ export function DefenceDesk(props) {
             return;
           }
           setSending(questionId);
-          upload(questionId, blob, seconds, closeMarks(), started, pressed).then((kept) => {
+          upload(questionId, blob, seconds, closeMarks(), started, pressed, assistantRanges).then((kept) => {
             setSending(null);
             // AGT-11: a whole defence, once transcribed, is divided into
             // its questions straight away; the professor checks the parts.
@@ -413,6 +439,7 @@ export function DefenceDesk(props) {
         openMarks(started);
         showOnScreen(questionId, "listening");
         startCaptions(stream, questionId, type);
+        if (modeRef.current === "live" && questionId === "Q0") startExaminer(stream);
       })
       .catch((error) => setSaid({ error: true, text: "No microphone: " + String(error && error.message ? error.message : error) }));
   };
@@ -804,7 +831,15 @@ export function DefenceDesk(props) {
       return recording.paused ? resumeWhole() : markQuestion(null);
     }
     if (sending || splitting) return;
-    if (mode === "whole") return recordWhole();
+    if (mode === "live") {
+      const blocked = examinerBlocked({ data });
+      if (blocked) {
+        setSaid({ error: true, text: blocked });
+        setDrawer(true);
+        return;
+      }
+    }
+    if (mode === "whole" || mode === "live") return recordWhole();
     if (!data.questions.some((entry) => entry.kind !== "whole")) {
       setSaid({ error: true, text: "No prepared questions yet: Start defence drafts them, or take the defence whole." });
       setDrawer(true);
@@ -849,6 +884,9 @@ export function DefenceDesk(props) {
     said,
     mode,
     chooseMode,
+    examiner,
+    holdExaminer,
+    tellExaminer,
     chooser,
     setChooser,
     drawer,
@@ -903,7 +941,7 @@ export function DefenceDesk(props) {
           ),
           h("button", { type: "button", className: "pp-close", "aria-label": "Close", disabled: busy, onClick: close }, "×"),
         ),
-        view === "stage" && data && !data.error && (data.questions.length || mode === "whole")
+        view === "stage" && data && !data.error && (data.questions.length || mode !== "questions")
           ? h("div", { className: "pp-publishbody pp-stagebody" }, h(DefenceStage, { desk }))
           : h(
           "div",

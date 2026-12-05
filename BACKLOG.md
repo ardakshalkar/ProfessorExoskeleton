@@ -1332,6 +1332,86 @@ is worth building.
       loaded only when a desk opens, with nothing shown if it fails. The
       package is `0.1.0-alpha`: a rebuild after an upgrade is one command.
 
+**The live examiner: the assistant asks the defence aloud (LVE)**
+
+> Asked 2026-12-05: "student defence as a live system, with Gemini Live,
+> that will ask questions, with rubrics". Decided the same day. Gemini Live
+> runs the conversation as a third desk mode, *The assistant asks*, beside
+> *Whole defence* and *Question by question*. It speaks, listens, and asks
+> from the prepared questions, the rubric criteria and the code digest,
+> following up where an answer left a gap. The professor can step in at any
+> moment (**Wait / Continue**, *Tell the assistant…*), with no five-second
+> veto per question. This is the stated exception to "judgement runs on the
+> session's model": a spoken conversation needs a model that hears and
+> speaks. LIV-2's line holds. It chooses questions only, is told never to
+> grade or hint, and the grade still comes afterwards from the local
+> recording through DEF-5.
+
+- [x] **LVE-1** A `live` connection type (`provider: gemini`, default model
+      `gemini-4-live`, key in `AINAR_LIVE_TOKEN`), and `src/live.ts`. The
+      examiner's instruction is built from the digest, the prepared
+      questions and the criteria, in the course's one language where it has
+      one. The setup enables both transcriptions, context compression (lifts
+      the 15-minute audio limit) and session resumption (carries it past the
+      ~10-minute connection limit). An ephemeral token
+      (`POST /v1beta/auth_tokens`, one use, 1 min to connect, 30 to talk)
+      has the setup locked in, so the key never reaches the browser and the
+      page cannot change what the examiner was told. `S` Done 2026-12-05.
+- [x] **LVE-2** Consent names it. When a live connection is set up, the
+      statement says the student's voice is streamed live to Google so the
+      assistant can ask, and that it does not mark them. The consent
+      records `live: <connection>`. `/api/defence/live` refuses an examiner
+      when the agreed statement did not name one, so the student is asked
+      again. `S` Done 2026-12-05.
+- [x] **LVE-3** What it does is kept. Two tools, `ask_question` (a prepared
+      id, or its own text) and `end_defence`, reach `/api/defence/live/turn`.
+      `examinerTurn` checks them as `decideNext` checks the hands-free
+      choice. A question of its own is added to the drafted ones. Each turn
+      is a decision in `session.yaml` (`by: gemini/<model>`, AGT-7). Each
+      question marks the whole take, so the split (AGT-11) starts from the
+      examiner's own question boundaries. `end_defence` only tells the
+      professor. Stop stays theirs. What the professor told it (Wait,
+      Continue, typed words, with the second of the take) is kept as
+      `steering` beside the decisions (`/api/defence/live/steer`). The replay
+      reads "the professor told it to ask about X" before "it asked about X".
+      A call that arrives while it is held is kept with a note that the
+      student did not hear it, and marks nothing. Its digest leaves out the
+      fork's URL, which names the student's GitHub account. `S` Done 2026-12-05.
+- [x] **LVE-4** Its voice is never the student's. The desk times every
+      stretch of the examiner's voice it plays, in seconds of the take, and
+      sends them as `assistant=` with the take (`assistant_spoke`).
+      `labelSpeakers` labels those words `assistant`, keeps that voice out
+      of the ranking for the student, and does not hold a whole defence
+      *unclear* for want of a P stretch. Evidence, replay and split show
+      them as the assistant's, never citable. `S` Done 2026-12-05.
+- [x] **LVE-5** The desk mode. The whole take records locally as always.
+      The microphone streams to Gemini as 16 kHz PCM (silence while P is
+      held, nothing while paused), and its 24 kHz voice is played back. Its
+      words stand in for the question on the stage. Wait drops playback and
+      tells it to hold. Typed words reach it as `[Professor] …`, unheard by
+      the student. Pause pauses it too. Holding P is an implicit Wait:
+      otherwise its turn-taking would take the professor's pause for its own
+      turn and talk over them. The professor's words still reach it, so it
+      knows what they asked. A dropped connection resumes from the last
+      handle, up to six times. The pane shows *Assistant voice*
+      under Integrations, with a field for its key. `M` Done 2026-12-05.
+      Tested with unit tests (`test/live.test.ts`) and on the desk test page
+      against a mock Gemini socket (`npm run desk`, mode *The assistant
+      asks*). **Not yet tried** against the real Gemini endpoint, with a real
+      microphone and speakers (echo cancellation is the browser's default),
+      or inside the harness, whose page may refuse a socket to Google.
+      Unchecked: the REST field names for the token request, beyond Google's
+      docs as read 2026-12-05.
+- [ ] **LVE-6** Try it for real: one key, one volunteer, a 15-minute
+      defence. Check the token request and the socket in the harness, the
+      Kazakh voice, echo, the resumption at ~10 minutes, and how the split
+      and DEF-5 read the result. Check whether a `[Professor] Wait` text
+      really keeps it quiet while P is held, or whether its voice detection
+      cuts in anyway. Fix what breaks. `S` · depends: LVE-5
+- [ ] **LVE-7** Gemini's own input transcript as the live captions in this
+      mode, instead of a second Scribe stream (pays for the audio once).
+      `S` · depends: LVE-6
+
 ## E27 · Spreadsheets both ways: Google Sheets and Excel — no `FUTURE.md` section yet
 
 > **Rank: unranked.** Proposed 2026-09-30. Half of this exists, and it goes one
