@@ -22,7 +22,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { CourseBundle } from "../bundle.ts";
 import type { EditResult } from "../record-edit.ts";
-import { buildScript, pruneRuntime } from "../sqlgen.ts";
+import { additiveColumns, buildScript, pruneRuntime } from "../sqlgen.ts";
 import { validate } from "../validate.ts";
 import type { CourseStore, RecordEdits, RecordsByCollection, WriteOptions } from "./course.ts";
 
@@ -53,6 +53,8 @@ export class PostgresReplica implements CourseReplica {
   readonly label: string;
   private readonly connectionString: string;
   private readonly root: string | undefined;
+  /** Whether this replica has brought the database's columns up to the schema yet. */
+  private columnsChecked = false;
 
   constructor(connectionString: string, options: { label: string; root?: string }) {
     this.connectionString = connectionString;
@@ -70,8 +72,12 @@ export class PostgresReplica implements CourseReplica {
     await client.connect();
     try {
       await client.query("BEGIN");
+      // Once per replica: a column added to schema.sql since the database was
+      // made (PRV-3's `provenance`, say) would otherwise fail every send.
+      if (!this.columnsChecked) await client.query(additiveColumns());
       await client.query(buildScript(bundle, { transaction: false }) + "\n" + pruneRuntime(bundle));
       await client.query("COMMIT");
+      this.columnsChecked = true;
     } catch (error) {
       await client.query("ROLLBACK").catch(() => {});
       throw error;

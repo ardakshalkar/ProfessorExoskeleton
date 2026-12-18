@@ -253,6 +253,8 @@ CREATE TABLE IF NOT EXISTS delivery.resources (
     required          BOOLEAN NOT NULL DEFAULT FALSE,
     extensions        JSONB NOT NULL DEFAULT '{}'
 );
+-- PRV-3: where a draft came from (Provenance, model/common.ts), kept once accepted.
+ALTER TABLE delivery.resources ADD COLUMN IF NOT EXISTS provenance JSONB;
 
 CREATE TABLE IF NOT EXISTS delivery.resource_concepts (
     resource_id UUID NOT NULL REFERENCES delivery.resources(id) ON DELETE CASCADE,
@@ -274,6 +276,8 @@ CREATE TABLE IF NOT EXISTS delivery.learning_activities (
     preparation      TEXT,
     extensions       JSONB NOT NULL DEFAULT '{}'
 );
+-- PRV-3: where a draft came from (Provenance, model/common.ts), kept once accepted.
+ALTER TABLE delivery.learning_activities ADD COLUMN IF NOT EXISTS provenance JSONB;
 
 CREATE TABLE IF NOT EXISTS delivery.activity_outcomes (
     activity_id UUID NOT NULL REFERENCES delivery.learning_activities(id) ON DELETE CASCADE,
@@ -341,6 +345,8 @@ CREATE TABLE IF NOT EXISTS assessment.assessments (
     extensions     JSONB NOT NULL DEFAULT '{}',
     CHECK (opens_at IS NULL OR due_at IS NULL OR opens_at <= due_at)
 );
+-- PRV-3: where a draft came from (Provenance, model/common.ts), kept once accepted.
+ALTER TABLE assessment.assessments ADD COLUMN IF NOT EXISTS provenance JSONB;
 -- Added 2026-10-22; a database loaded before then has the table without it.
 ALTER TABLE assessment.assessments ADD COLUMN IF NOT EXISTS curve JSONB;
 -- Added 2026-10-26.
@@ -391,6 +397,8 @@ CREATE TABLE IF NOT EXISTS assessment.item_models (
     extensions            JSONB NOT NULL DEFAULT '{}',
     CHECK (outcome_id IS NOT NULL OR capability_id IS NOT NULL)
 );
+-- PRV-3: where a draft came from (Provenance, model/common.ts), kept once accepted.
+ALTER TABLE assessment.item_models ADD COLUMN IF NOT EXISTS provenance JSONB;
 
 CREATE TABLE IF NOT EXISTS assessment.item_model_concepts (
     item_model_id UUID NOT NULL REFERENCES assessment.item_models(id) ON DELETE CASCADE,
@@ -424,6 +432,8 @@ CREATE TABLE IF NOT EXISTS assessment.assessment_items (
     marking_guidance TEXT,
     extensions       JSONB NOT NULL DEFAULT '{}'
 );
+-- PRV-3: where a draft came from (Provenance, model/common.ts), kept once accepted.
+ALTER TABLE assessment.assessment_items ADD COLUMN IF NOT EXISTS provenance JSONB;
 
 CREATE TABLE IF NOT EXISTS assessment.item_concepts (
     item_id    UUID NOT NULL REFERENCES assessment.assessment_items(id) ON DELETE CASCADE,
@@ -485,6 +495,8 @@ CREATE TABLE IF NOT EXISTS assessment.item_responses (
     extensions     JSONB NOT NULL DEFAULT '{}',
     UNIQUE (submission_id, item_id)
 );
+-- PRV-3: where a draft came from (Provenance, model/common.ts), kept once accepted.
+ALTER TABLE assessment.item_responses ADD COLUMN IF NOT EXISTS provenance JSONB;
 
 -- The central separation of the whole model.
 --
@@ -645,6 +657,8 @@ CREATE TABLE IF NOT EXISTS learning.interventions (
         status NOT IN ('approved', 'scheduled', 'completed') OR approved_by IS NOT NULL
     )
 );
+-- PRV-3: where a draft came from (Provenance, model/common.ts), kept once accepted.
+ALTER TABLE learning.interventions ADD COLUMN IF NOT EXISTS provenance JSONB;
 
 
 -- ==========================================================================
@@ -662,6 +676,8 @@ CREATE TABLE IF NOT EXISTS learning.events (
     payload       JSONB NOT NULL DEFAULT '{}',
     extensions    JSONB NOT NULL DEFAULT '{}'
 );
+-- PRV-3: where a draft came from (Provenance, model/common.ts), kept once accepted.
+ALTER TABLE learning.events ADD COLUMN IF NOT EXISTS provenance JSONB;
 
 CREATE INDEX IF NOT EXISTS events_by_run_time ON learning.events (course_run_id, occurred_at DESC);
 

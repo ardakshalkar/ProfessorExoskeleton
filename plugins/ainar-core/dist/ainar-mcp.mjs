@@ -27498,6 +27498,15 @@ var loadExisting = (path, collection) => {
   return [];
 };
 var HEADER = "# Written by ainar.\n#\n# A record marked `approval: draft` (an evaluation: `status: suggested`) is a\n# proposal nobody has accepted yet. Nothing student-facing reads it. To accept\n# one, change the word \u2014 for an evaluation, add the professor_decision with\n# decided_by and decided_at beside the ai_suggestion, never over it.\n\n";
+var ORIGIN_FIELDS = ["provenance", "generated_by"];
+var rebuilt = (previous, item) => {
+  const { approval: _dropped, ...rest } = item;
+  const record2 = previous.approval === void 0 ? rest : { ...rest, approval: previous.approval };
+  for (const field of ORIGIN_FIELDS) {
+    if (record2[field] == null && previous[field] != null) record2[field] = previous[field];
+  }
+  return record2;
+};
 var upsertRecords = (path, collection, items, options = {}) => {
   mkdirSync(dirname2(path), { recursive: true });
   const payload = loadExisting(path, collection);
@@ -27505,12 +27514,7 @@ var upsertRecords = (path, collection, items, options = {}) => {
   for (const item of items) {
     const identifier = field ? item[field] : void 0;
     const at = identifier === void 0 ? -1 : payload.findIndex((entry) => entry?.[field] === identifier);
-    let record2 = item;
-    if (at >= 0 && options.keepApproval) {
-      const previous = payload[at]?.approval;
-      const { approval: _dropped, ...rest } = item;
-      record2 = previous === void 0 ? rest : { ...rest, approval: previous };
-    }
+    const record2 = at >= 0 && options.keepApproval ? rebuilt(payload[at] ?? {}, item) : item;
     const cleaned = tidy(record2);
     if (at >= 0) payload[at] = cleaned;
     else payload.push(cleaned);
@@ -27833,10 +27837,17 @@ var YamlCourseStore = class {
   loaded = /* @__PURE__ */ new Map();
   watching;
   watched = /* @__PURE__ */ new Map();
+  parsed;
+  /**
+   * `onParse` runs after each real parse of a course, never on a cached load —
+   * for a long-lived reader that keeps something per course version (the
+   * pane's draft ledger, acceptance.ts). It must not throw.
+   */
   constructor(root2, options = {}) {
     this.root = root2;
     this.label = root2;
     this.watching = options.watch === true;
+    this.parsed = options.onParse;
   }
   courseIds() {
     return discoverCourses(this.root).map((path) => path.split(/[\\/]/).pop());
@@ -27849,6 +27860,7 @@ var YamlCourseStore = class {
     if (cached3 && cached3.stamp === stamp) return cached3.result;
     const result2 = loadCourse(directory, this.root);
     this.loaded.set(courseId, { result: result2, stamp });
+    this.parsed?.(courseId, result2);
     return result2;
   }
   /** `writeRecords` into the course folder; the next load sees it through `noteCourseWrite`. */

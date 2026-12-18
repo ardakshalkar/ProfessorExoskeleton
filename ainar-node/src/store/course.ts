@@ -17,6 +17,7 @@ import { type EditResult, editRecords, setRecordFields } from "../record-edit.ts
 import {
   type PlaceContext,
   RECORD_FILES,
+  rebuilt,
   recordFile,
   removeRecords,
   tidy,
@@ -134,11 +135,18 @@ export class YamlCourseStore implements CourseStore {
   private loaded = new Map<string, { result: LoadResult; stamp: number }>();
   private watching: boolean;
   private watched = new Map<string, Watched>();
+  private readonly parsed?: (courseId: string, result: LoadResult) => void;
 
-  constructor(root: string, options: { watch?: boolean } = {}) {
+  /**
+   * `onParse` runs after each real parse of a course, never on a cached load —
+   * for a long-lived reader that keeps something per course version (the
+   * pane's draft ledger, acceptance.ts). It must not throw.
+   */
+  constructor(root: string, options: { watch?: boolean; onParse?: (courseId: string, result: LoadResult) => void } = {}) {
     this.root = root;
     this.label = root;
     this.watching = options.watch === true;
+    this.parsed = options.onParse;
   }
 
   courseIds(): string[] {
@@ -154,6 +162,7 @@ export class YamlCourseStore implements CourseStore {
 
     const result = loadCourse(directory, this.root);
     this.loaded.set(courseId, { result, stamp });
+    this.parsed?.(courseId, result);
     return result;
   }
 
@@ -311,12 +320,7 @@ const applyWrite = (
       locations.add(`courses/${courseId}/${recordFile(collection, item, options)}`);
       const identifier = field ? item[field] : undefined;
       const at = identifier === undefined ? -1 : list.findIndex((entry) => entry?.[field!] === identifier);
-      let record = item;
-      if (at >= 0 && options.keepApproval) {
-        const previous = list[at]!.approval;
-        const { approval: _dropped, ...rest } = item;
-        record = previous === undefined ? rest : { ...rest, approval: previous };
-      }
+      const record = at >= 0 && options.keepApproval ? rebuilt(list[at]!, item) : item;
       const checked = parsed(collection, tidy(record));
       if (at >= 0) list[at] = checked;
       else list.push(checked);

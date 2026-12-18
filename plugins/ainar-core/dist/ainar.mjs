@@ -29358,9 +29358,9 @@ var require_cjs = __commonJS({
 
 // bin/ainar.ts
 var import_yaml18 = __toESM(require_dist(), 1);
-import { existsSync as existsSync39, mkdirSync as mkdirSync27, mkdtempSync as mkdtempSync4, readFileSync as readFileSync49, renameSync as renameSync7, rmSync as rmSync11, writeFileSync as writeFileSync27 } from "node:fs";
+import { existsSync as existsSync40, mkdirSync as mkdirSync28, mkdtempSync as mkdtempSync4, readFileSync as readFileSync50, renameSync as renameSync7, rmSync as rmSync11, writeFileSync as writeFileSync27 } from "node:fs";
 import { tmpdir as tmpdir4 } from "node:os";
-import { basename as basename17, dirname as dirname27, extname as extname6, join as join52, relative as relative12, resolve as resolve24, sep as sep12 } from "node:path";
+import { basename as basename17, dirname as dirname27, extname as extname6, join as join53, relative as relative12, resolve as resolve24, sep as sep12 } from "node:path";
 
 // node_modules/zod/v3/external.js
 var external_exports = {};
@@ -35009,6 +35009,13 @@ var isApproved = (collection, record2) => {
   }
   return record2.approval !== "draft";
 };
+var provenanceOf = (collection, record2) => {
+  if (collection === "evaluations") {
+    return record2.ai_suggestion?.provenance ?? null;
+  }
+  if (collection === "documents") return record2.generated_by ?? null;
+  return record2.provenance ?? null;
+};
 var recordLabel = (collection, record2) => {
   const field2 = ID_FIELDS[collection];
   if (field2 && typeof record2[field2] === "string") return record2[field2];
@@ -35603,6 +35610,15 @@ var loadExisting = (path, collection) => {
   return [];
 };
 var HEADER = "# Written by ainar.\n#\n# A record marked `approval: draft` (an evaluation: `status: suggested`) is a\n# proposal nobody has accepted yet. Nothing student-facing reads it. To accept\n# one, change the word \u2014 for an evaluation, add the professor_decision with\n# decided_by and decided_at beside the ai_suggestion, never over it.\n\n";
+var ORIGIN_FIELDS = ["provenance", "generated_by"];
+var rebuilt = (previous, item) => {
+  const { approval: _dropped, ...rest2 } = item;
+  const record2 = previous.approval === void 0 ? rest2 : { ...rest2, approval: previous.approval };
+  for (const field2 of ORIGIN_FIELDS) {
+    if (record2[field2] == null && previous[field2] != null) record2[field2] = previous[field2];
+  }
+  return record2;
+};
 var upsertRecords = (path, collection, items, options = {}) => {
   mkdirSync(dirname2(path), { recursive: true });
   const payload = loadExisting(path, collection);
@@ -35610,12 +35626,7 @@ var upsertRecords = (path, collection, items, options = {}) => {
   for (const item of items) {
     const identifier = field2 ? item[field2] : void 0;
     const at = identifier === void 0 ? -1 : payload.findIndex((entry2) => entry2?.[field2] === identifier);
-    let record2 = item;
-    if (at >= 0 && options.keepApproval) {
-      const previous = payload[at]?.approval;
-      const { approval: _dropped, ...rest2 } = item;
-      record2 = previous === void 0 ? rest2 : { ...rest2, approval: previous };
-    }
+    const record2 = at >= 0 && options.keepApproval ? rebuilt(payload[at] ?? {}, item) : item;
     const cleaned = tidy(record2);
     if (at >= 0) payload[at] = cleaned;
     else payload.push(cleaned);
@@ -35939,10 +35950,17 @@ var YamlCourseStore = class {
   loaded = /* @__PURE__ */ new Map();
   watching;
   watched = /* @__PURE__ */ new Map();
+  parsed;
+  /**
+   * `onParse` runs after each real parse of a course, never on a cached load —
+   * for a long-lived reader that keeps something per course version (the
+   * pane's draft ledger, acceptance.ts). It must not throw.
+   */
   constructor(root2, options = {}) {
     this.root = root2;
     this.label = root2;
     this.watching = options.watch === true;
+    this.parsed = options.onParse;
   }
   courseIds() {
     return discoverCourses(this.root).map((path) => path.split(/[\\/]/).pop());
@@ -35955,6 +35973,7 @@ var YamlCourseStore = class {
     if (cached3 && cached3.stamp === stamp) return cached3.result;
     const result = loadCourse(directory, this.root);
     this.loaded.set(courseId, { result, stamp });
+    this.parsed?.(courseId, result);
     return result;
   }
   /** `writeRecords` into the course folder; the next load sees it through `noteCourseWrite`. */
@@ -39381,6 +39400,8 @@ var buildScript = (bundle, { prune: doPrune = false, transaction = true } = {}) 
       url: r.url,
       description: r.description,
       required: r.required,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...r.provenance ? { provenance: jsonb(r.provenance) } : {},
       extensions: r.extensions
     }))
   );
@@ -39408,6 +39429,8 @@ var buildScript = (bundle, { prune: doPrune = false, transaction = true } = {}) 
       duration_minutes: a.duration_minutes,
       location: a.location,
       preparation: a.preparation,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...a.provenance ? { provenance: jsonb(a.provenance) } : {},
       extensions: a.extensions
     }))
   );
@@ -39463,6 +39486,8 @@ var buildScript = (bundle, { prune: doPrune = false, transaction = true } = {}) 
       design: jsonb(a.design),
       // Only when there is one, for the reason `url` is: the golden import predates it.
       ...a.curve ? { curve: jsonb(a.curve) } : {},
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...a.provenance ? { provenance: jsonb(a.provenance) } : {},
       // No column for `setting`; carried in `extensions.setting`, as `Enrollment.lms` is.
       extensions: a.setting ? { ...a.extensions ?? {}, setting: a.setting } : a.extensions
     }))
@@ -39523,6 +39548,8 @@ var buildScript = (bundle, { prune: doPrune = false, transaction = true } = {}) 
       difficulty_features: m.difficulty_features,
       answer_requirements: json(m.answer_requirements),
       allowed_item_types: m.allowed_item_types,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...m.provenance ? { provenance: jsonb(m.provenance) } : {},
       extensions: m.extensions
     }))
   );
@@ -39559,6 +39586,8 @@ var buildScript = (bundle, { prune: doPrune = false, transaction = true } = {}) 
       difficulty: i.difficulty ?? null,
       answer_key: i.answer_key,
       marking_guidance: i.marking_guidance,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...i.provenance ? { provenance: jsonb(i.provenance) } : {},
       extensions: i.extensions
     }))
   );
@@ -39626,6 +39655,8 @@ var buildScript = (bundle, { prune: doPrune = false, transaction = true } = {}) 
       correct: r.correct,
       scored_by: r.scored_by,
       responded_at: r.responded_at,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...r.provenance ? { provenance: jsonb(r.provenance) } : {},
       extensions: r.extensions
     }))
   );
@@ -39744,6 +39775,8 @@ var buildScript = (bundle, { prune: doPrune = false, transaction = true } = {}) 
       scheduled_at: i.scheduled_at,
       completed_at: i.completed_at,
       effectiveness_note: i.effectiveness_note,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...i.provenance ? { provenance: jsonb(i.provenance) } : {},
       extensions: i.extensions
     }))
   );
@@ -39759,6 +39792,8 @@ var buildScript = (bundle, { prune: doPrune = false, transaction = true } = {}) 
       entity_code: e2.entity_id,
       occurred_at: e2.occurred_at,
       payload: e2.payload,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...e2.provenance ? { provenance: jsonb(e2.provenance) } : {},
       extensions: e2.extensions
     }))
   );
@@ -39837,6 +39872,7 @@ var pruneRuntime = (bundle) => {
   ].join("\n") + "\n";
 };
 var schemaSql = () => readFileSync5(join9(dirname4(fileURLToPath2(import.meta.url)), "sql", "schema.sql"), "utf-8");
+var additiveColumns = () => (schemaSql().match(/ALTER TABLE [\w.]+ ADD COLUMN IF NOT EXISTS[^;]*;/g) ?? []).join("\n");
 
 // src/db.ts
 var DATABASE_URL_ENV = "DATABASE_URL";
@@ -41359,7 +41395,7 @@ import { join as join14 } from "node:path";
 import { existsSync as existsSync6, mkdirSync as mkdirSync4, readFileSync as readFileSync10, statSync as statSync5, writeFileSync as writeFileSync6 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
 import { dirname as dirname5, join as join12, resolve as resolve8 } from "node:path";
-var TYPES = ["canvas", "sheets", "moodle", "telegram", "github", "transcription"];
+var TYPES = ["canvas", "sheets", "moodle", "telegram", "github", "transcription", "live"];
 var REGISTRY_ENV = "AINAR_CONNECTIONS";
 var REGISTRY_NAME = "connections.json";
 var DEFAULT_TOKEN_ENV = {
@@ -41368,9 +41404,11 @@ var DEFAULT_TOKEN_ENV = {
   moodle: "AINAR_MOODLE_TOKEN",
   telegram: "AINAR_TELEGRAM_BOT_TOKEN",
   github: "AINAR_GITHUB_TOKEN",
-  transcription: "AINAR_TRANSCRIPTION_TOKEN"
+  transcription: "AINAR_TRANSCRIPTION_TOKEN",
+  live: "AINAR_LIVE_TOKEN"
 };
 var TRANSCRIPTION_PROVIDERS = ["openai", "elevenlabs"];
+var LIVE_PROVIDERS = ["gemini"];
 var expand = (value) => value.startsWith("~") ? resolve8(homedir4(), value.slice(1).replace(/^[\\/]/, "")) : resolve8(value);
 var registryPath = (explicit) => {
   if (explicit) return expand(explicit);
@@ -41485,6 +41523,19 @@ var readConnection = (name, raw) => {
       });
     }
   }
+  if (type === "live") {
+    if (!provider || !LIVE_PROVIDERS.includes(provider)) {
+      issues.push({
+        code: "bad_provider",
+        severity: "error",
+        message: `live needs a provider, one of ${LIVE_PROVIDERS.join(", ")}`
+      });
+    }
+    if (baseUrl) {
+      const problem = baseUrlIssue(baseUrl);
+      if (problem) issues.push({ code: "bad_host", severity: "error", message: problem });
+    }
+  }
   const credential2 = text(source.credential);
   if (credential2 !== null && !(credential2 === "oauth" && type === "sheets")) {
     issues.push({
@@ -41536,6 +41587,7 @@ var hintFor = (connection) => connection.credential === "oauth" ? "Connect Googl
   moodle: "Moodle \u2192 Preferences \u2192 Security keys, for a web-service token.",
   telegram: "The bot token @BotFather gave you when the bot was created.",
   transcription: "The API key of the speech-to-text provider this connection names. A local Whisper server needs none: set tokenEnv to a variable you leave unset.",
+  live: "A Gemini API key from Google AI Studio (Get API key). It stays on this machine; the browser only ever gets a short-lived token.",
   github: "A fine-grained personal access token with Contents: read and write, and Administration: read and write if it must create the repository. github.com \u2192 Settings \u2192 Developer settings \u2192 Personal access tokens."
 }[connection.type];
 var loadRegistry = (explicit) => {
@@ -46594,6 +46646,9 @@ var probe = async (connection, transport = new FetchTransport()) => {
     if (connection.type === "canvas") return await probeCanvas(connection, transport);
     if (connection.type === "moodle") return await probeMoodle(connection, transport);
     if (connection.type === "telegram") return await probeTelegram(connection, transport);
+    if (connection.type === "transcription" || connection.type === "live") {
+      return answered(connection, null, `${connection.tokenEnv} is set. Its validity is not checked here; the first use will tell.`);
+    }
     return await probeSheets(connection, transport);
   } catch (error2) {
     const message2 = error2 instanceof TransportError ? error2.message : error2.message;
@@ -58035,28 +58090,30 @@ var estimate = (pricePerMinute, seconds) => typeof pricePerMinute === "number" ?
 var UNCLEAR_SHARE = 0.4;
 var labelSpeakers = (transcript, professor = [], options = {}) => {
   const length = (segment) => Math.max(0, segment.end - segment.start);
+  const within2 = (ranges, segment) => ranges.reduce((sum, [from, to]) => sum + Math.max(0, Math.min(to, segment.end) - Math.max(from, segment.start)), 0);
   const marked = transcript.segments.map((segment) => {
     if (!professor.length || !transcript.timed) return false;
-    const overlap = professor.reduce(
-      (sum, [from, to]) => sum + Math.max(0, Math.min(to, segment.end) - Math.max(from, segment.start)),
-      0
-    );
-    return overlap / Math.max(length(segment), 1e-3) >= 0.5;
+    return within2(professor, segment) / Math.max(length(segment), 1e-3) >= 0.5;
+  });
+  const assistant = options.assistant ?? [];
+  const spokenByAssistant = transcript.segments.map((segment, at) => {
+    if (!assistant.length || !transcript.timed || marked[at]) return false;
+    return within2(assistant, segment) / Math.max(length(segment), 1e-3) >= 0.5;
   });
   if (!transcript.timed) {
-    const unclear = professor.length > 0;
+    const unclear = professor.length > 0 || assistant.length > 0;
     return {
       ...transcript,
       segments: transcript.segments.map((segment) => ({ ...segment, speaker: unclear ? "unknown" : "student" })),
       speakers: {
         method: "assumed",
         unclear,
-        ...unclear ? { note: "this model gives no timestamps, so the professor's marked words cannot be cut out of the answer" } : { note: "this model does not separate voices; every word is taken for the student's" }
+        ...unclear ? { note: "this model gives no timestamps, so the professor's or the assistant's words cannot be cut out of the answer" } : { note: "this model does not separate voices; every word is taken for the student's" }
       }
     };
   }
   const ids = transcript.segments.map((segment) => segment.speaker_id).filter((id2) => !!id2);
-  if (!ids.length && options.wholeDefence && !professor.length) {
+  if (!ids.length && options.wholeDefence && !professor.length && !assistant.length) {
     return {
       ...transcript,
       segments: transcript.segments.map((segment) => ({ ...segment, speaker: "unknown" })),
@@ -58072,19 +58129,30 @@ var labelSpeakers = (transcript, professor = [], options = {}) => {
       ...transcript,
       segments: transcript.segments.map((segment, at) => ({
         ...segment,
-        speaker: marked[at] ? "professor" : "student"
+        speaker: marked[at] ? "professor" : spokenByAssistant[at] ? "assistant" : "student"
       })),
-      speakers: professor.length ? { method: "marked", unclear: false } : { method: "assumed", unclear: false, note: "no voices were separated and none marked; every word is taken for the student's" }
+      speakers: professor.length || assistant.length ? { method: "marked", unclear: false } : { method: "assumed", unclear: false, note: "no voices were separated and none marked; every word is taken for the student's" }
     };
   }
   const professorIds = /* @__PURE__ */ new Set([
     ...transcript.segments.filter((segment, at) => marked[at] && segment.speaker_id).map((s) => s.speaker_id),
     ...options.professorVoices ?? []
   ]);
+  const assistantTime = /* @__PURE__ */ new Map();
+  transcript.segments.forEach((segment, at) => {
+    if (!segment.speaker_id || marked[at]) return;
+    const entry2 = assistantTime.get(segment.speaker_id) ?? [0, 0];
+    entry2[0] += spokenByAssistant[at] ? length(segment) : 0;
+    entry2[1] += length(segment);
+    assistantTime.set(segment.speaker_id, entry2);
+  });
+  const assistantIds = new Set(
+    [...assistantTime].filter(([id2, [inside2, all]]) => !professorIds.has(id2) && all > 0 && inside2 / all >= 0.5).map(([id2]) => id2)
+  );
   const told = (options.professorVoices ?? []).length > 0;
   const time = /* @__PURE__ */ new Map();
   transcript.segments.forEach((segment, at) => {
-    if (!segment.speaker_id || marked[at] || professorIds.has(segment.speaker_id)) return;
+    if (!segment.speaker_id || marked[at] || spokenByAssistant[at] || professorIds.has(segment.speaker_id) || assistantIds.has(segment.speaker_id)) return;
     time.set(segment.speaker_id, (time.get(segment.speaker_id) ?? 0) + length(segment));
   });
   const ranked = [...time].sort((a, b) => b[1] - a[1]);
@@ -58094,7 +58162,7 @@ var labelSpeakers = (transcript, professor = [], options = {}) => {
   const others = ranked.length + professorIds.size <= 2 ? "professor" : "unknown";
   let note2;
   if (!student) note2 = "only the professor's voice was heard";
-  else if (options.wholeDefence && !professorIds.size) {
+  else if (options.wholeDefence && !professorIds.size && !assistantIds.size) {
     note2 = "a whole defence in one recording: say which voice is yours, and the other is taken for the student's";
   } else if (!told && total > 0 && second / total >= UNCLEAR_SHARE) {
     note2 = `two voices spoke about as much (${Math.round(ranked[0][1] / total * 100)}% and ${Math.round(second / total * 100)}%), so which is the student's is not clear`;
@@ -58103,7 +58171,7 @@ var labelSpeakers = (transcript, professor = [], options = {}) => {
     ...transcript,
     segments: transcript.segments.map((segment, at) => ({
       ...segment,
-      speaker: marked[at] || segment.speaker_id && professorIds.has(segment.speaker_id) ? "professor" : !segment.speaker_id ? "unknown" : segment.speaker_id === student ? "student" : others
+      speaker: marked[at] || segment.speaker_id && professorIds.has(segment.speaker_id) ? "professor" : spokenByAssistant[at] || segment.speaker_id && assistantIds.has(segment.speaker_id) ? "assistant" : !segment.speaker_id ? "unknown" : segment.speaker_id === student ? "student" : others
     })),
     speakers: {
       method: "diarized",
@@ -58388,9 +58456,12 @@ var writeDefence = (file, value) => {
   writeFileSync22(file, QUESTIONS_HEADER + (0, import_yaml15.stringify)(value, { lineWidth: 0 }), "utf-8");
 };
 var consentGiven = (session) => !!session?.consent?.agreed && !session.consent.withdrawn_at;
-var consentStatement = (transcription) => [
+var consentStatement = (transcription, live = null) => [
   "This oral defence will be recorded: your spoken answers, as audio.",
   transcription ? transcription.local ? `The recordings are transcribed on this machine (${transcription.model}) and do not leave it.` : `The recordings are sent to ${transcription.provider === "elevenlabs" ? "ElevenLabs" : "the transcription provider"} (${transcription.name}, ${transcription.model}) to be transcribed.` : "No transcription service is set up yet; the recordings are kept on this machine until one is.",
+  ...live ? [
+    `The questions may be asked aloud by an AI assistant: your voice is then streamed live to ${live.provider === "gemini" ? "Google (Gemini Live)" : live.provider} (${live.name}, ${live.model}) so it can hear your answers and ask the next question. It does not mark you.`
+  ] : [],
   "Your professor reads the transcripts and decides your mark; the system only proposes.",
   "You may ask to stop at any time."
 ].join(" ");
@@ -58445,6 +58516,7 @@ var saveAnswer = (options) => {
     seconds: typeof options.seconds === "number" && options.seconds > 0 ? Math.round(options.seconds * 10) / 10 : null,
     transcript: null,
     ...options.professorSpoke?.length ? { professor_spoke: options.professorSpoke } : {},
+    ...options.assistantSpoke?.length ? { assistant_spoke: options.assistantSpoke } : {},
     ...options.marks?.length ? { marks: options.marks } : {}
   };
   session.answers.push(answer);
@@ -58480,7 +58552,10 @@ var transcribeTake = async (options) => {
       { language: options.language ?? null, prompt: transcriptionPrompt(options.question) }
     );
     return setTranscript(place, answer.question_id, answer.take, {
-      transcript: labelSpeakers(transcript, answer.professor_spoke ?? [], { wholeDefence: answer.question_id === WHOLE_DEFENCE })
+      transcript: labelSpeakers(transcript, answer.professor_spoke ?? [], {
+        wholeDefence: answer.question_id === WHOLE_DEFENCE,
+        assistant: answer.assistant_spoke ?? []
+      })
     });
   } catch (error2) {
     return setTranscript(place, answer.question_id, answer.take, { error: error2.message });
@@ -58521,17 +58596,25 @@ var replay = (session, questions) => {
   }
   for (const decision of session.decisions ?? []) {
     const chosen = decision.question_id ? byId2.get(decision.question_id) : null;
-    const what = decision.action === "done" ? "chose to end the defence" : decision.action === "follow_up" ? `wrote a follow-up, ${decision.question_id}: "${chosen?.text ?? "?"}"` : `chose ${decision.question_id}: "${chosen?.text ?? "?"}"`;
+    const what = decision.action === "done" ? "chose to end the defence" : !decision.question_id ? "made no usable choice" : decision.action === "follow_up" ? `wrote a follow-up, ${decision.question_id}: "${chosen?.text ?? "?"}"` : `chose ${decision.question_id}: "${chosen?.text ?? "?"}"`;
     entries2.push({
       at: decision.at,
       kind: "decision",
       text: `${decision.after ? `After ${decision.after}, ` : ""}${decision.by} ${what}` + (decision.why ? ` \u2014 ${decision.why.replace(/[.\s]+$/, "")}` : "") + (decision.overridden ? `. Then ${OVERRIDES[decision.overridden]}.` : "") + (decision.notes?.length ? ` (${decision.notes.join("; ")})` : "")
     });
   }
+  for (const entry2 of session.steering ?? []) {
+    const when2 = typeof entry2.take_seconds === "number" ? ` (${entry2.take_seconds.toFixed(1)}s into the take)` : "";
+    entries2.push({
+      at: entry2.at,
+      kind: "steering",
+      text: entry2.action === "wait" ? `The professor made the assistant wait${when2}.` : entry2.action === "continue" ? `The professor handed back to the assistant${when2}.` : `The professor told the assistant${when2}, unheard by the student: "${entry2.text ?? ""}"`
+    });
+  }
   for (const answer of session.answers) {
     const heard = answer.transcript;
     const words4 = heard ? heard.segments.map(
-      (segment) => segment.speaker === "professor" ? `[professor: ${segment.text}]` : segment.speaker === "unknown" ? `[another voice: ${segment.text}]` : segment.confidence === "low" ? `[unsure: ${segment.text}]` : segment.text
+      (segment) => segment.speaker === "professor" ? `[professor: ${segment.text}]` : segment.speaker === "assistant" ? `[assistant: ${segment.text}]` : segment.speaker === "unknown" ? `[another voice: ${segment.text}]` : segment.confidence === "low" ? `[unsure: ${segment.text}]` : segment.text
     ).join(" ") : `(no transcript${answer.error ? `: ${answer.error}` : ""})`;
     const flags = [
       answer.withdrawn ? "WITHDRAWN" : null,
@@ -58578,6 +58661,7 @@ var defenceEvidence = (context) => {
   const line = (answer, segment) => {
     const at = `${answer.question_id} take ${answer.take} @ ${segment.start.toFixed(1)}s`;
     if (segment.speaker === "professor") return `  (professor asks, @ ${segment.start.toFixed(1)}s) ${segment.text}`;
+    if (segment.speaker === "assistant") return `  (the assistant asks, @ ${segment.start.toFixed(1)}s) ${segment.text}`;
     if (segment.speaker === "unknown") return `  (another voice, @ ${segment.start.toFixed(1)}s \u2014 not citable) ${segment.text}`;
     return `  [${at}] ${segment.text}${segment.confidence === "low" ? "   (unsure transcription \u2014 listen before citing)" : ""}`;
   };
@@ -58802,7 +58886,7 @@ var partOf = (parts, segment) => {
 };
 var SPLIT_SYSTEM = [
   "You divide the transcript of a university oral defence, recorded in one piece, into its questions.",
-  "Each part begins where the professor asks something new and ends where the next begins. You never grade and never judge the answers.",
+  "Each part begins where the professor, or the assistant asking on their behalf, asks something new and ends where the next begins. You never grade and never judge the answers.",
   "Your only output is the parts, as JSON."
 ].join(" ");
 
@@ -63753,7 +63837,7 @@ var require_buffer_list = /* @__PURE__ */ __commonJSMin(((exports, module) => {
       },
       {
         key: "join",
-        value: function join53(s) {
+        value: function join54(s) {
           if (this.length === 0) return "";
           var p2 = this.head;
           var ret = "" + p2.data;
@@ -79601,14 +79685,181 @@ var describeRecordImpact = (found) => {
 // src/store/open.ts
 import { resolve as resolve23 } from "node:path";
 
+// src/acceptance.ts
+import { createHash as createHash17 } from "node:crypto";
+import { appendFileSync, existsSync as existsSync37, mkdirSync as mkdirSync25, readFileSync as readFileSync47 } from "node:fs";
+import { homedir as homedir14 } from "node:os";
+import { join as join49 } from "node:path";
+var NOT_CONTENT = {
+  "*": ["approval", "provenance", "generated_by"],
+  // A rebuilt file's stamp: the same material built again is not an edit.
+  documents: ["size_bytes", "checksum", "created_at"],
+  interventions: ["status", "approved_by", "completed_at", "effectiveness_note"]
+};
+var canonical = (value) => {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === "object") {
+    const out2 = {};
+    for (const key3 of Object.keys(value).sort()) {
+      const inner = value[key3];
+      if (inner === void 0 || inner === null) continue;
+      out2[key3] = canonical(inner);
+    }
+    return out2;
+  }
+  return value;
+};
+var draftDigest = (collection, record2) => {
+  const skip2 = /* @__PURE__ */ new Set([...NOT_CONTENT["*"], ...NOT_CONTENT[collection] ?? []]);
+  const content = {};
+  for (const [key3, value] of Object.entries(record2)) if (!skip2.has(key3)) content[key3] = value;
+  return createHash17("sha256").update(JSON.stringify(canonical(content))).digest("hex").slice(0, 32);
+};
+var keyOf2 = (collection, id2, provenance) => `${collection}:${id2}@${String(provenance?.created_at ?? "")}`;
+var draftsDir = (base = null) => base ?? process.env.AINAR_DRAFTS_DIR ?? join49(homedir14(), ".ainar", "drafts");
+var ledgerFile = (courseId, base) => join49(draftsDir(base), `${courseId}.jsonl`);
+var seenDrafts = (courseId, base = null) => {
+  const file = ledgerFile(courseId, base);
+  const seen = /* @__PURE__ */ new Map();
+  if (!existsSync37(file)) return seen;
+  for (const line of readFileSync47(file, "utf-8").split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    try {
+      const entry2 = JSON.parse(line);
+      if (entry2.key && !seen.has(entry2.key)) seen.set(entry2.key, entry2);
+    } catch {
+    }
+  }
+  return seen;
+};
+var draftsOf = function* (bundle) {
+  const collections = bundle;
+  for (const collection of APPROVABLE) {
+    if (collection === "evaluations") continue;
+    for (const record2 of collections[collection] ?? []) {
+      if (isApproved(collection, record2) || !provenanceOf(collection, record2)) continue;
+      yield { collection, record: record2, id: recordLabel(collection, record2) };
+    }
+  }
+};
+var noteDrafts = (bundle, base = null, now = /* @__PURE__ */ new Date()) => {
+  try {
+    const courseId = bundle.course.course_id;
+    const known = new Set(seenDrafts(courseId, base).keys());
+    const lines = [];
+    for (const { collection, record: record2, id: id2 } of draftsOf(bundle)) {
+      const provenance = provenanceOf(collection, record2);
+      const key3 = keyOf2(collection, id2, provenance);
+      if (known.has(key3)) continue;
+      known.add(key3);
+      lines.push(
+        JSON.stringify({
+          key: key3,
+          collection,
+          id: id2,
+          digest: draftDigest(collection, record2),
+          provenance,
+          seen_at: now.toISOString()
+        })
+      );
+    }
+    if (!lines.length) return 0;
+    mkdirSync25(draftsDir(base), { recursive: true });
+    appendFileSync(ledgerFile(courseId, base), lines.join("\n") + "\n");
+    return lines.length;
+  } catch {
+    return 0;
+  }
+};
+var describe5 = (provenance) => ({
+  produced_by: provenance?.produced_by ?? null,
+  workflow_version: provenance?.workflow_version ?? null,
+  model_id: provenance?.model_id ?? null,
+  created_at: provenance?.created_at ?? null
+});
+var DECIDED2 = /* @__PURE__ */ new Set(["approved", "overridden"]);
+var evaluationOutcome = (evaluation) => {
+  if (!DECIDED2.has(evaluation.status)) return "pending";
+  const decision = evaluation.professor_decision;
+  const suggestion = evaluation.ai_suggestion;
+  if (!decision) return "pending";
+  return Number(decision.score) === Number(suggestion?.score) ? "unchanged" : "edited";
+};
+var draftOutcomes = (bundle, seen = /* @__PURE__ */ new Map()) => {
+  const found = [];
+  const present = /* @__PURE__ */ new Set();
+  const collections = bundle;
+  for (const evaluation of collections.evaluations ?? []) {
+    if (!evaluation.ai_suggestion) continue;
+    found.push({
+      collection: "evaluations",
+      id: recordLabel("evaluations", evaluation),
+      outcome: evaluationOutcome(evaluation),
+      ...describe5(provenanceOf("evaluations", evaluation)),
+      via: evaluation.extensions?.decided_via ?? null
+    });
+  }
+  for (const collection of APPROVABLE) {
+    if (collection === "evaluations") continue;
+    for (const record2 of collections[collection] ?? []) {
+      const id2 = recordLabel(collection, record2);
+      present.add(`${collection}:${id2}`);
+      const provenance = provenanceOf(collection, record2);
+      if (!provenance) continue;
+      let outcome;
+      if (!isApproved(collection, record2)) outcome = "pending";
+      else {
+        const noted = seen.get(keyOf2(collection, id2, provenance));
+        outcome = !noted ? "accepted" : noted.digest === draftDigest(collection, record2) ? "unchanged" : "edited";
+      }
+      found.push({ collection, id: id2, outcome, ...describe5(provenance), via: null });
+    }
+  }
+  const gone = /* @__PURE__ */ new Map();
+  for (const noted of seen.values()) {
+    const where = `${noted.collection}:${noted.id}`;
+    if (!present.has(where)) gone.set(where, noted);
+  }
+  for (const noted of gone.values()) {
+    found.push({ collection: noted.collection, id: noted.id, outcome: "rejected", ...describe5(noted.provenance), via: null });
+  }
+  return found;
+};
+var acceptancePayload = (bundle, seen = /* @__PURE__ */ new Map()) => {
+  const rows = /* @__PURE__ */ new Map();
+  for (const outcome of draftOutcomes(bundle, seen)) {
+    const producedBy = outcome.produced_by ?? "(not named)";
+    const key3 = `${producedBy}\0${outcome.collection}`;
+    const row = rows.get(key3) ?? { produced_by: producedBy, collection: outcome.collection, pending: 0, unchanged: 0, edited: 0, accepted: 0, rejected: 0, unchanged_in_bulk: 0, unchanged_rate: null };
+    row[outcome.outcome] += 1;
+    if (outcome.outcome === "unchanged" && outcome.via === "all") row.unchanged_in_bulk += 1;
+    rows.set(key3, row);
+  }
+  for (const row of rows.values()) {
+    const reviewed = row.unchanged - row.unchanged_in_bulk;
+    const answered2 = reviewed + row.edited + row.rejected;
+    row.unchanged_rate = answered2 ? Math.round(reviewed / answered2 * 100) / 100 : null;
+  }
+  return {
+    course_id: bundle.course.course_id,
+    ledger: seen.size > 0,
+    per_skill: [...rows.values()].sort(
+      (a, b) => a.produced_by.localeCompare(b.produced_by) || a.collection.localeCompare(b.collection)
+    ),
+    note: "Evaluations count back to the first decision. Other drafts count from when the pane first showed them; one accepted before that is 'accepted' and stays out of the rate. Grades taken with Accept all are counted in unchanged_in_bulk and also stay out of the rate."
+  };
+};
+
 // src/store/mirror.ts
 import { watch as watch2 } from "node:fs";
 import { createRequire as createRequire3 } from "node:module";
-import { join as join49 } from "node:path";
+import { join as join50 } from "node:path";
 var PostgresReplica = class {
   label;
   connectionString;
   root;
+  /** Whether this replica has brought the database's columns up to the schema yet. */
+  columnsChecked = false;
   constructor(connectionString, options) {
     this.connectionString = connectionString;
     this.label = options.label;
@@ -79624,8 +79875,10 @@ var PostgresReplica = class {
     await client.connect();
     try {
       await client.query("BEGIN");
+      if (!this.columnsChecked) await client.query(additiveColumns());
       await client.query(buildScript(bundle, { transaction: false }) + "\n" + pruneRuntime(bundle));
       await client.query("COMMIT");
+      this.columnsChecked = true;
     } catch (error2) {
       await client.query("ROLLBACK").catch(() => {
       });
@@ -79697,7 +79950,7 @@ var MirroredCourseStore = class {
     const root2 = this.primary.root;
     if (this.watcher || !root2) return;
     try {
-      this.watcher = watch2(join49(root2, "courses"), { recursive: true }, (_event, filename) => {
+      this.watcher = watch2(join50(root2, "courses"), { recursive: true }, (_event, filename) => {
         const courseId = String(filename ?? "").split(/[\\/]/)[0];
         if (!courseId) return;
         this.dirty.add(courseId);
@@ -79785,7 +80038,10 @@ var databaseFor = (root2) => {
   return { role, connectionString, target: describeTarget(connectionString) };
 };
 var openCourseStore = (root2, options = {}) => {
-  const files = new YamlCourseStore(root2, { watch: options.watch === true });
+  const onParse = options.observeDrafts ? (_courseId, result) => {
+    if (result.bundle) noteDrafts(result.bundle);
+  } : void 0;
+  const files = new YamlCourseStore(root2, { watch: options.watch === true, onParse });
   const database = databaseFor(root2);
   if (!database) return files;
   if (database.role === "authority") {
@@ -79804,10 +80060,10 @@ var openCourseStore = (root2, options = {}) => {
 };
 
 // src/press.ts
-import { createHash as createHash17, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
-import { existsSync as existsSync37, mkdirSync as mkdirSync25, readdirSync as readdirSync12, readFileSync as readFileSync47, statSync as statSync23, unlinkSync, writeFileSync as writeFileSync26 } from "node:fs";
-import { homedir as homedir14 } from "node:os";
-import { join as join50 } from "node:path";
+import { createHash as createHash18, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
+import { existsSync as existsSync38, mkdirSync as mkdirSync26, readdirSync as readdirSync12, readFileSync as readFileSync48, statSync as statSync23, unlinkSync, writeFileSync as writeFileSync26 } from "node:fs";
+import { homedir as homedir15 } from "node:os";
+import { join as join51 } from "node:path";
 import { isatty } from "node:tty";
 var AGENT_MARKS = {
   DSH_SHELL: "DSH's shell (dsh-terminal-bash)",
@@ -79818,7 +80074,7 @@ var AGENT_MARKS = {
   CURSOR_AGENT: "Cursor's agent"
 };
 var PRESS_TTL_MS = 5 * 6e4;
-var pressDir = () => process.env.AINAR_PRESS_DIR ?? join50(homedir14(), ".ainar", "press");
+var pressDir = () => process.env.AINAR_PRESS_DIR ?? join51(homedir15(), ".ainar", "press");
 var decidesOrSends = (positional2, args2) => {
   const [command2, sub] = positional2;
   const confirm = args2.includes("--confirm");
@@ -79831,18 +80087,18 @@ var decidesOrSends = (positional2, args2) => {
   if (command2 === "sync" && sub === "run" && confirm) return "sync run --confirm";
   return null;
 };
-var sha256 = (text2) => createHash17("sha256").update(text2).digest("hex");
+var sha256 = (text2) => createHash18("sha256").update(text2).digest("hex");
 var message = (press) => Buffer.from(JSON.stringify({ v: 1, at: press.at, argv: press.argv, input: press.input }));
 var knownKeys = () => {
   const keys = /* @__PURE__ */ new Map();
   const dir = pressDir();
-  if (!existsSync37(dir)) return keys;
+  if (!existsSync38(dir)) return keys;
   for (const name of readdirSync12(dir)) {
     if (!name.endsWith(".pub")) continue;
-    const path = join50(dir, name);
+    const path = join51(dir, name);
     try {
       if (!statSync23(path).isFile()) continue;
-      keys.set(name.slice(0, -4).split("-").slice(1).join("-"), createPublicKey(readFileSync47(path, "utf-8")));
+      keys.set(name.slice(0, -4).split("-").slice(1).join("-"), createPublicKey(readFileSync48(path, "utf-8")));
     } catch {
     }
   }
@@ -79888,13 +80144,13 @@ var sameInput = (asker2, text2) => asker2.via !== "press" || asker2.input === sh
 var refusal3 = (what, asker2) => asker2.via ? null : `ainar ${what} decides or sends a grade, so it runs only on the professor's word: typed at their own terminal, or pressed in the pane. Not run: ${asker2.why}.`;
 
 // src/decision-ledger.ts
-import { appendFileSync, existsSync as existsSync38, mkdirSync as mkdirSync26, readFileSync as readFileSync48 } from "node:fs";
-import { homedir as homedir15 } from "node:os";
-import { join as join51 } from "node:path";
-var decisionsDir = (base = null) => base ?? process.env.AINAR_DECISIONS_DIR ?? join51(homedir15(), ".ainar", "decisions");
-var ledgerFile = (courseId, base) => join51(decisionsDir(base), `${courseId}.jsonl`);
+import { appendFileSync as appendFileSync2, existsSync as existsSync39, mkdirSync as mkdirSync27, readFileSync as readFileSync49 } from "node:fs";
+import { homedir as homedir16 } from "node:os";
+import { join as join52 } from "node:path";
+var decisionsDir = (base = null) => base ?? process.env.AINAR_DECISIONS_DIR ?? join52(homedir16(), ".ainar", "decisions");
+var ledgerFile2 = (courseId, base) => join52(decisionsDir(base), `${courseId}.jsonl`);
 var decided = (evaluation) => (evaluation?.status === "approved" || evaluation?.status === "overridden") && Boolean(evaluation?.professor_decision);
-var keyOf2 = (evaluationId2, decidedAt2) => `${evaluationId2}@${String(decidedAt2 ?? "")}`;
+var keyOf3 = (evaluationId2, decidedAt2) => `${evaluationId2}@${String(decidedAt2 ?? "")}`;
 var recordDecisions = (courseId, evaluations, how, base = null) => {
   const lines = evaluations.filter(decided).map(
     (evaluation) => JSON.stringify({
@@ -79906,19 +80162,19 @@ var recordDecisions = (courseId, evaluations, how, base = null) => {
     })
   );
   if (!lines.length) return 0;
-  mkdirSync26(decisionsDir(base), { recursive: true });
-  appendFileSync(ledgerFile(courseId, base), lines.join("\n") + "\n");
+  mkdirSync27(decisionsDir(base), { recursive: true });
+  appendFileSync2(ledgerFile2(courseId, base), lines.join("\n") + "\n");
   return lines.length;
 };
 var knownDecisions = (courseId, base = null) => {
-  const file = ledgerFile(courseId, base);
+  const file = ledgerFile2(courseId, base);
   const known = /* @__PURE__ */ new Set();
-  if (!existsSync38(file)) return known;
-  for (const line of readFileSync48(file, "utf-8").split(/\r?\n/)) {
+  if (!existsSync39(file)) return known;
+  for (const line of readFileSync49(file, "utf-8").split(/\r?\n/)) {
     if (!line.trim()) continue;
     try {
       const entry2 = JSON.parse(line);
-      known.add(keyOf2(entry2.evaluation_id, entry2.decided_at));
+      known.add(keyOf3(entry2.evaluation_id, entry2.decided_at));
     } catch {
     }
   }
@@ -79930,9 +80186,9 @@ var auditDecisions = (bundle, base = null) => {
   const all = (bundle.evaluations ?? []).filter(decided);
   return {
     course_id: courseId,
-    ledger: existsSync38(ledgerFile(courseId, base)),
+    ledger: existsSync39(ledgerFile2(courseId, base)),
     decided: all.length,
-    unknown: all.filter((evaluation) => !known.has(keyOf2(evaluation.evaluation_id, evaluation.professor_decision.decided_at))).map((evaluation) => ({
+    unknown: all.filter((evaluation) => !known.has(keyOf3(evaluation.evaluation_id, evaluation.professor_decision.decided_at))).map((evaluation) => ({
       evaluation_id: evaluation.evaluation_id,
       submission_id: evaluation.submission_id,
       decided_by: evaluation.professor_decision.decided_by ?? null,
@@ -80047,7 +80303,7 @@ var soleRun = (bundle) => {
   return runs3[0];
 };
 var deriveEvidence = (bundle, runId, { dryRun = false, list = true } = {}) => {
-  const courseDir = join52(root, "courses", bundle.course.course_id);
+  const courseDir = join53(root, "courses", bundle.course.course_id);
   const produced = extractEvidence(approvedView(bundle), runId);
   const existing = new Set(bundle.evidence.map((e2) => e2.evidence_id));
   const refreshed = produced.filter((e2) => existing.has(e2.evidence_id)).length;
@@ -80110,6 +80366,8 @@ var HELP = `ainar \u2014 the AINAR course model CLI
                            they can (an exam, homework) and a quiz stays unknown
   inbox RUN [--date D] [--group G]
   calibration RUN
+  acceptance RUN           what became of each skill's drafts: taken as drafted,
+                           edited, rejected or waiting (EVA-1)
   blueprint RUN
   drafts [RUN]             what is marked approval: draft, awaiting you
   impact ID [--run RUN]       what a material, topic or assessment is, and what changing it drags
@@ -80482,7 +80740,7 @@ var emit = (text2) => {
     return;
   }
   const path = resolve24(target);
-  mkdirSync27(dirname27(path), { recursive: true });
+  mkdirSync28(dirname27(path), { recursive: true });
   writeFileSync27(path, text2, { encoding: "utf-8" });
   out(`wrote ${within(root, path)}`);
 };
@@ -80496,8 +80754,8 @@ var onDate = (courseVersionId) => {
 };
 var runGroups2 = (courseVersionId) => requireGroups(forRun(courseVersionId), courseVersionId, flagList("group"));
 var readEnrollments = (path) => {
-  if (!existsSync39(path)) return [];
-  const parsed = (0, import_yaml18.parse)(readFileSync49(path, "utf-8"));
+  if (!existsSync40(path)) return [];
+  const parsed = (0, import_yaml18.parse)(readFileSync50(path, "utf-8"));
   const entries2 = parsed?.enrollments ?? null;
   if (entries2 === null) return [];
   if (!Array.isArray(entries2)) {
@@ -80521,7 +80779,7 @@ var buildCoursePage = (runId) => {
   const materials = scanned.safe;
   const withheld = [...heldBack, ...scanned.heldBack];
   linkMaterials(payload, materials);
-  const site = resolve24(flag("out") ?? join52(root, "dist", "pages", runId));
+  const site = resolve24(flag("out") ?? join53(root, "dist", "pages", runId));
   copyMaterials(site, materials);
   const title = `${bundle.course.course_id} \u2014 ${bundle.course.title}`;
   const document2 = renderPage(payload, title, style, markupTemplate || void 0);
@@ -80532,7 +80790,7 @@ var buildCoursePage = (runId) => {
   ` + problems.join("\n  ")
     );
   }
-  const index3 = join52(site, "index.html");
+  const index3 = join53(site, "index.html");
   writeFileSync27(index3, renderStatic(markup, payload, title, style), { encoding: "utf-8" });
   say(`wrote ${within(root, index3)}`);
   say("  static HTML, no script");
@@ -80559,7 +80817,7 @@ var buildCoursePage = (runId) => {
 };
 var rebuildable = (found, courseId) => {
   const producers = readProducers(
-    flag("materials") ?? join52(root, "courses", courseId, "materials")
+    flag("materials") ?? join53(root, "courses", courseId, "materials")
   );
   return found.stale.map((entry2) => ({
     stale: entry2.storageKey,
@@ -80872,7 +81130,7 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
         }
         let raw;
         try {
-          raw = JSON.parse(readFileSync49(file, "utf-8"));
+          raw = JSON.parse(readFileSync50(file, "utf-8"));
         } catch (error2) {
           console.error(`${file} is not JSON: ${String(error2.message)}`);
           process.exit(2);
@@ -81074,6 +81332,11 @@ ${note2}`);
     case "calibration":
       out(calibrationPayload(forRun(rest[0]), rest[0]));
       break;
+    case "acceptance": {
+      const bundle = forRun(rest[0]);
+      out(acceptancePayload(bundle, seenDrafts(String(bundle.course.course_id))));
+      break;
+    }
     case "blueprint":
       out(blueprintPayload(forRun(rest[0]), rest[0], { weight: Number(flag("weight")) || null }));
       break;
@@ -81108,7 +81371,7 @@ ${produced.length} evidence record(s) derived${again}.`
       const bundle = asked ? forRun(asked) : onlyCourse();
       const resolvedRun = asked ?? soleRun(bundle);
       const run3 = runById(bundle).get(resolvedRun);
-      const courseDir = join52(root, "courses", bundle.course.course_id);
+      const courseDir = join53(root, "courses", bundle.course.course_id);
       const now = decidedAt(run3.timezone);
       const produced = rollUpCapabilities(approvedView(bundle), resolvedRun, now);
       if (produced.length === 0) {
@@ -81244,9 +81507,9 @@ ${produced.length} capability state(s) derived.`);
       }
       const [style, template] = loadStyle(flag("template"), "course-dashboard", root);
       const target = resolve24(
-        flag("out") ?? join52(root, "dist", bundle.course.course_id, `${runId}-progress.html`)
+        flag("out") ?? join53(root, "dist", bundle.course.course_id, `${runId}-progress.html`)
       );
-      mkdirSync27(dirname27(target), { recursive: true });
+      mkdirSync28(dirname27(target), { recursive: true });
       writeFileSync27(target, renderHtml(bundle, runId, { style }), { encoding: "utf-8" });
       out(`wrote ${within(root, target)}`);
       if (template) {
@@ -81289,7 +81552,7 @@ ${produced.length} capability state(s) derived.`);
           title: flag("title") ?? null,
           moduleId: flag("module") ?? null,
           vocabulary,
-          courseDir: join52(root, "courses", bundle.course.course_id),
+          courseDir: join53(root, "courses", bundle.course.course_id),
           dryRun: args.includes("--dry-run")
         });
         for (const line of report4.lines) console.log(line);
@@ -81308,11 +81571,11 @@ ${produced.length} capability state(s) derived.`);
         root,
         store: workspace.store,
         courseVersionId: runId,
-        materialsDir: flag("materials") ?? join52(root, "courses", course, "materials"),
+        materialsDir: flag("materials") ?? join53(root, "courses", course, "materials"),
         only: flag("only") ?? null,
         pdf: !args.includes("--no-pdf"),
         dryRun: args.includes("--dry-run"),
-        courseDir: join52(root, "courses", course),
+        courseDir: join53(root, "courses", course),
         bundle
       });
       for (const line of report3.lines) console.log(line);
@@ -81401,7 +81664,7 @@ ${produced.length} capability state(s) derived.`);
       const runId = named2 ?? soleRun(bundle);
       const run3 = runById(bundle).get(runId);
       const courseId = bundle.course.course_id;
-      const courseDir = join52(root, "courses", courseId);
+      const courseDir = join53(root, "courses", courseId);
       const left = target === "page" || target === "update" ? unpublishedDrafts(bundle, runId) : [];
       const actions = [];
       const refusals = [];
@@ -81473,7 +81736,7 @@ ${produced.length} capability state(s) derived.`);
       }
       if (target === "page") {
         const plan = pagePlan(bundle, runId, root, stale);
-        const site = resolve24(flag("out") ?? join52(root, "dist", "pages", runId));
+        const site = resolve24(flag("out") ?? join53(root, "dist", "pages", runId));
         actions.push(`write ${within(root, site)} \u2014 static HTML, no script`);
         for (const material of plan.publishing) {
           actions.push(`copy ${material.filename} \u2014 ${material.title}`);
@@ -81573,9 +81836,9 @@ ${produced.length} capability state(s) derived.`);
         out(`${left.length} draft(s) left out: ${left.map((draft) => draft.id).join(", ")}`);
         out("");
       }
-      let rebuilt = found;
+      let rebuilt2 = found;
       if (args.includes("--rebuild") && found.stale.length) {
-        const materialsDir = flag("materials") ?? join52(root, "courses", courseId, "materials");
+        const materialsDir = flag("materials") ?? join53(root, "courses", courseId, "materials");
         const jobs2 = rebuildable(found, courseId);
         for (const job of jobs2) {
           if (job.producer === null) {
@@ -81598,10 +81861,10 @@ ${produced.length} capability state(s) derived.`);
             console.error(`${job.producer} failed, so ${job.documentId} is still the old text.`);
           }
         }
-        rebuilt = freshness(named2 ? forRun(named2) : onlyCourse(), runId, root);
+        rebuilt2 = freshness(named2 ? forRun(named2) : onlyCourse(), runId, root);
         out("");
       }
-      const settled = rebuilt;
+      const settled = rebuilt2;
       if (!nothingChanged(settled)) {
         const stamped = restamp(root, courseId, settled, workspace.store);
         for (const line of describeFreshness(settled)) out(line);
@@ -81627,7 +81890,7 @@ ${produced.length} capability state(s) derived.`);
         if (job.target === "page") {
           const built = buildCoursePage(runId);
           for (const line of built.lines) out(line);
-          where = within(root, resolve24(flag("out") ?? join52(root, "dist", "pages", runId)));
+          where = within(root, resolve24(flag("out") ?? join53(root, "dist", "pages", runId)));
           sent = built.published;
         }
         if (job.target === "homework") {
@@ -81740,7 +82003,7 @@ ${failures} of ${jobs.length} destination(s) did not go out. The rest did, and t
         if (!target) {
           out(schemaSql());
         } else {
-          mkdirSync27(dirname27(resolve24(target)), { recursive: true });
+          mkdirSync28(dirname27(resolve24(target)), { recursive: true });
           writeFileSync27(resolve24(target), schemaSql(), { encoding: "utf-8" });
           out(`wrote ${within(root, resolve24(target))}`);
         }
@@ -81753,7 +82016,7 @@ ${failures} of ${jobs.length} destination(s) did not go out. The rest did, and t
       if (doPrune && selected.length > 1) {
         throw new Error("--prune needs one course; name it");
       }
-      const outDir = resolve24(flag("out") ?? join52(root, "dist"));
+      const outDir = resolve24(flag("out") ?? join53(root, "dist"));
       let failed3 = false;
       for (const courseDir of selected) {
         const courseId = courseDir.split(/[\\/]/).pop();
@@ -81766,8 +82029,8 @@ ${failures} of ${jobs.length} destination(s) did not go out. The rest did, and t
           continue;
         }
         const script2 = buildScript(bundle, { prune: doPrune });
-        const path = join52(outDir, bundle.course.course_id, "import.sql");
-        mkdirSync27(dirname27(path), { recursive: true });
+        const path = join53(outDir, bundle.course.course_id, "import.sql");
+        mkdirSync28(dirname27(path), { recursive: true });
         writeFileSync27(path, script2, { encoding: "utf-8" });
         const statements = script2.split(";\n").length - 1;
         out(`wrote ${within(root, path)}  (${statements} statements)`);
@@ -81874,7 +82137,7 @@ Apply with:
       break;
     }
     case "export": {
-      const outDir = resolve24(flag("out") ?? join52(root, "dist"));
+      const outDir = resolve24(flag("out") ?? join53(root, "dist"));
       let failed3 = false;
       for (const courseDir of discoverCourses(root)) {
         const courseId = courseDir.split(/[\\/]/).pop();
@@ -81918,7 +82181,7 @@ Apply with:
       refuseInsideRepo(base, root);
       const place = scanPlace(base, runId, assessmentId);
       const board = gradeBoard({ bundle, runId, assessmentId, place });
-      const courseDir = join52(root, "courses", bundle.course.course_id);
+      const courseDir = join53(root, "courses", bundle.course.course_id);
       if (sub === "status") {
         if (args.includes("--json")) {
           out(board);
@@ -81950,7 +82213,7 @@ Apply with:
       if (sub === "decide") {
         const given = flag("decisions");
         if (!given) throw new Error("--decisions is a JSON list of {student, item, score, comment?}");
-        const text2 = given === "-" ? readFileSync49(0, "utf8") : given;
+        const text2 = given === "-" ? readFileSync50(0, "utf8") : given;
         if (given === "-" && !sameInput(asker, text2)) throw new Error("these marks are not the ones the pane's press was for");
         const decisions = JSON.parse(text2);
         if (!Array.isArray(decisions) || !decisions.length) throw new Error("--decisions is a JSON list of {student, item, score, comment?}");
@@ -82079,7 +82342,7 @@ Apply with:
       const place = reportPlace(base, runId, assessmentId);
       const written = await writeExamReports({ report: report3, dir: place.dir, students: students2, generatedAt: decidedAt(run3?.timezone) });
       if (written.classPdf) out(`wrote ${written.classPdf}`);
-      out(`wrote ${written.students.length} student report(s) in ${join52(place.dir, "students")}`);
+      out(`wrote ${written.students.length} student report(s) in ${join53(place.dir, "students")}`);
       const waiting = report3.students.filter((student) => student.total === null && (!students2.length || students2.includes(student.student)));
       if (waiting.length) out(`${waiting.length} of them are not fully marked yet, and say so`);
       break;
@@ -82225,7 +82488,7 @@ Apply with:
         root,
         bundle.course.course_id,
         COLLECTIONS.item_responses
-      ).filter((path) => existsSync39(path));
+      ).filter((path) => existsSync40(path));
       if (!files.length) {
         out(`no item-response files in courses/${bundle.course.course_id}/records/`);
         process.exit(1);
@@ -82234,7 +82497,7 @@ Apply with:
       const combined = emptyResult();
       const touched = [];
       for (const path of files) {
-        const text2 = readFileSync49(path, "utf-8");
+        const text2 = readFileSync50(path, "utf-8");
         const document2 = (0, import_yaml18.parse)(text2) ?? {};
         if (typeof document2 !== "object" || Array.isArray(document2)) continue;
         if (!("item_responses" in document2)) continue;
@@ -82391,10 +82654,10 @@ ${waiting.length} draft(s). Accept one by setting approval: approved in its file
             if (!reader) note2 = "no DeepSeek key, so the cover was not read \u2014 read it, then pass --title";
             else {
               try {
-                const read2 = await readCoverTitle(join52(unfiled, entry2.file), {
+                const read2 = await readCoverTitle(join53(unfiled, entry2.file), {
                   courseId,
                   reader,
-                  work: mkdtempSync4(join52(tmpdir4(), "ainar-identify-"))
+                  work: mkdtempSync4(join53(tmpdir4(), "ainar-identify-"))
                 });
                 usd += read2.usd;
                 coverTitle = read2.printed;
@@ -82455,7 +82718,7 @@ Covers read with the vision model: about $${usd.toFixed(4)}.`);
       const assessment = runAssessments.find((entry2) => entry2.assessment_id === assessmentId);
       if (!assessment) throw new Error(`${runId} has no assessment ${assessmentId} \u2014 /import-assessment records one`);
       const items = bundle.items.filter((item) => item.assessment_id === assessmentId);
-      const courseDir = join52(root, "courses", bundle.course.course_id);
+      const courseDir = join53(root, "courses", bundle.course.course_id);
       const place = scanPlace(base, runId, assessmentId);
       const enrolled = new Set(enrolledIn(bundle, runId).map((entry2) => entry2.student_id));
       const now = decidedAt(run3?.timezone);
@@ -82563,7 +82826,7 @@ No answers recorded for ${assessmentId} yet \u2014 \`scans record\` writes them.
         const count = (status) => results.filter((entry2) => entry2.status === status).length;
         out(
           `
-${count("named")} named, ${count("check")} to check, ${count("unparsed") + count("failed")} not read; about $${usd.toFixed(3)} at list price. Replies kept in ${join52(place.inbox, "names.json")}.`
+${count("named")} named, ${count("check")} to check, ${count("unparsed") + count("failed")} not read; about $${usd.toFixed(3)} at list price. Replies kept in ${join53(place.inbox, "names.json")}.`
         );
         const reordered = results.filter((entry2) => entry2.problems.some((problem) => problem.includes("reorder suggested"))).length;
         if (reordered)
@@ -82740,7 +83003,7 @@ wrote ${place.plan}`);
         }
         if (result2.transcripts.length) {
           out(`
-${result2.transcripts.length} transcript(s) to fill: ${join52(place.base, "<STUDENT>", "transcript.yaml")}`);
+${result2.transcripts.length} transcript(s) to fill: ${join53(place.base, "<STUDENT>", "transcript.yaml")}`);
         }
         if (result2.problems.length) out("The papers marked WAITING stay in the plan with their problem written beside them.");
         break;
@@ -82870,7 +83133,7 @@ Place any unplaced one with \`student:\` in ${planFile(inbox)}, then: defence ba
           const described = describeTranscription();
           const statement = batchStatement(consentStatement(described));
           const at = (/* @__PURE__ */ new Date()).toISOString();
-          mkdirSync27(join52(inbox, "done"), { recursive: true });
+          mkdirSync28(join53(inbox, "done"), { recursive: true });
           let filed = 0;
           for (const entry2 of plan.entries) {
             if (entry2.filed || entry2.skip || !entry2.student) continue;
@@ -82887,16 +83150,16 @@ Place any unplaced one with \`student:\` in ${planFile(inbox)}, then: defence ba
             }
             const pin2 = readPin(place2.pin);
             ensureWholeDefence(place2.questions, ids, { url: submission2.url ?? "", commit: pin2?.commit ?? "" });
-            const from2 = join52(inbox, entry2.file);
+            const from2 = join53(inbox, entry2.file);
             const { answer } = saveAnswer({
               place: place2,
               ids,
               questionId: WHOLE_DEFENCE,
-              bytes: readFileSync49(from2),
+              bytes: readFileSync50(from2),
               mime: RECORDING_TYPES[extname6(entry2.file).toLowerCase()],
               seconds: entry2.seconds
             });
-            renameSync7(from2, join52(inbox, "done", entry2.file));
+            renameSync7(from2, join53(inbox, "done", entry2.file));
             entry2.filed = `${entry2.student} ${WHOLE_DEFENCE} take ${answer.take}`;
             filed += 1;
             out(`  filed ${entry2.file} \u2192 ${entry2.filed}`);
@@ -82978,7 +83241,7 @@ Then, per student: /defend-submission ${batchAssessment} ${batchRun} STUDENT \u2
           throw new Error(`${forkStudent} is not enrolled in ${forkRun}`);
         }
         const courseId = bundle2.course.course_id;
-        const courseDir = join52(root, "courses", courseId);
+        const courseDir = join53(root, "courses", courseId);
         const submission2 = bundle2.submissions.filter((entry2) => entry2.assessment_id === forkAssessment && entry2.student_id === forkStudent).sort((a, b) => (b.attempt ?? 1) - (a.attempt ?? 1))[0];
         if (clear) {
           if (!submission2?.url) {
@@ -83054,7 +83317,7 @@ Then, per student: /defend-submission ${batchAssessment} ${batchRun} STUDENT \u2
             by: flag("by") ?? run3?.instructors?.[0] ?? "",
             at: decidedAt(run3?.timezone)
           });
-          const courseDir = join52(root, "courses", bundle2.course.course_id);
+          const courseDir = join53(root, "courses", bundle2.course.course_id);
           if (checked2.evaluations.length) {
             for (const path of workspace.store.write(basename17(courseDir), { evaluations: checked2.evaluations })) {
               out(`wrote ${relative12(root, path)}`);
@@ -83165,8 +83428,8 @@ Then, per student: /defend-submission ${batchAssessment} ${batchRun} STUDENT \u2
           );
         }
         const pin2 = readPin(place.pin);
-        const files2 = pin2 && existsSync39(place.repo) ? collectCode(place.repo).files : [];
-        const { proposed, notes: notes2 } = checkDefenceGrade(JSON.parse(readFileSync49(from2, "utf-8")), {
+        const files2 = pin2 && existsSync40(place.repo) ? collectCode(place.repo).files : [];
+        const { proposed, notes: notes2 } = checkDefenceGrade(JSON.parse(readFileSync50(from2, "utf-8")), {
           criteria: criteria2,
           session,
           files: files2,
@@ -83192,7 +83455,7 @@ Then, per student: /defend-submission ${batchAssessment} ${batchRun} STUDENT \u2
           out("nothing to write: every criterion proposed is already decided");
           break;
         }
-        const courseDir = join52(root, "courses", bundle.course.course_id);
+        const courseDir = join53(root, "courses", bundle.course.course_id);
         const [written] = workspace.store.write(basename17(courseDir), { evaluations });
         out(`wrote ${evaluations.length} suggested evaluation(s), status: suggested: ${relative12(root, written)}`);
         for (const row of evaluations) {
@@ -83235,7 +83498,7 @@ ${question.id}${question.follows ? ` (follows ${question.follows})` : ""}: ${que
             if (heard?.speakers?.unclear) out(`    VOICES UNCLEAR \u2014 not the student's for certain: ${heard.speakers.note ?? ""}`);
             else if (heard?.speakers?.method === "assumed") out(`    (${heard.speakers.note ?? "voices not separated"})`);
             for (const segment of heard?.segments ?? []) {
-              const who = segment.speaker === "professor" ? "PROFESSOR " : segment.speaker === "unknown" ? "OTHER VOICE " : "";
+              const who = segment.speaker === "professor" ? "PROFESSOR " : segment.speaker === "assistant" ? "ASSISTANT " : segment.speaker === "unknown" ? "OTHER VOICE " : "";
               out(
                 `    [${segment.start.toFixed(1)}s] ${who}${segment.text}` + (segment.confidence === "low" ? "  (LOW CONFIDENCE \u2014 listen to it)" : "")
               );
@@ -83280,7 +83543,7 @@ ${question.id}${question.follows ? ` (follows ${question.follows})` : ""}: ${que
         break;
       }
       const pin = readPin(place.pin);
-      if (!pin || !existsSync39(place.repo)) {
+      if (!pin || !existsSync40(place.repo)) {
         throw new Error(`not cloned yet: defence prepare ${runId} --assessment ${assessmentId} --student ${studentId}`);
       }
       const criteria = (allRubrics(bundle).get(assessment.rubric_id ?? "") ?? assessment.rubric)?.criteria ?? [];
@@ -83319,7 +83582,7 @@ ${question.id}${question.follows ? ` (follows ${question.follows})` : ""}: ${que
       }
       const kept = append ? existing.questions : [];
       const { questions: added, notes } = checkQuestions(
-        JSON.parse(readFileSync49(from, "utf-8")),
+        JSON.parse(readFileSync50(from, "utf-8")),
         criteria,
         files,
         kept
@@ -83384,7 +83647,7 @@ ${question.id}${question.follows ? ` (follows ${question.follows})` : ""}: ${que
       const bundle = forRun(runId);
       const run3 = runById(bundle).get(runId);
       const courseId = bundle.course.course_id;
-      const courseDir = join52(root, "courses", courseId);
+      const courseDir = join53(root, "courses", courseId);
       const now = decidedAt(run3?.timezone);
       const dryRun = args.includes("--dry-run");
       const existing = bundle.assessments.find((entry2) => entry2.assessment_id === assessmentId);
@@ -83399,8 +83662,8 @@ ${question.id}${question.follows ? ` (follows ${question.follows})` : ""}: ${que
         return { paper: parsePaper(readText(from), path), from };
       });
       const keyPath = flag("key");
-      const keyFrom = keyPath ? resolve24(keyPath) : join52(courseDir, paperFiles(assessmentId, null).key);
-      const key3 = existsSync39(keyFrom) ? parseKey(readFileSync49(keyFrom, "utf-8")) : null;
+      const keyFrom = keyPath ? resolve24(keyPath) : join53(courseDir, paperFiles(assessmentId, null).key);
+      const key3 = existsSync40(keyFrom) ? parseKey(readFileSync50(keyFrom, "utf-8")) : null;
       if (keyPath && !key3) throw new Error(`${keyPath} does not exist`);
       const result = importPaper({ assessmentId, papers: papers.map((entry2) => entry2.paper), key: key3, now });
       const before = new Map(
@@ -83450,18 +83713,18 @@ ${question.id}${question.follows ? ` (follows ${question.follows})` : ""}: ${que
         ...papers.map(({ paper, from }) => [from, paperFiles(assessmentId, paper.variant).paper])
       ];
       for (const [from, relativeTo] of moves) {
-        const to = join52(courseDir, relativeTo);
-        if (resolve24(to) !== from && existsSync39(to) && readFileSync49(to, "utf-8") !== readFileSync49(from, "utf-8")) {
+        const to = join53(courseDir, relativeTo);
+        if (resolve24(to) !== from && existsSync40(to) && readFileSync50(to, "utf-8") !== readFileSync50(from, "utf-8")) {
           throw new Error(
             `${relative12(root, to)} already exists and differs from ${relative12(root, from) || from} \u2014 edit the one in the assessment's folder and import it from there`
           );
         }
       }
       const place = (from, relativeTo) => {
-        const to = join52(courseDir, relativeTo);
+        const to = join53(courseDir, relativeTo);
         if (resolve24(to) === from) return to;
-        mkdirSync27(dirname27(to), { recursive: true });
-        writeFileSync27(to, readFileSync49(from));
+        mkdirSync28(dirname27(to), { recursive: true });
+        writeFileSync27(to, readFileSync50(from));
         out(`wrote ${relative12(root, to)}`);
         return to;
       };
@@ -83534,7 +83797,7 @@ Next: \`ainar validate ${courseId}\`, then the scans \u2014 \`scans plan ${runId
         const inside2 = (resolve24(directory) + sep12).startsWith(resolve24(root) + sep12);
         out(`roster directory   ${directory}`);
         out(`inside the repo    ${inside2 ? "YES \u2014 MOVE IT" : "no"}`);
-        out(`salt               ${existsSync39(join52(directory, "salt")) ? "present" : "not created yet"}`);
+        out(`salt               ${existsSync40(join53(directory, "salt")) ? "present" : "not created yet"}`);
         out(`people known       ${Object.keys(store.people).length}`);
         const runs3 = [
           ...new Set(Object.values(store.people).flatMap((person) => person.runs ?? []))
@@ -83650,7 +83913,7 @@ Next: \`ainar validate ${courseId}\`, then the scans \u2014 \`scans plan ${runId
         );
         const text2 = lines.join("\n");
         if (target) {
-          mkdirSync27(dirname27(resolve24(target)), { recursive: true });
+          mkdirSync28(dirname27(resolve24(target)), { recursive: true });
           writeFileSync27(resolve24(target), text2 + "\n", { encoding: "utf-8" });
           out(`wrote ${resolve24(target)}`);
         } else {
@@ -83670,8 +83933,8 @@ Next: \`ainar validate ${courseId}\`, then the scans \u2014 \`scans plan ${runId
           process.exit(1);
         }
         const courseId = bundle.course.course_id;
-        const courseDir = join52(root, "courses", courseId);
-        const path = join52(courseDir, "enrollments.yaml");
+        const courseDir = join53(root, "courses", courseId);
+        const path = join53(courseDir, "enrollments.yaml");
         const onDisk = readEnrollments(path);
         const mine = onDisk.filter((entry2) => entry2.course_version_id === resolvedRun);
         const others = onDisk.filter((entry2) => entry2.course_version_id !== resolvedRun);
@@ -83702,7 +83965,7 @@ Next: \`ainar validate ${courseId}\`, then the scans \u2014 \`scans plan ${runId
           return;
         }
         const written = [...others, ...merged2.enrollments];
-        mkdirSync27(dirname27(path), { recursive: true });
+        mkdirSync28(dirname27(path), { recursive: true });
         writeFileSync27(path, ENROLLMENTS_HEADER + dump({ enrollments: written }), {
           encoding: "utf-8"
         });
@@ -83832,8 +84095,8 @@ wrote ${relative12(root, path).split(/[\\/]/).join("/")}  (${merged2.enrollments
         for (const name of names) {
           const document2 = jsonSchemaFor(name);
           if (document2 === null) throw new Error(`${name} is not an entity`);
-          const path = join52(resolve24(outDir), `${name}.schema.json`);
-          mkdirSync27(dirname27(path), { recursive: true });
+          const path = join53(resolve24(outDir), `${name}.schema.json`);
+          mkdirSync28(dirname27(path), { recursive: true });
           writeFileSync27(path, JSON.stringify(document2, null, 2) + "\n", { encoding: "utf-8" });
           count += 1;
         }
@@ -83871,7 +84134,7 @@ wrote ${relative12(root, path).split(/[\\/]/).join("/")}  (${merged2.enrollments
           credits: flag("credits") ? Number(flag("credits")) : void 0,
           department: flag("department")
         });
-        out(`Scaffolding ${courseId} in ${join52(root, "courses", courseId)}`);
+        out(`Scaffolding ${courseId} in ${join53(root, "courses", courseId)}`);
         for (const entry2 of written) {
           out(`  ${entry2.created ? "created" : "skipped (exists)"} ${relative12(root, entry2.path).split(/[\\/]/).join("/")}`);
         }
@@ -84069,7 +84332,7 @@ No offering yet, so this will not validate until you add one:
      */
     case "migrate-layout": {
       const dryRun = args.includes("--dry-run");
-      const courseDirs = rest.length ? rest.map((id2) => join52(root, "courses", id2)) : discoverCourses(root);
+      const courseDirs = rest.length ? rest.map((id2) => join53(root, "courses", id2)) : discoverCourses(root);
       if (!courseDirs.length) throw new Error("no courses found under courses/");
       for (const courseDir of courseDirs) {
         const name = relative12(root, courseDir).split(/[\\/]/).join("/");
@@ -84104,7 +84367,7 @@ No offering yet, so this will not validate until you add one:
     case "organize-materials": {
       const dryRun = args.includes("--dry-run");
       const ids = rest.filter((a) => !a.startsWith("--"));
-      const courseDirs = ids.length ? ids.map((id2) => join52(root, "courses", id2)) : discoverCourses(root);
+      const courseDirs = ids.length ? ids.map((id2) => join53(root, "courses", id2)) : discoverCourses(root);
       if (!courseDirs.length) throw new Error("no courses found under courses/");
       for (const courseDir of courseDirs) {
         const name = relative12(root, courseDir).split(/[\\/]/).join("/");
@@ -84146,7 +84409,7 @@ No offering yet, so this will not validate until you add one:
           `${run3.course_version_id} is ${run3.status ?? "not marked completed"}. Set \`status: completed\` in version.yaml when the term is over, or pass --force.`
         );
       }
-      const courseDir = join52(root, "courses", bundle.course.course_id);
+      const courseDir = join53(root, "courses", bundle.course.course_id);
       const result = archiveRun({ root, courseDir, term: run3.term, dryRun });
       out(`${dryRun ? "Would archive" : "Archived"} ${run3.course_version_id}`);
       out(`  to ${relative12(root, result.archiveDir).split(/[\\/]/).join("/")}`);
@@ -84201,7 +84464,7 @@ No offering yet, so this will not validate until you add one:
         if (!file) throw new Error(usage);
         const deckPath = resolve24(file);
         if (!rootFlag) deckRoot = workspaceOf(deckPath) ?? root;
-        const inCourses = relative12(join52(deckRoot, "courses"), deckPath).split(/[\\/]/);
+        const inCourses = relative12(join53(deckRoot, "courses"), deckPath).split(/[\\/]/);
         let found = null;
         if (inCourses.length > 1 && inCourses[0] !== ".." && !/^[A-Za-z]:/.test(inCourses[0])) {
           try {
@@ -84250,7 +84513,7 @@ This replaced the rendering recorded beside ${deck.documentId}, so its record's 
       let reason = "";
       let rows = [];
       if (canRender()) {
-        const scratch = mkdtempSync4(join52(tmpdir4(), "ainar-deck-fit-"));
+        const scratch = mkdtempSync4(join53(tmpdir4(), "ainar-deck-fit-"));
         try {
           const result = await renderDeck(deck.deckPath, { root: deckRoot, outDir: scratch, assetsDir: scratch, ...recordOptions });
           measuredBy = "renderer";
@@ -84271,7 +84534,7 @@ This replaced the rendering recorded beside ${deck.documentId}, so its record's 
       } else {
         reason = "pptxgenjs and sharp are not installed";
       }
-      if (measuredBy === "estimate") rows = measureDeck(readFileSync49(deck.deckPath, "utf-8"));
+      if (measuredBy === "estimate") rows = measureDeck(readFileSync50(deck.deckPath, "utf-8"));
       out(
         `${rows.length} slide(s), ${PAGE.floor}" of usable page \u2014 ` + (measuredBy === "renderer" ? "laid out by the renderer" : `ESTIMATED, not laid out (${reason}); the renderer's own numbers can differ`) + "\n"
       );

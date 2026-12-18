@@ -578,6 +578,8 @@ export const buildScript = (
       url: r.url,
       description: r.description,
       required: r.required,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...(r.provenance ? { provenance: jsonb(r.provenance) } : {}),
       extensions: r.extensions,
     })),
   );
@@ -605,6 +607,8 @@ export const buildScript = (
       duration_minutes: a.duration_minutes,
       location: a.location,
       preparation: a.preparation,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...(a.provenance ? { provenance: jsonb(a.provenance) } : {}),
       extensions: a.extensions,
     })),
   );
@@ -662,6 +666,8 @@ export const buildScript = (
       design: jsonb(a.design),
       // Only when there is one, for the reason `url` is: the golden import predates it.
       ...(a.curve ? { curve: jsonb(a.curve) } : {}),
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...(a.provenance ? { provenance: jsonb(a.provenance) } : {}),
       // No column for `setting`; carried in `extensions.setting`, as `Enrollment.lms` is.
       extensions: a.setting ? { ...(a.extensions ?? {}), setting: a.setting } : a.extensions,
     })),
@@ -723,6 +729,8 @@ export const buildScript = (
       difficulty_features: m.difficulty_features,
       answer_requirements: json(m.answer_requirements),
       allowed_item_types: m.allowed_item_types,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...(m.provenance ? { provenance: jsonb(m.provenance) } : {}),
       extensions: m.extensions,
     })),
   );
@@ -761,6 +769,8 @@ export const buildScript = (
       difficulty: i.difficulty ?? null,
       answer_key: i.answer_key,
       marking_guidance: i.marking_guidance,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...(i.provenance ? { provenance: jsonb(i.provenance) } : {}),
       extensions: i.extensions,
     })),
   );
@@ -828,6 +838,8 @@ export const buildScript = (
       correct: r.correct,
       scored_by: r.scored_by,
       responded_at: r.responded_at,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...(r.provenance ? { provenance: jsonb(r.provenance) } : {}),
       extensions: r.extensions,
     })),
   );
@@ -948,6 +960,8 @@ export const buildScript = (
       scheduled_at: i.scheduled_at,
       completed_at: i.completed_at,
       effectiveness_note: i.effectiveness_note,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...(i.provenance ? { provenance: jsonb(i.provenance) } : {}),
       extensions: i.extensions,
     })),
   );
@@ -965,6 +979,8 @@ export const buildScript = (
       entity_code: e.entity_id,
       occurred_at: e.occurred_at,
       payload: e.payload,
+      // PRV-3: only when there is one, as `curve`: the golden import predates it.
+      ...(e.provenance ? { provenance: jsonb(e.provenance) } : {}),
       extensions: e.extensions,
     })),
   );
@@ -1088,3 +1104,12 @@ export const deleteRuntime = (collection: string, codes: Iterable<string>): stri
  */
 export const schemaSql = (): string =>
   readFileSync(join(dirname(fileURLToPath(import.meta.url)), "sql", "schema.sql"), "utf-8");
+
+/**
+ * The schema's `ADD COLUMN IF NOT EXISTS` statements, alone. A database made
+ * by an older `ainar db init` lacks the columns added since, and an import
+ * script that names one fails whole. These are idempotent and touch no data,
+ * so a replica runs them before it sends (store/mirror.ts).
+ */
+export const additiveColumns = (): string =>
+  (schemaSql().match(/ALTER TABLE [\w.]+ ADD COLUMN IF NOT EXISTS[^;]*;/g) ?? []).join("\n");

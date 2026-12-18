@@ -84,6 +84,45 @@ test("a rebuild of a draft stays a draft", () => {
   assert.equal(read(path!, "documents")[0]!.approval, "draft");
 });
 
+// PRV-3: where a material came from survives a rebuild that does not say.
+const origin = { produced_by: "/make-materials", workflow_version: "2026.11.1", input_refs: ["MODULE-01"] };
+
+test("a rebuild that says nothing about its origin keeps the one it had", () => {
+  const courseDir = course();
+  writeRecords(courseDir, { documents: [doc("DOC-1", { approval: "draft", generated_by: origin })] });
+  const [path] = writeRecords(courseDir, { documents: [doc("DOC-1", { title: "Rebuilt" })] }, { keepApproval: true });
+  const record = read(path!, "documents")[0]!;
+  assert.equal(record.title, "Rebuilt");
+  assert.deepEqual(record.generated_by, origin, "a rebuild dropped where the draft came from");
+  assert.equal(record.approval, "draft");
+});
+
+test("a rebuild that brings its own origin replaces the old one", () => {
+  const courseDir = course();
+  writeRecords(courseDir, { documents: [doc("DOC-1", { generated_by: origin })] });
+  const fresh = { ...origin, workflow_version: "2026.12.1" };
+  const [path] = writeRecords(courseDir, { documents: [doc("DOC-1", { generated_by: fresh })] }, { keepApproval: true });
+  assert.deepEqual(read(path!, "documents")[0]!.generated_by, fresh);
+});
+
+test("a rebuild edited in a hand-authored file keeps its provenance there too", () => {
+  const courseDir = course();
+  const authored = join(courseDir, "documents.yaml");
+  writeFileSync(
+    authored,
+    "documents:\n" +
+      "  - document_id: DOC-1\n" +
+      "    title: Old title\n" +
+      "    storage_key: courses/CSS-4008/materials/DOC-1.pptx\n" +
+      "    mime_type: application/pdf\n" +
+      "    generated_by:\n" +
+      "      produced_by: /make-materials\n",
+    "utf-8",
+  );
+  writeRecords(courseDir, { documents: [doc("DOC-1", { title: "New" })] }, { keepApproval: true });
+  assert.match(readFileSync(authored, "utf-8"), /produced_by: \/make-materials/);
+});
+
 test("a record already in a hand-authored file is edited there, not duplicated", () => {
   const courseDir = course();
   const authored = join(courseDir, "documents.yaml");

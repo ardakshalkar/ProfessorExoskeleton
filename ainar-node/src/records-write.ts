@@ -262,6 +262,24 @@ export const HEADER =
  * replaced record keeps whatever `approval` it had — including none, which is
  * approved. A new record is written as given.
  */
+/** The fields that say where a record came from (`provenanceOf` in approval.ts). */
+const ORIGIN_FIELDS = ["provenance", "generated_by"] as const;
+
+/**
+ * A record rebuilt over `previous` (PRV-3): it keeps the `approval` it had —
+ * including none, which is approved — and, when the rebuild says nothing about
+ * where it came from, the provenance it had. A rebuild that brings its own
+ * provenance is a new draft from a new run, and that one is taken.
+ */
+export const rebuilt = (previous: Record_, item: Record_): Record_ => {
+  const { approval: _dropped, ...rest } = item;
+  const record: Record_ = previous.approval === undefined ? rest : { ...rest, approval: previous.approval };
+  for (const field of ORIGIN_FIELDS) {
+    if (record[field] == null && previous[field] != null) record[field] = previous[field];
+  }
+  return record;
+};
+
 export const upsertRecords = (
   path: string,
   collection: string,
@@ -277,12 +295,7 @@ export const upsertRecords = (
       identifier === undefined
         ? -1
         : payload.findIndex((entry) => (entry as Record_ | null)?.[field!] === identifier);
-    let record = item;
-    if (at >= 0 && options.keepApproval) {
-      const previous = (payload[at] as Record_ | null)?.approval;
-      const { approval: _dropped, ...rest } = item;
-      record = previous === undefined ? rest : { ...rest, approval: previous };
-    }
+    const record = at >= 0 && options.keepApproval ? rebuilt((payload[at] as Record_ | null) ?? {}, item) : item;
     const cleaned = tidy(record);
     if (at >= 0) payload[at] = cleaned;
     else payload.push(cleaned);

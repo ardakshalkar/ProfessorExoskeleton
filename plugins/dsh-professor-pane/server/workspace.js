@@ -86,7 +86,13 @@ export const storeFor = (root) => {
   // is the workspace connected to a database, the store also keeps that
   // database equal to the files — the pane's own writes and any file a skill
   // or a hand changes (ainar-node/src/store/open.ts).
-  const made = openCourseStore(root, { watch: true, say: (line) => console.warn(`[database] ${line}`) });
+  // It also notes each draft it parses, so what became of the draft can be
+  // told later (EVA-1, ainar-node/src/acceptance.ts).
+  const made = openCourseStore(root, {
+    watch: true,
+    observeDrafts: true,
+    say: (line) => console.warn(`[database] ${line}`),
+  });
   STORES.set(root, made);
   return made;
 };

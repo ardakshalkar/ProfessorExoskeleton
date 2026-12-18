@@ -266,6 +266,7 @@ import { Workspace } from "../src/workspace.ts";
 import { DATABASE_WORKSPACE_ENV, databaseFor, openCourseStore } from "../src/store/open.ts";
 import { decidesOrSends, refusal, sameInput, whoIsAsking } from "../src/press.ts";
 import { auditDecisions, decisionsDir, recordDecisions } from "../src/decision-ledger.ts";
+import { acceptancePayload, seenDrafts } from "../src/acceptance.ts";
 
 
 
@@ -494,6 +495,8 @@ const HELP = `ainar — the AINAR course model CLI
                            they can (an exam, homework) and a quiz stays unknown
   inbox RUN [--date D] [--group G]
   calibration RUN
+  acceptance RUN           what became of each skill's drafts: taken as drafted,
+                           edited, rejected or waiting (EVA-1)
   blueprint RUN
   drafts [RUN]             what is marked approval: draft, awaiting you
   impact ID [--run RUN]       what a material, topic or assessment is, and what changing it drags
@@ -1626,6 +1629,12 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
     case "calibration":
       out(calibrationPayload(forRun(rest[0]!), rest[0]!));
       break;
+    case "acceptance": {
+      // Reads the draft ledger the pane keeps; never writes it (acceptance.ts).
+      const bundle = forRun(rest[0]!);
+      out(acceptancePayload(bundle, seenDrafts(String((bundle.course as { course_id: string }).course_id))));
+      break;
+    }
     case "blueprint":
       out(blueprintPayload(forRun(rest[0]!), rest[0]!, { weight: Number(flag("weight")) || null }));
       break;

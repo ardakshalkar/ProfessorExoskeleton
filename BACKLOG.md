@@ -33,7 +33,10 @@ is worth building.
       numbers in. `S` · depends: TOK-1
 - [ ] **TOK-3** `SKILL.md` diet across both trees — the file is the decision
       procedure, everything else moves to `references/`. Forty files, largest
-      3,400 words; do it per tree, not per file. `M` · depends: TOK-2
+      3,400 words; do it per tree, not per file. `M` · depends: TOK-2.
+      Not only a cost question: a 2026 harness study found that generated
+      context files *lowered* task success and raised cost by more than 20%.
+      Write the procedure by hand and keep it short.
 - [ ] **TOK-4** Field projection on the read tools — a `fields` argument on the
       sixteen tools in `ainar-node/src/tools/index.ts`. `M` · depends: —
 - [ ] **TOK-5** Summary-with-drill-down for `gradebook`, `class_progress` and
@@ -106,10 +109,23 @@ is worth building.
       `extensions.scan`); the slides skills under `professor-skills/` write a
       deck's front-matter `generated_by: <skill>` string, not a course record;
       nothing yet checks that `version:` was bumped when a skill changed.
-- [ ] **PRV-3** It stays on the record when the professor accepts it and when a
+- [x] **PRV-3** It stays on the record when the professor accepts it and when a
       writer rebuilds it, rather than being dropped — `ainar-node/src/records-write.ts`,
       around `upsertRecords` and `writeRecords`, which already keep `approval`
       on a rebuild. `M` · depends: PRV-1
+      Done 2026-12-18: `rebuilt()` in records-write.ts, used by both the file
+      upsert and `store/course.ts`'s in-memory one, keeps `provenance` or
+      `generated_by` when a rebuild brings none, and takes the new one when
+      it does. The in-place edit of a hand-authored file already kept it, and a
+      test now pins that. Accepting never touched it. The eight SQL tables that
+      lacked the column have `ADD COLUMN IF NOT EXISTS provenance JSONB`, and
+      sqlgen emits it only when there is one, so the golden import is unchanged.
+      The Postgres mirror reads back from its JSONB read model, so it never
+      dropped it. A database made before these columns existed would have
+      refused every send, so the mirror now runs the schema's `ADD COLUMN IF
+      NOT EXISTS` lines once before its first send (`additiveColumns()` in
+      sqlgen.ts). This was checked on `ainar_store_test`, which lacked the
+      column and now has it.
 - [ ] **PRV-4** A validator check: an accepted record either carries provenance
       or is marked professor-authored. Nothing anonymous. `S` · depends: PRV-3
 
@@ -317,19 +333,61 @@ is worth building.
 > **Rank 7.** EVA-1 is a few hours of work whose payoff arrives in six months.
 > That is exactly why it should be done now rather than when the payoff is
 > wanted.
+>
+> **Re-ranked 2026-12-18: rank 1.** The one trial where AI feedback clearly
+> helped (Michigan, CHI 2026) ran on exactly this shape: the TA adopts, edits
+> or discards each draft. It reported agreement with the AI's judgements as
+> its metric. EVA-1 and EVA-2 are that metric for this harness, and E42 needs
+> them. See [RESEARCH-2026-12](docs/RESEARCH-2026-12.md).
 
-- [ ] **EVA-1** Record the outcome at the moment the professor accepts: accepted
+- [x] **EVA-1** Record the outcome at the moment the professor accepts: accepted
       unchanged, accepted edited, rejected (the draft deleted) — with the
       draft's provenance beside it. `M` ·
       depends: PRV-3
-- [ ] **EVA-2** `ainar acceptance` — the rate per skill over a term. `S` ·
+      Done 2026-12-18, but derived rather than recorded: there is no moment of
+      acceptance, because the professor changes a word, often by hand
+      (approval.ts). `ainar-node/src/acceptance.ts`. An evaluation answers for
+      itself: the decided score against the suggested one, counted back to the
+      first decision. Every other draft is noted by the pane's long-lived
+      process the first time it parses it (`openCourseStore` with
+      `observeDrafts`), as a digest in `~/.ainar/drafts/<COURSE>.jsonl`,
+      keyed by id and `provenance.created_at`. Later, the record is
+      `unchanged` or `edited` against that first sighting, or `rejected` when
+      its id is gone. One accepted before the pane ever showed it is
+      `accepted`, with edits unknown, and is never counted as unchanged. The CLI
+      never writes the ledger, because from a sandboxed session that write
+      would stop for an approval.
+- [x] **EVA-2** `ainar acceptance` — the rate per skill over a term. `S` ·
       depends: EVA-1
+      Done 2026-12-18: `ainar acceptance RUN`, per skill and collection.
+      **What the first run of CSS-4007 showed:** all 2,636 decided suggestions
+      were taken with Accept all, and not one was edited. That says the
+      professor did not object, not that they agreed. So bulk accepts are
+      counted in `unchanged_in_bulk` and kept out of the rate, and CSS-4007
+      has no rate yet. Two follow-ups: EVA-7, and the `produced_by` spellings
+      (`grade-batch-skill`, `/grade-batch`, `claude-code (grade-scans, …)`),
+      which split one skill into several rows. PRV-2's `/<skill>` form applies
+      only from 2026-11 on.
+- [ ] **EVA-7** A spot check before Accept all: the Grade view draws a small
+      random sample of the suggestions (seeded and recorded, as SMP-1 is), and
+      asks the professor to look at those one by one before the rest are taken
+      in bulk. Those few give the rate that Accept all cannot, and they are
+      the cheapest honest measure of the grader there is. `M` · depends: EVA-2
 - [ ] **EVA-3** Golden fixtures for the drafting skills, on the model of the
       validator's 98 mutations. Speculative: it is not obvious what a correct
       draft even is. `L` · depends: EVA-2
 - [ ] **EVA-4** Run a term without touching it, then read it. Not a task — a
       deliberate wait, written down so it is not mistaken for neglect. `—` ·
       depends: EVA-2
+- [ ] **EVA-5** Read the transcripts behind the number. Each month, sample
+      five sessions per drafting skill and read them end to end, noting where
+      the skill went wrong and the acceptance rate did not show it. A short
+      note in `docs/`, not a dashboard. `S` per month · depends: EVA-2
+- [ ] **EVA-6** Harness regressions, not model ones. Add scripted tests for
+      what breaks long sessions: resuming a queued job after the harness
+      restarts, a draft surviving an interrupted turn, an approval refused
+      halfway, and a fresh session picking up a half-finished batch. These sit
+      beside the store-mirror and page tests. `M` · depends: —
 
 ## E5 · Teaching material — [§5](FUTURE.md#5-teaching-material-the-professors-own-template)
 
@@ -509,7 +567,14 @@ is worth building.
 
 - [ ] **STU-1** Write the one-page position: student-facing or not. If yes,
       read-only first, and what the professor controls. `decision` · blocks:
-      INT-9, PRI scope, and how much E2 is worth
+      INT-9, PRI scope, and how much E2 is worth.
+      *Evidence, 2026-12-18:* the largest university trial so far (Liu et al.,
+      Maryland, 2,379 students) gave sections a course-integrated tutor. Final
+      grades fell by 0.37 SD and LMS participation by 0.90 SD, and the losses
+      were worse for first-generation students. If the answer is "yes", it
+      should be "yes, to *seeing* their own record" (E16, E21, E38's
+      own-past view), not "yes, to a tutor".
+      See [RESEARCH-2026-12](docs/RESEARCH-2026-12.md).
 - [ ] **STU-2** Read-only student view spec. `M` · depends: STU-1
 - [ ] **STU-3** Consent and data-boundary note — the boundary does not have to
       exist today because nothing leaves the machine, and that stops being true
@@ -844,6 +909,13 @@ is worth building.
 > **Rank: after E17.** Proposed 2026-09-30. E15's lifecycle ends at "feedback
 > returned", and no epic produces it. It should be per student, from accepted
 > evaluations only, and private to that student, never the course channel.
+>
+> **Re-ranked 2026-12-18: high.** Of everything on this page, this is what the
+> evidence supports best. In the Michigan CHI 2026 RCT, instructors edited
+> AI-drafted feedback, and students made measurably better revisions. In a
+> related study, TAs gave twice as much feedback in the same time. FBK-1
+> needs nothing new: the accepted decisions and their cited evidence already
+> exist.
 
 - [ ] **FBK-1** Draft each student's feedback from their accepted criterion
       decisions and cited evidence: what they earned, where, and the next thing
@@ -2911,30 +2983,141 @@ is worth building.
       says what a fresh user gets and what needs this repository.
       `S` · depends: PLG-8
 
+## E42 · Where the assistant's grading drifts, by score band — no `FUTURE.md` section yet
+
+> **Rank: high, and cheap.** Proposed 2026-12-18 from
+> [RESEARCH-2026-12](docs/RESEARCH-2026-12.md). A 2026 comparison of six LLMs
+> against human TAs found acceptable agreement overall, but the models were
+> lenient on weak work and strict on strong work. A single agreement rate
+> hides that. AINAR already keeps every suggestion beside the
+> `professor_decision`, so this needs no new data, only a read.
+>
+> **The line does not move.** This is about the professor knowing where to
+> look harder. It never adjusts a suggestion automatically.
+
+- [ ] **BIA-1** `ainar calibration --by-band`: for each assessment and
+      criterion, suggested minus decided, split into the class's score
+      quartiles. Read-only, deterministic. `S` · depends: —
+- [ ] **BIA-2** Show it in the Grade view as one line per criterion ("the
+      assistant runs 1.2 points high in the bottom quarter"), only when the
+      gap is larger than the noise. `S` · depends: BIA-1
+- [ ] **BIA-3** Hand the band to the grading skills as context ("in this
+      course you have been lenient on weak answers to C3") and see whether
+      EVA-2's acceptance rate moves. Measure first, keep it only if it helps.
+      `M` · depends: BIA-1, EVA-2
+
+## E43 · Sampled defences: who is asked aloud — no `FUTURE.md` section yet
+
+> **Rank: high.** Proposed 2026-12-18. Universities are converging on
+> *sampled* oral checks (UCL's "sampled viva moderation", Queen's, Auckland).
+> Written work stays the main route, and a sample is asked aloud, framed as
+> moderation rather than detection. The harness can already run a defence
+> (DEF), ask it live (LVE) and see standing gaps (E38). What it cannot say is
+> *whom* to ask, or why it is fair.
+>
+> **Never an accusation.** A random draw is the default. The professor's own
+> picks are added on top, and the record never says which route chose a
+> student. That keeps E38's rule: the system never accuses.
+
+- [ ] **SMP-1** A sampling policy per assessment: a share drawn at random
+      (seeded, with the seed recorded so the draw can be shown fair), plus
+      students the professor adds by hand, for example from E38's view. Written
+      on the assessment, so it is decided before marks are seen. `M` ·
+      depends: —
+- [ ] **SMP-2** The draw lands on the defence desk as its queue, and "defences
+      held" becomes a step E15 can see. `S` · depends: SMP-1, TODO-2
+- [ ] **SMP-3** Brief wording that tells students, up front, that a sample of
+      them will be asked to explain their work. It goes out through `/publish`
+      like any other brief text. `S` · depends: SMP-1
+- [ ] **SMP-4** `decision` What a defence changes: nothing (moderation only),
+      a capped adjustment, or a referral to integrity. This is the
+      professor's policy to write, not the harness's. · blocks: SMP-2
+
+## E44 · A counted mastery estimate beside the judged state — no `FUTURE.md` section yet
+
+> **Rank: research first.** Proposed 2026-12-18. `StudentConceptState` is
+> categorical (`not_observed` … `consistently_demonstrated`, `needs_review`)
+> and set by judgement. A 2026 study (arXiv 2512.23036) found that LLMs track
+> mastery badly: their trajectories are inconsistent where knowledge tracing
+> is smooth. The authors recommend a dedicated learner model with the LLM as
+> its interface. This fits "the pane does deterministic work". With about 60
+> students per run, deep knowledge tracing is out of reach, but a counted
+> model (Elo-style or BKT) is not.
+>
+> **Derived, never stored**, like E38's standing profile. It sits beside the
+> judged state and never replaces it.
+
+- [ ] **KT-1** Research note: Elo vs BKT vs a plain smoothed proportion on
+      sparse, concept-tagged items. Backtest on CSS-4007 (Quiz 1 and the
+      midterms): does an estimate from the early items predict the later ones
+      better than the judged state does? Written to `docs/`. `M` · depends: —
+- [ ] **KT-2** If KT-1 says yes: `ainar mastery <run> [--student]`, the
+      estimate with an interval per student per concept, computed from graded
+      items alone. `M` · depends: KT-1
+- [ ] **KT-3** Feed it to E16's frontier and E38's concept view. Where the
+      judged state and the estimate disagree, that disagreement is an
+      `action_inbox` item: the professor settles it, nothing auto-updates. `M` ·
+      depends: KT-2
+
+## E45 · MCP 2026-07-28: skills and long jobs over the protocol — no `FUTURE.md` section yet
+
+> **Rank: spike first.** Proposed 2026-12-18. The fifth MCP release added
+> **Skills over MCP** (a server ships the instructions for its tools), plus
+> **Tasks** (long work returns a handle) and **MCP Apps** (server HTML in a
+> sandboxed iframe) as extensions. Claude reports Tasks as GA and Skills over
+> MCP as public beta. Today the skills Claude Code runs are a hand-synced copy
+> in `~/.claude/skills`, and long work is E34's own queue. The repo pins
+> `@modelcontextprotocol/sdk` 1.30.0; whether that version carries any of this
+> is not checked.
+
+- [ ] **MCP-1** Spike, half a day: which SDK version implements the skills
+      extension and Tasks; whether Claude Code and DSH load skills served this
+      way; and what happens to a client that does not support them. Report in
+      `docs/`. `S` · depends: —
+- [ ] **MCP-2** If MCP-1 says yes: the AINAR server serves the course skills
+      itself, versioned with the code. That ends the hand-sync, and E41's
+      fresh install gets the same skills as the repo. Keep the files on disk as
+      the fallback for clients that do not load them. `M` · depends: MCP-1
+- [ ] **MCP-3** E34's jobs exposed as MCP Tasks, so the session can start a
+      scan read or a batch grade, get a handle and check it, instead of
+      blocking on a tool call or asking the pane. `M` · depends: MCP-1
+- [ ] **MCP-4** `decision` MCP Apps for the widgets in
+      `ainar-node/src/tools/widgets.ts`, or not. Worth it only if a second
+      host has to draw them. · depends: MCP-1
+
 ---
 
 ## Suggested order
 
-Four decisions and five tasks are worth doing before anything else on this page.
+*Revised 2026-12-18.* The order of 2026-10 is mostly done: INS-1, REC-1, UI-1,
+PRV-1, PRV-2, all of E37, and E34 apart from one item. The December research
+([RESEARCH-2026-12](docs/RESEARCH-2026-12.md)) changes what comes next.
 
-**The decisions, in an afternoon.** STU-1 (student-facing or not), REC-7
-(Postgres as store or as export), UI-5 (one renderer or two), INT-3 (what a
-calendar event is). Each gates work that is much larger than the decision.
+**The decisions, in an afternoon.** STU-1 (student-facing or not) now has
+evidence, and the evidence points towards "no tutor". REC-7 (Postgres as store
+or as export), UI-5 (one renderer or two), INT-3 (what a calendar event is),
+SMP-4 (what a defence changes).
 
-**The five tasks.**
+**The next tasks.**
 
-1. **INS-1** — CI on two platforms. Everything below is measured on one machine
-   until this exists.
-2. **TOK-1** — token accounting. Makes the efficiency work falsifiable.
-3. **PRV-1** — the provenance block. Hours now, weeks later.
-4. **REC-1** — port `readiness`. Fully specified by a checked-in fixture, and
-   turns a red result green.
-5. **UI-1** — spec the context packet. A table, and the whole of E1 rests on it.
+1. **EVA-7.** PRV-3, EVA-1 and EVA-2 were done on 2026-12-18. Their first
+   reading showed that every grade in CSS-4007 was taken with Accept all, so
+   there is no agreement rate until some grades are looked at one by one.
+   BIA-1 depends on this too.
+2. **BIA-1.** Where the assistant drifts, by score band. Hours, from data
+   already kept.
+3. **FBK-1.** Draft per-student feedback from accepted decisions. This is the
+   use the evidence supports best.
+4. **TOK-1.** Token accounting, still unstarted. It makes the efficiency work
+   falsifiable.
+5. **MCP-1.** A half-day spike that may end the skills hand-sync.
 
-**Then the largest bet:** UI-2 → UI-3 → UI-7 → UI-8, with PRI-1 inside it.
+**Then:** SMP-1 → SMP-3 before the next homework with a defence; KT-1 as a
+research note in a quiet week; and the larger bet UI-2 → UI-3 → UI-7 → UI-8,
+with PRI-1 inside it.
 
-**Cheap things that can be picked up between anything:** GRD-3, INS-5, LNG-1,
-LNG-2, INT-1, INT-5, PRI-3, REC-3.
+**Cheap things that can be picked up between anything:** INS-5, INT-1, INT-5,
+PRI-3, EVA-6.
 
 **Before a second professor:** MOD-3a is done (2026-10-15); MOD-3b and the
 MOD-5 registry are done (2026-10-16), so the STORAGE §10 loader work is now a
@@ -2961,5 +3144,10 @@ then PLG-1 → PLG-2 → PLG-4 → PLG-5. That is the first point where a fresh
 install works. PLG-3 goes in with PLG-2, not after it.
 
 **Deliberately not now:** INT-6, INT-7, INT-9, EVA-3, GRD-4, MAT-5, DEP-2.
+And, as of 2026-12-18, deliberately *not on this page*: a student-facing
+tutor or chat, a "Socratic" persona, a multi-agent course-design pipeline, and
+an LLM-judged mastery score. The evidence for the first two is negative or
+null, the third duplicates skills that already exist, and E44 is the
+deterministic answer to the fourth.
 Each waits on a real user asking for it. If one is started anyway, the question
 to answer first is who asked.

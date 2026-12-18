@@ -23,6 +23,7 @@
 import { resolve } from "node:path";
 import { describeTarget } from "../db.ts";
 import { resolveVariable } from "../connections/store.ts";
+import { noteDrafts } from "../acceptance.ts";
 import { type CourseStore, YamlCourseStore } from "./course.ts";
 import { MirroredCourseStore, PostgresReplica } from "./mirror.ts";
 
@@ -70,9 +71,18 @@ export const databaseFor = (root: string): DatabaseConnection | null => {
  */
 export const openCourseStore = (
   root: string,
-  options: { watch?: boolean; say?: (line: string) => void } = {},
+  options: { watch?: boolean; say?: (line: string) => void; observeDrafts?: boolean } = {},
 ): CourseStore => {
-  const files = new YamlCourseStore(root, { watch: options.watch === true });
+  // `observeDrafts`: note each draft the first time it is parsed, so what
+  // became of it can be told later (EVA-1, acceptance.ts). For the pane's
+  // long-lived process only — never the CLI, whose writes to ~/.ainar stop
+  // for an approval inside a sandboxed session.
+  const onParse = options.observeDrafts
+    ? (_courseId: string, result: { bundle: unknown }) => {
+        if (result.bundle) noteDrafts(result.bundle as Parameters<typeof noteDrafts>[0]);
+      }
+    : undefined;
+  const files = new YamlCourseStore(root, { watch: options.watch === true, onParse });
   const database = databaseFor(root);
   if (!database) return files;
   if (database.role === "authority") {
