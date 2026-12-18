@@ -26,7 +26,7 @@ import { inboxPayload } from "../src/inbox.ts";
 import { outlinePayload } from "../src/outline.ts";
 import { dashboardPayload, studentRecord } from "../src/progress.ts";
 import { discoverCourses, loadCourse } from "../src/loader.ts";
-import { validatePayload } from "../src/validate.ts";
+import { ADDED, validatePayload } from "../src/validate.ts";
 
 const root = resolve(process.argv[2] ?? join(import.meta.dirname, "..", ".."));
 const golden = join(root, "golden");
@@ -144,7 +144,10 @@ for (const courseDir of discoverCourses(root)) {
   }
 
   compare(`${courseId}/bundle.json`, bundlePayload(bundle));
-  compare(`${courseId}/validate.json`, validatePayload(bundle));
+  // Checks `validate.py` never had (ADDED) are not its to agree with. Most
+  // cannot fire on this corpus; `approval.unmarked` (POL-4) does.
+  const added = new Set<string>(ADDED);
+  compare(`${courseId}/validate.json`, { issues: validatePayload(bundle).issues.filter((i) => !added.has(i.code)) });
 
   for (const run of bundle.versions as any[]) {
     const base = `${courseId}/${run.term}`;

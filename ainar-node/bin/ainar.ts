@@ -267,6 +267,7 @@ import { DATABASE_WORKSPACE_ENV, databaseFor, openCourseStore } from "../src/sto
 import { decidesOrSends, refusal, sameInput, whoIsAsking } from "../src/press.ts";
 import { auditDecisions, decisionsDir, recordDecisions } from "../src/decision-ledger.ts";
 import { acceptancePayload, seenDrafts } from "../src/acceptance.ts";
+import { ACTIONS } from "../src/policy.ts";
 
 
 
@@ -633,8 +634,12 @@ const HELP = `ainar — the AINAR course model CLI
 
   Deciding, holding, curving or sending a grade (grade decide, defence mark
   --criterion, curve, integrity open|decide, lms push|send-reports --confirm,
-  sync run --confirm, decisions adopt) runs only from your own terminal or a
-  press in the pane, never from an assistant's shell.
+  sync run --confirm, decisions adopt) runs only on a press in the pane — not
+  from a terminal, yours or an assistant's (src/policy.ts lists them).
+
+  policy [--json]                          what the assistant may do alone and
+                                           what waits on your word, and what
+                                           holds each rule today
 
   decisions audit RUN [--json]             decided evaluations no decision-writing
                                            command noted on this machine
@@ -1258,7 +1263,7 @@ const publishHomework = async (
 };
 
 // GRD-3: a grade decided, held, curved or sent is the professor's word —
-// typed at their own terminal, or pressed in the pane. src/press.ts.
+// pressed in the pane (POL-2, POL-16). Which commands: src/policy.ts.
 const deciding = decidesOrSends(positional, args);
 const asker = deciding ? whoIsAsking(args) : null;
 if (deciding && refusal(deciding, asker!)) {
@@ -1629,6 +1634,17 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
     case "calibration":
       out(calibrationPayload(forRun(rest[0]!), rest[0]!));
       break;
+    case "policy": {
+      if (args.includes("--json")) {
+        out({ actions: ACTIONS });
+        break;
+      }
+      const LEVEL: Record<string, string> = { silent: "does it", report: "does it, says so", word: "your word", never: "never" };
+      for (const action of ACTIONS) {
+        out(`${action.id.padEnd(26)} ${LEVEL[action.level]!.padEnd(17)} held by ${action.enforced.padEnd(8)} ${action.title}`);
+      }
+      break;
+    }
     case "acceptance": {
       // Reads the draft ledger the pane keeps; never writes it (acceptance.ts).
       const bundle = forRun(rest[0]!);

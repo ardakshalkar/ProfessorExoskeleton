@@ -368,7 +368,7 @@ group's answers as cards beside the page, the group's score as the suggestion,
 a mark per card, Accept per group, or Accept all. Every press is
 `ainar grade decide`, which writes the `professor_decision` — never write one
 yourself. `grade decide` refuses to run from your shell; it runs from the
-professor's press or their own terminal. Never run `grade accept-rubric` unless
+professor's press in the pane, and from no terminal. Never run `grade accept-rubric` unless
 the professor has told you the decision in so many words. Answers that
 need more than a group's score — a long written answer, a criterion with parts —
 go to `/grade-batch`, whose per-answer suggestions the view shows the same way.

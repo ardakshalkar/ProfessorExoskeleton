@@ -3085,6 +3085,158 @@ is worth building.
       `ainar-node/src/tools/widgets.ts`, or not. Worth it only if a second
       host has to draw them. · depends: MCP-1
 
+## E46 · A proactive assistant, on a policy the harness enforces — no `FUTURE.md` section yet
+
+> **Rank: high.** Agreed 2026-12-18. The table of actions and levels is
+> [docs/AGENT-MATRIX.md](docs/AGENT-MATRIX.md). It has four levels:
+> **0** — does it, silently; **1** — does it and says so, with Undo;
+> **3** — your word; **✕** — never. There is no "unless you cancel" level:
+> nothing reaches students without the professor's word.
+>
+> Decided with the professor:
+> - The professor's word is a button in the pane or a request in chat. It
+>   covers exactly what it names.
+> - A standing order counts as that word for a whole row of actions until it
+>   is revoked.
+> - The assistant may propose any change, to accepted things too, but the
+>   proposal lies beside the original and never replaces it.
+> - It commits its own drafts to the course's git, and a roster sync adds new
+>   students, both at level 1.
+>
+> **Why an epic and not a prompt edit.** An inventory on 2026-12-18 found
+> about forty rules, and roughly ten of them are enforced by code. The rest
+> live in the persona and the skills. Some of the code can be sidestepped:
+> - `env -u DSH_SHELL` passes for the professor's terminal.
+> - `AINAR_PRESS_DIR` can point at a key the agent wrote itself.
+> - `grade accept-rubric` is unguarded.
+> - MCP `publish_telegram` takes `confirm` from the model.
+>
+> The rule of this epic: the freedom can be wide, and every "no" and every
+> "your word" is checked by the harness.
+
+- [ ] **POL-1** The matrix as data: `policy.yaml` in the harness, never in a
+      course. Each action gets an id, a level and a trigger. The CLI, the MCP
+      tools and the pane ask it before acting. Changing a level is changing a
+      line. `M` · depends: —
+      Partly done 2026-12-18.
+      - The policy is `ainar-node/src/policy.ts`, not `policy.yaml`. It is
+        TypeScript data, because the CLI is what reads it, and a file an
+        agent can edit should not be what decides what that agent may do.
+        `ainar policy` prints it.
+      - Each action has an id, a level, a title, the CLI command that does it,
+        and `enforced`: what holds the rule today (press, prompt or sandbox).
+        The prompt-held ones are POL-3's list.
+      - The CLI's press guard (`decidesOrSends`) now reads its commands from
+        it.
+      - Still to do: triggers (they arrive with POL-9), and asking it from the
+        MCP tools and from the pane. That happens as POL-3 and POL-7 need it.
+- [x] **POL-2** Close the holes in the press. The press-key and ledger folders
+      can no longer be moved by the environment of an agent's process. A
+      deciding command needs a press, or a grant from POL-5, rather than
+      "no agent mark is set", which an agent can unset. The terminal path in
+      `whoIsAsking` (press.ts) goes, as POL-16 decided. The CLI's help text and
+      the refusal message change to say "press in the pane, or ask in chat".
+      `M` · depends: POL-16
+      Done 2026-12-18.
+      - `whoIsAsking` knows one road, the pane's signed press. A shell with
+        no agent marks is refused like any other, and the marks are only
+        named in the refusal.
+      - `~/.ainar` is found from the operating system's account
+        (`os.userInfo()`), not from `HOME` or `USERPROFILE`.
+        `AINAR_PRESS_DIR` and `AINAR_DECISIONS_DIR` are obeyed only inside
+        `~/.ainar`, where tests put a `test-…` folder they remove. Under DSH
+        an agent cannot write there; under Claude Code it could write into
+        `press/` just as well, which is POL-13's to stop.
+      - The help, the refusal and the skills (`ainar-records`,
+        `import-assessment`) say "pressed in the pane". "Or ask in chat"
+        arrives with POL-5.
+- [ ] **POL-3** Guard every level-3 action that is guarded today only by
+      prompt: `grade accept-rubric`, `homework publish --confirm`,
+      `publish … --confirm`, `lms assignment-push --confirm`, MCP
+      `publish_telegram` with `confirm`, and `defence batch transcribe
+      --confirm`. `M` · depends: POL-1, POL-5
+- [x] **POL-4** Turn the default round. A record that carries provenance and
+      no `approval` is a validator error, not an accepted record, so an agent
+      that forgets the field no longer publishes. `S` · depends: —
+      Done 2026-12-18: `unmarked()` in approval.ts, code `approval.unmarked`
+      (in `ADDED`, so the golden and validator checks leave it out).
+      - A record made on or after `UNMARKED_SINCE` (2026-12-18) with
+        provenance and no `approval` is a draft: `isApproved` says no, and
+        it is an error.
+      - An older or undated one still reads as accepted, with a warning that
+        names it.
+      - CSS-4007 validates with 0 errors and 25 such warnings, all documents
+        from August and September, so the mirror keeps sending.
+      - The `ainar-records` skill says so. Its copy in `~/.claude/skills`
+        already differed from the repository and was not synced.
+- [ ] **POL-5** The word from chat, checked. The harness reads the
+      professor's own message (DSH's user turn; Claude Code's
+      `UserPromptSubmit` hook) and grants the agent exactly the actions and
+      records that message names, for that turn only. The CLI checks the
+      grant as it checks a press, and both are written to the decision
+      ledger. Research first: how each host exposes the user's message to
+      a hook, and how a request is matched to ids without a model deciding
+      it. `L` · depends: POL-1
+- [ ] **POL-6** Standing orders: "remind about deadlines yourself", "fix typos
+      in accepted slides yourself". Each is kept in `~/.ainar` with its date,
+      its scope (action id and which records) and who gave it, listed in the
+      pane, revoked in a word, and checked like a grant. `M` · depends: POL-5
+- [ ] **POL-7** "What I did" on Today. Every level-1 action is a line with
+      Undo: a git revert of the course commit, or the ledger's inverse. Without
+      it, level 1 is silent. `M` · depends: POL-1
+- [ ] **POL-8** Proposals beside the accepted. A proposed revision of an
+      accepted record (an assignment, a question, a slide's text, a deadline,
+      a weight) is kept as a draft version beside it, with why and what
+      prompted it. The pane shows the difference and accepts on a word.
+      Reuse the shape of `grading propose`, which already does this for the
+      grading policy. `M` · depends: —
+- [ ] **POL-9** The triggers. Each is a job kind on E34's queue and E32's
+      schedule:
+      - teaching material at T−7 days;
+      - an assessment's questions at T−14;
+      - after a deadline, pull the work and suggest grades;
+      - when a homework closes, the defence sample and its invitations
+        (level 3);
+      - reminder texts at 48 and 24 hours (level 3, or run by a standing
+        order);
+      - a proposed change when a question misleads the class.
+      One item per trigger when started. `L` · depends: POL-1, POL-7, POL-8, E32
+- [x] **POL-10** Derived records (evidence, concept and capability states) are
+      written accepted, at level 0. They follow from accepted decisions, and
+      today they collect as unreviewed "accepted". `S` · depends: —
+      Done 2026-12-18. "Derived" is decided by who made the record, not by its
+      collection: `DERIVED_PRODUCERS` in approval.ts, which are
+      `evidence-extractor` and `capability-roll-up`. Evidence an agent infers
+      is a judgement and stays a draft. Concept states come from `/find-gaps`,
+      a judgement too, so they are not derived either. Derived records are
+      always accepted, are never unmarked, and are left out of EVA-1's
+      outcomes (10,553 evidence records in CSS-4007 no longer read as
+      "accepted").
+- [ ] **POL-11** The agent commits what it drafted to the course's git at the
+      end of a session, at level 1. Only the files its writers touched, never
+      `git add -A`, which once swept in 46 MB of backups. `S` · depends: POL-7
+- [ ] **POL-12** A roster sync adds new students on its own, at level 1, and
+      only proposes a removal. `S` · depends: E32
+- [ ] **POL-13** Claude Code gets what DSH's sandbox gives. A `PreToolUse`
+      hook denies reads of `~/.ainar/roster`, `connections.json` and
+      `.credentials.yaml`, and any write of `approval: approved`,
+      `professor_decision` or `decided_by` that is not from a press or a grant.
+      `M` · depends: POL-1
+- [ ] **POL-14** `execution.ts` is either read from `policy.yaml` or deleted.
+      Today only its own test calls it. `S` · depends: POL-1
+- [ ] **POL-15** Trust that grows with data. When a skill's reviewed acceptance
+      (EVA-2, bulk accepts excluded) stays at 90% or more over a term, the
+      assistant proposes a level up for that action. The professor decides.
+      `S` · depends: POL-1, EVA-7
+- [x] **POL-16** `decision` Does the professor's own terminal stay a way to
+      give their word, or is it only the pane and the chat? Today the terminal
+      is recognised by the absence of agent marks, which an agent can fake.
+      · blocks: POL-2
+      Decided 2026-12-18: **the pane and the chat only.** The terminal is no
+      longer a way to give the word. Until POL-5 exists, a deciding command
+      runs only on a pane press. A professor at a terminal presses in the pane,
+      or asks in chat once POL-5 is built.
+
 ---
 
 ## Suggested order
@@ -3111,6 +3263,10 @@ SMP-4 (what a defence changes).
 4. **TOK-1.** Token accounting, still unstarted. It makes the efficiency work
    falsifiable.
 5. **MCP-1.** A half-day spike that may end the skills hand-sync.
+
+**The proactive assistant (E46):** POL-4 and POL-10 are done, and POL-16 is decided (2026-12-18): the pane and
+the chat only. Next is POL-1 → POL-2 → POL-5 → POL-3, the order in which the holes close.
+POL-7 comes before any trigger in POL-9.
 
 **Then:** SMP-1 → SMP-3 before the next homework with a defence; KT-1 as a
 research note in a quiet week; and the larger bet UI-2 → UI-3 → UI-7 → UI-8,

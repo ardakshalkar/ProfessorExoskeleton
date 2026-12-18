@@ -332,11 +332,10 @@ test("lms push --target canvas-api: without --confirm nothing is posted", async 
 /**
  * The CLI is the professor's surface, and an assistant's shell can run it.
  * Every command that decides, holds, curves or sends a grade asks who is
- * running it (src/press.ts): the professor's own terminal, or a press the
- * pane's harness signed. An assistant's shell is neither — DSH's sets
- * DSH_SHELL on each command, and runs it in a pseudo-terminal, so a terminal
- * alone would not tell. Each is run here as such a shell runs it, and must be
- * refused before it reads the course.
+ * running it (src/press.ts): only a press the pane's harness signed. No
+ * terminal is, the professor's included (POL-16), so a shell that sets no
+ * mark is refused like DSH's or Claude Code's. Each is run here as such a
+ * shell runs it, and must be refused before it reads the course.
  *
  * Below the CLI, a hand-written `status: approved` is not stopped but shown:
  * `ainar decisions audit RUN` names a decision no command noted in the ledger
@@ -365,7 +364,7 @@ test("CLI: every command that decides or sends a grade refuses an assistant's sh
   };
   for (const line of GUARDED) {
     for (const [shell, marks] of Object.entries(shells)) {
-      const env = { ...process.env, ...marks, AINAR_PRESS_DIR: scratch() } as NodeJS.ProcessEnv;
+      const env = { ...process.env, ...marks } as NodeJS.ProcessEnv;
       if (!("CLAUDECODE" in marks)) delete env.CLAUDECODE;
       if (!("DSH_SHELL" in marks)) delete env.DSH_SHELL;
       delete env.AINAR_PRESS;

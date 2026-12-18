@@ -18,13 +18,17 @@
  */
 
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 
 import type { CourseBundle } from "./bundle.ts";
+import { ainarFolder } from "./press.ts";
 
-export const decisionsDir = (base: string | null = null): string =>
-  base ?? process.env.AINAR_DECISIONS_DIR ?? join(homedir(), ".ainar", "decisions");
+/**
+ * The ledger's folder: `base` in tests, else `~/.ainar/decisions`, moved by
+ * `AINAR_DECISIONS_DIR` only within `~/.ainar` (POL-2). Anywhere else an
+ * assistant could point an audit at a ledger it wrote.
+ */
+export const decisionsDir = (base: string | null = null): string => base ?? ainarFolder("AINAR_DECISIONS_DIR", "decisions");
 
 const ledgerFile = (courseId: string, base: string | null): string => join(decisionsDir(base), `${courseId}.jsonl`);
 

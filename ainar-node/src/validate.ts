@@ -26,6 +26,7 @@
  * covered by `test/validate.test.ts` instead.
  */
 
+import { APPROVABLE, UNMARKED_SINCE, provenanceOf, recordLabel, unmarked } from "./approval.ts";
 import { COLLECTION_ID_FIELDS } from "./collections.ts";
 import { localDate } from "./dates.ts";
 import {
@@ -176,11 +177,13 @@ export const TOTAL_CODES = 94;
  * counts itself and can never be short.
  *
  * So a check added here is added here, and `coverage()` reports the two
- * numbers separately. None of these can fire on the golden corpus — every one
- * needs `canvas_courses`, which no fixture has — so `validator-check.ts`
- * continues to compare like for like.
+ * numbers separately. Both `validator-check.ts` and `golden-check.ts` leave
+ * these codes out when they compare, so they keep comparing like for like.
+ * Most of them cannot fire on the golden corpus anyway, because they need
+ * `canvas_courses`; `approval.unmarked` can.
  */
 export const ADDED = [
+  "approval.unmarked",
   "grading.component_sum",
   "grading.curve_caps",
   "grading.curve_exclude_unknown",
@@ -2777,6 +2780,33 @@ const checkApproval = (b: CourseBundle, issues: IssueList): void => {
           `${name.slice(0, -1)} was proposed by an agent but carries no approval stamp — ` +
             "the professor authors the course's structure; add extensions.approval to accept it",
           record[field],
+        );
+      }
+    }
+  }
+
+  // POL-4: an agent's record says whether it was accepted. One made since the
+  // rule that says nothing is a draft and an error; an older one still reads
+  // as accepted, and is named so the word can be written in.
+  const collections = b as unknown as Record<string, Record<string, unknown>[] | undefined>;
+  for (const collection of APPROVABLE) {
+    for (const record of collections[collection] ?? []) {
+      const state = unmarked(collection, record);
+      if (!state) continue;
+      const by = (provenanceOf(collection, record)?.produced_by as string | undefined) ?? "an agent";
+      if (state === "new") {
+        issues.error(
+          "approval.unmarked",
+          `made by ${by} but says nothing about approval, so it is held as a draft — ` +
+            "an agent writes approval: draft; the professor accepts with approval: approved",
+          recordLabel(collection, record),
+        );
+      } else {
+        issues.warn(
+          "approval.unmarked",
+          `made by ${by} before ${UNMARKED_SINCE} with no approval field, so it reads as accepted — ` +
+            "write approval: approved if you accepted it, or approval: draft if not",
+          recordLabel(collection, record),
         );
       }
     }

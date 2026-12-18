@@ -26939,6 +26939,8 @@ var ID_FIELDS = COLLECTION_ID_FIELDS;
 var APPROVABLE = Object.keys(AGENT_WRITABLE).filter(
   (collection) => collection !== "submissions"
 );
+var DERIVED_PRODUCERS = /* @__PURE__ */ new Set(["evidence-extractor", "capability-roll-up"]);
+var UNMARKED_SINCE = "2026-12-18";
 var DECIDED_EVALUATION = /* @__PURE__ */ new Set(["approved", "overridden"]);
 var UNAPPROVED_INTERVENTION = /* @__PURE__ */ new Set(["proposed"]);
 var isApproved = (collection, record2) => {
@@ -26946,7 +26948,25 @@ var isApproved = (collection, record2) => {
   if (collection === "interventions") {
     return !UNAPPROVED_INTERVENTION.has(record2.status ?? "proposed");
   }
+  if (isDerived(collection, record2)) return true;
+  if (unmarked(collection, record2) === "new") return false;
   return record2.approval !== "draft";
+};
+var isDerived = (collection, record2) => DERIVED_PRODUCERS.has(provenanceOf(collection, record2)?.produced_by);
+var unmarked = (collection, record2) => {
+  if (collection === "evaluations" || collection === "interventions") return null;
+  if (record2.approval !== void 0 && record2.approval !== null) return null;
+  const provenance = provenanceOf(collection, record2);
+  if (!provenance || DERIVED_PRODUCERS.has(provenance.produced_by)) return null;
+  const made = String(provenance.created_at ?? record2.created_at ?? "");
+  return made && made.slice(0, 10) >= UNMARKED_SINCE ? "new" : "old";
+};
+var provenanceOf = (collection, record2) => {
+  if (collection === "evaluations") {
+    return record2.ai_suggestion?.provenance ?? null;
+  }
+  if (collection === "documents") return record2.generated_by ?? null;
+  return record2.provenance ?? null;
 };
 var recordLabel = (collection, record2) => {
   const field = ID_FIELDS[collection];
@@ -29872,6 +29892,7 @@ var IMPLEMENTED = [
 ];
 var TOTAL_CODES = 94;
 var ADDED = [
+  "approval.unmarked",
   "grading.component_sum",
   "grading.curve_caps",
   "grading.curve_exclude_unknown",
@@ -31943,6 +31964,27 @@ var checkApproval = (b, issues) => {
           "claim.unapproved_proposal",
           `${name.slice(0, -1)} was proposed by an agent but carries no approval stamp \u2014 the professor authors the course's structure; add extensions.approval to accept it`,
           record2[field]
+        );
+      }
+    }
+  }
+  const collections = b;
+  for (const collection of APPROVABLE) {
+    for (const record2 of collections[collection] ?? []) {
+      const state = unmarked(collection, record2);
+      if (!state) continue;
+      const by = provenanceOf(collection, record2)?.produced_by ?? "an agent";
+      if (state === "new") {
+        issues.error(
+          "approval.unmarked",
+          `made by ${by} but says nothing about approval, so it is held as a draft \u2014 an agent writes approval: draft; the professor accepts with approval: approved`,
+          recordLabel(collection, record2)
+        );
+      } else {
+        issues.warn(
+          "approval.unmarked",
+          `made by ${by} before ${UNMARKED_SINCE} with no approval field, so it reads as accepted \u2014 write approval: approved if you accepted it, or approval: draft if not`,
+          recordLabel(collection, record2)
         );
       }
     }

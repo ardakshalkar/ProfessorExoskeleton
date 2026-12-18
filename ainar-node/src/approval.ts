@@ -11,11 +11,17 @@
  *   beside the AI suggestion rather than on top of it;
  * * an intervention says it with `status` — `proposed` is a draft.
  *
- * A record with no `approval` is approved. Anything typed into `courses/` by
- * hand is the professor's own, and every course written before this rule still
- * reads the way it did. The cost of that default is that an agent which forgets
- * the field publishes its work, which is why every generator in this package
- * writes it explicitly and every skill says to.
+ * A record with no `approval` is approved when nobody says an agent made it:
+ * anything typed into `courses/` by hand is the professor's own. A record that
+ * carries provenance is an agent's, and since POL-4 (2026-12-18) one with no
+ * `approval` is a draft, not an accepted record — an agent that forgets the
+ * field no longer publishes its work. Those written before that day keep
+ * reading as accepted, and the validator warns about them (`unmarked`).
+ *
+ * Derived records are the exception (POL-10): what the harness computes
+ * mechanically from accepted decisions — evidence by `evidence-extractor`,
+ * capability states by `capability-roll-up` — is accepted as written. Its
+ * inputs were already the professor's word.
  *
  * What replaced `ainar approve` is nothing: the professor changes the word.
  * The change is visible in a diff, and the validator still refuses a decided
@@ -51,6 +57,15 @@ export const APPROVABLE: readonly string[] = Object.keys(AGENT_WRITABLE).filter(
   (collection) => collection !== "submissions",
 );
 
+/** The harness's own mechanical producers, whose output follows from accepted decisions (POL-10). */
+export const DERIVED_PRODUCERS: ReadonlySet<string> = new Set(["evidence-extractor", "capability-roll-up"]);
+
+/**
+ * The day POL-4 began. An agent's record with no `approval`, made on or after
+ * it, is a draft; one made before it reads as it always did, with a warning.
+ */
+export const UNMARKED_SINCE = "2026-12-18";
+
 const DECIDED_EVALUATION = new Set(["approved", "overridden"]);
 const UNAPPROVED_INTERVENTION = new Set(["proposed"]);
 
@@ -62,7 +77,29 @@ export const isApproved = (collection: string, record: Record_): boolean => {
   if (collection === "interventions") {
     return !UNAPPROVED_INTERVENTION.has((record.status as string | undefined) ?? "proposed");
   }
+  if (isDerived(collection, record)) return true;
+  if (unmarked(collection, record) === "new") return false;
   return record.approval !== "draft";
+};
+
+/** Made by the harness's own arithmetic from accepted decisions (POL-10). */
+export const isDerived = (collection: string, record: Record_): boolean =>
+  DERIVED_PRODUCERS.has(provenanceOf(collection, record)?.produced_by as string);
+
+/**
+ * An agent's record that says nothing about acceptance (POL-4): `new` when it
+ * was made on or after `UNMARKED_SINCE` and so is a draft, `old` when before
+ * (or undated) and so still reads as accepted. Null for everything else —
+ * marked records, the professor's own, derived ones, and the collections that
+ * say acceptance with their `status`.
+ */
+export const unmarked = (collection: string, record: Record_): "new" | "old" | null => {
+  if (collection === "evaluations" || collection === "interventions") return null;
+  if (record.approval !== undefined && record.approval !== null) return null;
+  const provenance = provenanceOf(collection, record);
+  if (!provenance || DERIVED_PRODUCERS.has(provenance.produced_by as string)) return null;
+  const made = String(provenance.created_at ?? record.created_at ?? "");
+  return made && made.slice(0, 10) >= UNMARKED_SINCE ? "new" : "old";
 };
 
 /**

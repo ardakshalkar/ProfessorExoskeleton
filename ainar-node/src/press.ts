@@ -1,33 +1,40 @@
 /**
- * Who is asking (GRD-3): the commands that decide a grade or send one run on
- * the professor's word, and this is where the CLI tells that word from the
- * assistant's.
+ * Who is asking (GRD-3, POL-2): the commands the policy holds to a press
+ * (policy.ts, `enforced: "press"`) run on the professor's word, and this is
+ * where the CLI tells that word from the assistant's.
  *
- * Two roads are the professor's:
+ * One road is the professor's: **a press in the pane.** The harness signs the
+ * command line it spawns, with an Ed25519 key it makes at start and keeps in
+ * memory. Only the public half is written down, under `~/.ainar/press/`, one
+ * file per running harness. A press names its argv, the hash of what it
+ * writes to stdin and when; the CLI checks all three. The word from chat
+ * (POL-5) will be the second road.
  *
- *   - **Their own terminal.** stdin or stdout is a terminal, and the
- *     environment carries none of the marks an assistant's shell sets on every
- *     command it runs (`DSH_SHELL`, `CLAUDECODE`, …). DSH runs its shell in a
- *     pseudo-terminal, so a terminal alone proves nothing; the marks are what
- *     tell the two apart.
- *   - **A press in the pane.** The harness signs the command line it spawns,
- *     with an Ed25519 key it makes at start and keeps in memory. Only the
- *     public half is written down, under `~/.ainar/press/`, one file per running
- *     harness. A press names its argv, the hash of what it writes to stdin and
- *     when; the CLI checks all three.
+ * The professor's own terminal used to be one, told apart by the absence of
+ * the marks an assistant's shell sets (`DSH_SHELL`, `CLAUDECODE`, …). An
+ * assistant can unset those, so since POL-16 (2026-12-18) the terminal is no
+ * road: a professor at a terminal presses in the pane. The marks are still
+ * read, to say why a command was refused.
  *
- * What this does not stop, said plainly: a process of this user that unsets
- * the marks and fakes a terminal, or writes a public key of its own into
- * `~/.ainar/press/`. Each is a deliberate act, not a road anyone takes by
- * following a skill; and under DSH's sandbox `~/.ainar` cannot be written
- * without the professor's approval of that very write.
+ * Where the keys are is not the environment's to say freely. `~/.ainar` is
+ * found from the operating system's account, not from `HOME` or
+ * `USERPROFILE`. `AINAR_PRESS_DIR` is honoured only when it names a folder
+ * inside that `~/.ainar`, which is where tests put theirs. Anywhere else, an
+ * assistant could point the CLI at a key it wrote itself. Inside, it gains
+ * nothing: a key it could write there it could write into `press/` too.
+ *
+ * What this does not stop, said plainly: a process of this user that writes
+ * a public key of its own into the real `~/.ainar/press/`. Under DSH's
+ * sandbox that write is refused; under Claude Code it is POL-13's hook to
+ * stop.
  */
 
 import { createHash, createPublicKey, generateKeyPairSync, sign, verify, type KeyObject } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
-import { isatty } from "node:tty";
+import { userInfo } from "node:os";
+import { join, relative, resolve, isAbsolute } from "node:path";
+
+import { actionForCli, cliLabel } from "./policy.ts";
 
 /**
  * Set by an assistant's shell on every command it runs. One name per harness;
@@ -45,23 +52,43 @@ export const AGENT_MARKS: Readonly<Record<string, string>> = {
 /** How long a press stays good after the harness signs it. */
 export const PRESS_TTL_MS = 5 * 60_000;
 
-/** Where running harnesses leave the public half of their press key. */
-export const pressDir = (): string => process.env.AINAR_PRESS_DIR ?? join(homedir(), ".ainar", "press");
+/**
+ * The account's own home, from the operating system rather than `HOME` or
+ * `USERPROFILE`, which any process can set for the commands it runs.
+ */
+export const accountHome = (): string => userInfo().homedir;
 
-/** The commands whose run is the professor's word: a grade decided, held, curved or sent. */
+/** `~/.ainar`, from the operating system's account. */
+export const ainarHome = (): string => join(accountHome(), ".ainar");
+
+/**
+ * A folder under `~/.ainar`: `fallback`, or the one `env[name]` names if
+ * that lies strictly inside `~/.ainar` (POL-2). An override that leaves it is
+ * ignored, not obeyed.
+ */
+export const ainarFolder = (name: string, fallback: string, env: NodeJS.ProcessEnv = process.env): string => {
+  const home = ainarHome();
+  const asked = env[name];
+  if (asked) {
+    const path = resolve(asked);
+    const inside = relative(home, path);
+    if (inside && !inside.startsWith("..") && !isAbsolute(inside)) return path;
+  }
+  return join(home, fallback);
+};
+
+/** Where running harnesses leave the public half of their press key. */
+export const pressDir = (): string => ainarFolder("AINAR_PRESS_DIR", "press");
+
+/**
+ * The commands whose run is the professor's word and that a press must carry:
+ * a grade decided, held, curved or sent. Read from the policy (policy.ts),
+ * where they are the `word` actions with `enforced: "press"`. The name it
+ * returns is what the refusal says.
+ */
 export const decidesOrSends = (positional: string[], args: string[]): string | null => {
-  const [command, sub] = positional;
-  const confirm = args.includes("--confirm");
-  if (command === "grade" && sub === "decide") return "grade decide";
-  // With a criterion it changes the mark; without, it records whether the
-  // student defended, a fact the professor may tell the assistant to note.
-  if (command === "defence" && sub === "mark" && args.includes("--criterion")) return "defence mark --criterion";
-  if (command === "curve") return "curve";
-  if (command === "integrity" && (sub === "open" || sub === "decide")) return `integrity ${sub}`;
-  if (command === "decisions" && sub === "adopt") return "decisions adopt";
-  if (command === "lms" && (sub === "push" || sub === "send-reports") && confirm) return `lms ${sub} --confirm`;
-  if (command === "sync" && sub === "run" && confirm) return "sync run --confirm";
-  return null;
+  const action = actionForCli(positional, args);
+  return action && action.level === "word" && action.enforced === "press" ? cliLabel(action) : null;
 };
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");
@@ -153,8 +180,8 @@ const knownKeys = (): Map<string, KeyObject> => {
 };
 
 export interface Asker {
-  /** `terminal`, `press`, or null when neither road is the professor's. */
-  via: "terminal" | "press" | null;
+  /** `press`, or null when the professor's word is not on the command. */
+  via: "press" | null;
   /** For a press: the hash of the stdin it was signed with. */
   input?: string;
   /** Why not, in a sentence, when `via` is null. */
@@ -201,24 +228,15 @@ export const agentMark = (env: NodeJS.ProcessEnv): string | null => {
 };
 
 /**
- * Who is running this command: the professor at their own terminal, the
- * professor's press in the pane, or neither.
+ * Whether this command carries the professor's press. A terminal is not
+ * enough, whoever sits at it (POL-16): the reason names the assistant's shell
+ * when the environment says it is one.
  */
-export const whoIsAsking = (
-  argv: string[],
-  env: NodeJS.ProcessEnv = process.env,
-  // `isatty` on the descriptors, not `process.stdin.isTTY`: touching
-  // `process.stdin` opens it as a stream, which on Linux leaves a piped stdin
-  // non-blocking, and `grade decide -` then fails to read its marks (EAGAIN).
-  tty: boolean = isatty(0) || isatty(1),
-  now = Date.now(),
-): Asker => {
+export const whoIsAsking = (argv: string[], env: NodeJS.ProcessEnv = process.env, now = Date.now()): Asker => {
   const pressed = pressFor(argv, env, now);
   if (pressed.via) return pressed;
   const mark = agentMark(env);
-  if (mark) return { via: null, why: `it was run from ${mark}` };
-  if (!tty) return { via: null, why: `it was run with no terminal and ${pressed.why}` };
-  return { via: "terminal" };
+  return { via: null, why: mark ? `it was run from ${mark}, with ${pressed.why}` : pressed.why };
 };
 
 /** Whether stdin read by a pressed command is what the press was signed with. */
@@ -229,4 +247,4 @@ export const refusal = (what: string, asker: Asker): string | null =>
   asker.via
     ? null
     : `ainar ${what} decides or sends a grade, so it runs only on the professor's word: ` +
-      `typed at their own terminal, or pressed in the pane. Not run: ${asker.why}.`;
+      `pressed in the pane. Not run: ${asker.why}.`;

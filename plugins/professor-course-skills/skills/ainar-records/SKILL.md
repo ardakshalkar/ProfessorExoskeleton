@@ -121,8 +121,8 @@ written mark stands), `partly` (half of it, or the points they name) or
 `not_confirmed` (0, or the points they name). That is a grade, so it is not
 yours to run: `defence mark --criterion` refuses an assistant's shell, as
 `grade decide` does. The professor presses *Check against the rubric* in the
-Students view, or types the line at their own terminal — write it out for them,
-criteria named from `<cli> rubric <A>`; "partly on the second one, 1 point" is
+Students view; a line typed at a terminal is refused, theirs included. Name the
+criteria for them from `<cli> rubric <A>`; "partly on the second one, 1 point" is
 `--criterion <that id> --outcome partly --score 1`:
 
 ```bash
@@ -172,10 +172,15 @@ writes the block itself.
 
 ## What the field means
 
-- **No `approval` field is approved.** Anything typed into `courses/` by hand is
-  the professor's own, and every course written before the rule still reads the
-  way it did. The cost of that default is that a record you forget to mark is
-  published as though accepted — so **always write `approval: draft`**.
+- **Always write `approval: draft`.** A record typed by hand, with no
+  provenance, is the professor's own and needs no field. Yours carries
+  provenance, and since 2026-12-18 a record of yours with no `approval` is
+  held as a draft and fails `validate` (`approval.unmarked`). A forgotten field
+  no longer publishes your work, but it does stop the course from validating.
+- **Derived records are accepted as written.** Evidence from
+  `extract-evidence` and capability states from `roll-up` follow from decisions
+  the professor already made, so they need no acceptance. Evidence *you* infer
+  from reading work is a judgement, and is a draft like anything else.
 - **The professor accepts** by changing the word to `approved` (for a grade, by
   adding the `professor_decision`), and **rejects** by deleting the record. The
   change is visible in a diff.

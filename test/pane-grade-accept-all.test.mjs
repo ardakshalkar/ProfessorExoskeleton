@@ -16,16 +16,22 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { PassThrough } from "node:stream";
 
 // The harness signs its press and the CLI notes each decision outside the
-// repository: here, in scratch folders, never the professor's ~/.ainar.
-process.env.AINAR_PRESS_DIR = mkdtempSync(join(tmpdir(), "pane-accept-all-press-"));
-process.env.AINAR_DECISIONS_DIR = mkdtempSync(join(tmpdir(), "pane-accept-all-decisions-"));
+// repository. Those folders may move only within ~/.ainar (POL-2), so the
+// test's are a scratch folder there, removed at exit, never press/ or
+// decisions/ themselves.
+const AINAR = join(userInfo().homedir, ".ainar");
+mkdirSync(AINAR, { recursive: true });
+const SCRATCH = mkdtempSync(join(AINAR, "test-pane-accept-all-"));
+process.on("exit", () => rmSync(SCRATCH, { recursive: true, force: true }));
+process.env.AINAR_PRESS_DIR = mkdtempSync(join(SCRATCH, "press-"));
+process.env.AINAR_DECISIONS_DIR = mkdtempSync(join(SCRATCH, "decisions-"));
 
 import { Workspace } from "@ainar/core/src/workspace.ts";
 import { writeGroups } from "@ainar/core/src/grade-board.ts";

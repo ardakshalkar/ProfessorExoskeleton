@@ -35,7 +35,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { APPROVABLE, isApproved, provenanceOf, recordLabel } from "./approval.ts";
+import { APPROVABLE, isApproved, isDerived, provenanceOf, recordLabel } from "./approval.ts";
 import type { CourseBundle } from "./bundle.ts";
 
 type Record_ = Record<string, unknown>;
@@ -231,7 +231,8 @@ export const draftOutcomes = (
       const id = recordLabel(collection, record);
       present.add(`${collection}:${id}`);
       const provenance = provenanceOf(collection, record);
-      if (!provenance) continue;
+      // Derived records were never anybody's draft (POL-10).
+      if (!provenance || isDerived(collection, record)) continue;
       let outcome: Outcome;
       if (!isApproved(collection, record)) outcome = "pending";
       else {
