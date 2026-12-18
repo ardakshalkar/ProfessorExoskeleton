@@ -241,3 +241,20 @@ professor has explicitly told you to send that thing. `ainar publish … --confi
 publishes only what the professor has already accepted, and only `/publish`
 runs it. A record can be undone; a grade in front of a student cannot be
 recalled.
+
+## When a command waits for the professor's word
+
+A command that decides or sends a grade (`ainar policy` lists them) refuses
+your shell with exit 3. That refusal is also a request: the harness reads it
+and, if the professor has linked Telegram, sends them a card with the exact
+command and its plan. Their tap on **Confirm** runs it as a pane press would;
+**Decline** runs nothing. Either way your session gets a message beginning
+`[Профессор подтвердил в Telegram: …]` or `[Профессор отклонил в Telegram: …]`.
+
+- Run it when the professor asked for it, or to propose it, saying so in one
+  line: the card is the question, and nothing happens until they tap. Run it
+  once, exactly as it should run; do not retry it or look for another way round.
+- Pass the payload inline (`--decisions '[…]'`), never on stdin (`-`): a
+  command reading stdin cannot become a card.
+- Until the message comes, carry on with other work or wait. If the professor
+  has not linked Telegram, the same command is a press in the pane.

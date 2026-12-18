@@ -58,6 +58,7 @@ import { routes as records } from "./routes/records.js";
 import { routes as reports } from "./routes/reports.js";
 import { routes as scans } from "./routes/scans.js";
 import { routes as syncs } from "./routes/syncs.js";
+import { routes as telegram } from "./routes/telegram.js";
 import { routes as views } from "./routes/views.js";
 
 export const ROUTES = [
@@ -71,6 +72,7 @@ export const ROUTES = [
   ...grade,
   ...preferences,
   ...syncs,
+  ...telegram,
   ...integrations,
   ...canvas,
   ...plan,

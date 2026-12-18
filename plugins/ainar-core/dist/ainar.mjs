@@ -41410,6 +41410,7 @@ import { homedir as homedir4 } from "node:os";
 import { dirname as dirname5, join as join12, resolve as resolve8 } from "node:path";
 var TYPES = ["canvas", "sheets", "moodle", "telegram", "github", "transcription", "live"];
 var REGISTRY_ENV = "AINAR_CONNECTIONS";
+var CONTROL_BOT = "telegram-control";
 var REGISTRY_NAME = "connections.json";
 var DEFAULT_TOKEN_ENV = {
   canvas: "AINAR_CANVAS_TOKEN",
@@ -41495,7 +41496,7 @@ var readConnection = (name, raw) => {
     });
   }
   const chatId = text(source.chatId);
-  if (type === "telegram" && !chatId) {
+  if (type === "telegram" && !chatId && name !== CONTROL_BOT) {
     issues.push({
       code: "no_chat",
       severity: "error",
@@ -41642,11 +41643,11 @@ var findConnection = (registry, { name, type } = {}) => {
   }
   if (!type) return null;
   const named2 = registry.defaults[type];
-  if (named2) {
+  if (named2 && named2 !== CONTROL_BOT) {
     const found = registry.connections.find((connection) => connection.name === named2);
     if (found) return found;
   }
-  const candidates2 = registry.connections.filter((connection) => connection.type === type);
+  const candidates2 = registry.connections.filter((connection) => connection.type === type && connection.name !== CONTROL_BOT);
   return candidates2.length === 1 ? candidates2[0] : null;
 };
 var explainMissing = (registry, type) => {
@@ -80219,6 +80220,18 @@ var knownKeys = () => {
   }
   return keys;
 };
+var WORD_REQUEST = "ainar-word-request:";
+var wordRequestLine = (argv) => {
+  const kept = [];
+  for (let at = 0; at < argv.length; at += 1) {
+    if (argv[at] === "--root") {
+      at += 1;
+      continue;
+    }
+    kept.push(argv[at]);
+  }
+  return `${WORD_REQUEST} ${Buffer.from(JSON.stringify({ argv: kept })).toString("base64url")}`;
+};
 var covers = (signed, argv) => {
   if (signed.length === argv.length && signed.every((word, at) => word === argv[at])) return true;
   const [command2, sub, runId] = signed;
@@ -80254,7 +80267,7 @@ var whoIsAsking = (argv, env = process.env, now = Date.now()) => {
   return { via: null, why: mark ? `it was run from ${mark}, with ${pressed.why}` : pressed.why };
 };
 var sameInput = (asker2, text2) => asker2.via !== "press" || asker2.input === sha256(text2);
-var refusal3 = (what, asker2) => asker2.via ? null : `ainar ${what} decides or sends a grade, so it runs only on the professor's word: pressed in the pane. Not run: ${asker2.why}.`;
+var refusal3 = (what, asker2) => asker2.via ? null : `ainar ${what} decides or sends a grade, so it runs only on the professor's word: pressed in the pane, or confirmed on the card the harness sends to their Telegram. Not run: ${asker2.why}.`;
 
 // src/decision-ledger.ts
 import { appendFileSync as appendFileSync2, existsSync as existsSync39, mkdirSync as mkdirSync27, readFileSync as readFileSync49 } from "node:fs";
@@ -81111,6 +81124,8 @@ var deciding = decidesOrSends(positional, args);
 var asker = deciding ? whoIsAsking(args) : null;
 if (deciding && refusal3(deciding, asker)) {
   console.error(refusal3(deciding, asker));
+  if (args.includes("-")) console.error("No card: this command reads stdin. Pass the payload inline to have it confirmed from Telegram.");
+  else console.error(wordRequestLine(args));
   process.exit(3);
 }
 try {

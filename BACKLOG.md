@@ -886,6 +886,9 @@ is worth building.
 - [ ] **MOB-2** The bot answers only the professor's own chat id, and says so
       when anyone else writes to it. It never accepts a grade or a draft; those
       stay at the desk. `S` · depends: MOB-1
+      Superseded 2026-12-18 by E47. The bot answers only the professor (TGC-1)
+      but says nothing to anyone else, and a tap on a card is their word,
+      grades included (TGC-4).
 - [ ] **MOB-3** Voice notes to the bot ("Quiz 3 moved to Thursday"), turned
       into a *proposed* change the professor confirms with one button. This
       shares its transcription with AUD-1. `M` · depends: MOB-1, AUD-1
@@ -2837,6 +2840,10 @@ is worth building.
 - [ ] **TGR-5** Option A going forward: the bot polled through the E34 queue
       often enough that no post outlives the 24 hours. A file over 20 MB comes
       in as a name with a note to add it by hand. `M` · depends: TGR-4, E34
+      Note (2026-12-18): a bot's updates have one reader. If the channel bot is
+      also the control bot (E47, TGC-1), its poller in the pane's
+      `server/telegram/poller.js` must hand channel posts on, not start a
+      second `getUpdates`. A separate `telegram-control` bot avoids this.
 - [ ] **TGR-6** Option B instead, only if TGR-0 chose it: a session of the
       professor's own account, from an `api_id` they create, kept like the other
       private credentials (E31). It reads the history and the new posts,
@@ -3236,6 +3243,80 @@ is worth building.
       longer a way to give the word. Until POL-5 exists, a deciding command
       runs only on a pane press. A professor at a terminal presses in the pane,
       or asks in chat once POL-5 is built.
+
+## E47 · The harness from Telegram — no `FUTURE.md` section yet
+
+> **Rank: high.** Asked for 2026-12-18: "this harness should be controllable
+> from Telegram". The professor decided:
+> - All of it: talk to the assistant, the pane's buttons, and notices.
+> - A tap in Telegram is their word, exactly as a pane press is.
+> - The bot runs inside the harness. It polls Telegram, so there is no tunnel
+>   and no open port, and it works while the computer and DSH are on.
+>
+> Code: `plugins/dsh-professor-pane/server/telegram/`, started from
+> `index.js` (one reader per process; an edit there takes a restart).
+
+- [x] **TGC-1** A bot that answers one person. Done 2026-12-18.
+      - The pane's Accounts → Telegram shows a one-time code (ten minutes,
+        once). `/start CODE` from the professor's own account binds it in
+        `~/.ainar/telegram/owner.json`, written by the harness.
+      - After that, only that account's private chat is read. Anyone else,
+        any group, and the course channel get silence.
+      - Relinking needs Unlink in the pane first.
+      - Which bot: a connection named `telegram-control` if there is one (no
+        chat id needed, and `findConnection` never takes it for the
+        channel), else the course's Telegram bot.
+      - The token never reaches an error message or a log.
+- [x] **TGC-2** Talk to a session. Done 2026-12-18.
+      - Text goes to the most recently active session in a course workspace,
+        or the one picked with `/sessions`, as a user message: the same
+        `agent.followup` DSH's own composer uses. A skill
+        (`/prepare-lesson …`) is text too.
+      - When that turn ends, its last answer comes back, split at 4,000
+        characters.
+      - `/stop` cancels the turn and keeps the queue. `/status` says what
+        the session is doing.
+- [x] **TGC-3** Say when a session waits. Done 2026-12-18. A session that
+      stops for an approval, or asks the professor a question, says so in
+      Telegram, whichever window started it. This is the "endless Deep
+      diving" stall, made visible.
+- [x] **TGC-4** Confirm cards: the pane's presses from Telegram. The harness
+      builds the card from an allowlisted action and the CLI's own plan, and
+      a tap runs the same `server/actions.js` function as the pane button,
+      signed as a press. The invariants:
+      - `callback_data` is a nonce.
+      - Cards live in memory, are spent on the first tap, expire, and do not
+        survive a restart.
+      - The plan is made again at the tap; if it changed, the professor is
+        asked again.
+      - Nothing the assistant can call makes a card or marks one tapped.
+
+      Decided 2026-12-18: a command the CLI refused the assistant becomes a
+      card too. Done the same day for those commands
+      (`server/telegram/cards.js`).
+      - The refusal ends with `ainar-word-request: …` (press.ts), which
+        carries the command without `--root`. The harness reads it from the
+        session's `tool/result`.
+      - Only policy `word` actions become a card, and the workspace is the
+        session's own. Anyone may print such a line, and that is fine:
+        proposing is free, and the tap is the word.
+      - The plan is the command without `--confirm` where it has one, or the
+        marks themselves for `grade decide`. It is made again at the tap.
+      - Confirm runs `runScans` signed, as the pane does. The session gets
+        `[Профессор подтвердил/отклонил в Telegram: …]` as its next turn.
+      - A payload on stdin cannot travel, and the CLI says so.
+      - Not yet: cards for the pane's own actions without the assistant
+        (inbox items, held/postpone), which arrive with TGC-5.
+      `M` · depends: TGC-1, POL-1
+- [ ] **TGC-5** Jobs that finish (E34) and the daily digest (NOT-1) are
+      reported here; NOT-2 is this bot. `S` · depends: TGC-1, NOT-1
+- [ ] **TGC-6** Voice and photos: a voice note transcribed (AUD-1) and sent
+      as text; a photo of a paper handed to the session as an attachment.
+      `M` · depends: TGC-2
+- [ ] **TGC-7** Answer a DSH approval from Telegram. Blocked: DSH wants one
+      answerer per deployment, and a second one would race the browser's.
+      Research how to hand an approval to whichever window answers first.
+      `M` · depends: TGC-3
 
 ---
 

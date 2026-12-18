@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 
-const { AGENT_MARKS, PRESS_TTL_MS, ainarHome, decidesOrSends, pressDir, refusal, sameInput, signPress, whoIsAsking } = await import("../src/press.ts");
+const { AGENT_MARKS, PRESS_TTL_MS, ainarHome, decidesOrSends, pressDir, readWordRequest, refusal, sameInput, signPress, whoIsAsking, wordRequestLine } = await import("../src/press.ts");
 // POL-2: the press folder may move only within ~/.ainar, so the test's is there.
 mkdirSync(ainarHome(), { recursive: true });
 const SCRATCH = mkdtempSync(join(ainarHome(), "test-press-"));
@@ -175,4 +175,11 @@ test("the decision ledger names a decided evaluation no command wrote", () => {
     known.professor_decision = { ...known.professor_decision, decided_at: "2026-11-01T11:00:00+05:00" };
     assert.ok(auditDecisions(bundle, base).unknown.some((entry) => entry.evaluation_id === known.evaluation_id));
   }
+});
+
+test("a refusal carries the command for a Telegram card, without --root (TGC-4)", () => {
+  const line = wordRequestLine([...DECIDE, "--via", "one"]);
+  assert.deepEqual(readWordRequest(`exit 3\n${line}\n`), ["grade", "decide", RUN, "--assessment", "ASSESSMENT-01", "--decisions", "-", "--via", "one"]);
+  assert.equal(readWordRequest("no request here"), null);
+  assert.equal(readWordRequest("ainar-word-request: not-json"), null);
 });

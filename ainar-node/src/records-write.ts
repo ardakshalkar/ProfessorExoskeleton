@@ -21,6 +21,8 @@ import { zoneOffsetMinutes } from "./dates.ts";
 import { COLLECTIONS } from "./loader.ts";
 import { candidateFiles, editRecords } from "./record-edit.ts";
 import { noteCourseWrite } from "./store/written.ts";
+
+type Record_ = Record<string, unknown>;
 import { writeFileWhole } from "./write-file.ts";
 import { dump } from "./yaml-out.ts";
 

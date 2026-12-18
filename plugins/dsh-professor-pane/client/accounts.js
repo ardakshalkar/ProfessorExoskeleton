@@ -18,7 +18,75 @@
  */
 
 import { Fact, GoogleConnect, Presence, ProviderSetup, Secret } from "./integration-parts.js";
+import { pressWork } from "./jobs.js";
 import { h, React } from "./react.js";
+import { BASE, scoped } from "./tabs.js";
+
+/**
+ * Talking to the assistant from Telegram (TGC, E47): which account the bot
+ * answers, and the press that links one. Linking shows a code once; the
+ * professor sends it to the bot, and from then on the bot reads only them.
+ */
+function TelegramControl(props) {
+  const [state, setState] = React.useState(null);
+  const [code, setCode] = React.useState(null);
+  const [error, setError] = React.useState(null);
+  const load = () =>
+    fetch(scoped(BASE + "/api/telegram", props.sessionId), { headers: { accept: "application/json" } })
+      .then((response) => response.json())
+      .then(setState)
+      .catch((failure) => setError(String(failure)));
+  React.useEffect(() => {
+    load();
+    const timer = setInterval(load, code ? 3000 : 20000);
+    return () => clearInterval(timer);
+  }, [code]);
+  React.useEffect(() => {
+    if (state && state.linked) setCode(null);
+  }, [state && state.linked && state.linked.name]);
+  const press = (path) =>
+    pressWork(scoped(BASE + path, props.sessionId), { method: "POST" }, props.sessionId).then((answer) => {
+      setError(answer && answer.error ? answer.error : null);
+      if (answer && answer.code) setCode(answer);
+      if (answer && !answer.error) setState(answer);
+    });
+  if (!state) return null;
+  const status = state.status || {};
+  return h(
+    "div",
+    { className: "pp-acctsub" },
+    h("p", { className: "pp-factgroup" }, "Talk to the assistant from Telegram"),
+    state.linked
+      ? h(
+          "p",
+          { className: "pp-as" },
+          "Linked to " + state.linked.name + (state.linked.username ? " (@" + state.linked.username + ")" : "") + ". " +
+            "Messages to " + (state.bot ? "@" + state.bot : "the bot") + " go to the open session; the answer comes back there. " +
+            "The bot answers no one else. " + (status.state === "on" ? "" : "Not reading right now: " + (status.detail || status.state) + "."),
+          " ",
+          h("button", { type: "button", className: "pp-segbtn", onClick: () => press("/api/telegram/unlink") }, "Unlink"),
+        )
+      : code
+        ? h(
+            "p",
+            { className: "pp-as" },
+            code.link
+              ? h("a", { href: code.link, target: "_blank", rel: "noreferrer" }, "Open the bot in Telegram")
+              : "Send the bot this message",
+            code.link ? ", or send it: " : ": ",
+            h("code", null, "/start " + code.code),
+            ". Good for ten minutes, once.",
+          )
+        : h(
+            "p",
+            { className: "pp-as" },
+            "Not linked. Linking lets you write to the assistant, get its answers, and hear when a session waits for you. " +
+              "Telegram keeps those messages on its servers; they are not end-to-end encrypted. ",
+            h("button", { type: "button", className: "pp-segbtn", onClick: () => press("/api/telegram/link") }, "Link my Telegram"),
+          ),
+    error ? h("p", { className: "pp-saveerr" }, error) : null,
+  );
+}
 
 /** `https://canvas.example.edu/` → `canvas.example.edu`. */
 const bareHost = (url) =>
@@ -200,9 +268,12 @@ export function Accounts(props) {
       },
       entry && entry.tokenEnv && !token ? secret(type, entry.tokenEnv) : null,
       h(ProviderSetup, { integration: integration(type), runId: props.runId, sessionId: props.sessionId, onSaved: saved }),
+      type === "telegram" && entry && token ? h(TelegramControl, { sessionId: props.sessionId }) : null,
     );
   };
-  const telegramRow = announce("telegram", "Tg", "Telegram", (entry) => "posts to " + (entry.chatId || "a channel"));
+  const telegramRow = announce("telegram", "Tg", "Telegram", (entry) =>
+    entry.name === "telegram-control" ? "the assistant's own bot" : "posts to " + (entry.chatId || "a channel"),
+  );
   const moodleRow = announce("moodle", "Md", "Moodle", (entry) => bareHost(entry.baseUrl) || "a Moodle site");
 
   // ---- Transcription ----------------------------------------------------

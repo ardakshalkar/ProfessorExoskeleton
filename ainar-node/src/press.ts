@@ -189,6 +189,40 @@ export interface Asker {
 }
 
 /**
+ * The line a refusal ends with, for the harness to read out of the
+ * assistant's tool result and put to the professor as a card (TGC-4, E47):
+ * the command as asked, without `--root`, which the harness sets to the
+ * session's own workspace. Anyone can print such a line — it is a proposal,
+ * and proposing is free. What runs is decided by the professor's tap on a
+ * card the harness built from it, never by the line.
+ */
+export const WORD_REQUEST = "ainar-word-request:";
+
+export const wordRequestLine = (argv: string[]): string => {
+  const kept: string[] = [];
+  for (let at = 0; at < argv.length; at += 1) {
+    if (argv[at] === "--root") {
+      at += 1;
+      continue;
+    }
+    kept.push(argv[at]!);
+  }
+  return `${WORD_REQUEST} ${Buffer.from(JSON.stringify({ argv: kept })).toString("base64url")}`;
+};
+
+/** The argv a request line carries, or null. */
+export const readWordRequest = (text: string): string[] | null => {
+  const found = new RegExp(`${WORD_REQUEST} ([A-Za-z0-9_-]+)`).exec(text);
+  if (!found) return null;
+  try {
+    const argv = JSON.parse(Buffer.from(found[1]!, "base64url").toString("utf-8"))?.argv;
+    return Array.isArray(argv) && argv.every((word) => typeof word === "string") ? argv : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
  * Whether a press signed for `signed` covers `argv`: the same command line,
  * or a command `sync run RUN … --confirm` hands its work to (`lms push`, …),
  * which the sync spawns with the press it was given.
@@ -247,4 +281,4 @@ export const refusal = (what: string, asker: Asker): string | null =>
   asker.via
     ? null
     : `ainar ${what} decides or sends a grade, so it runs only on the professor's word: ` +
-      `pressed in the pane. Not run: ${asker.why}.`;
+      `pressed in the pane, or confirmed on the card the harness sends to their Telegram. Not run: ${asker.why}.`;

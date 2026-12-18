@@ -53,6 +53,9 @@ export type ConnectionType = (typeof TYPES)[number];
 
 /** Where the registry lives when nothing says otherwise. */
 export const REGISTRY_ENV = "AINAR_CONNECTIONS";
+
+/** The Telegram connection the harness reads the professor's chat through, if it has its own bot. */
+export const CONTROL_BOT = "telegram-control";
 export const REGISTRY_NAME = "connections.json";
 
 /**
@@ -265,7 +268,9 @@ export const readConnection = (name: string, raw: unknown): Connection => {
   }
 
   const chatId = text(source.chatId);
-  if (type === "telegram" && !chatId) {
+  // `telegram-control` is the bot the professor talks to the harness through
+  // (TGC, E47): it posts to no channel, so it has none.
+  if (type === "telegram" && !chatId && name !== CONTROL_BOT) {
     issues.push({
       code: "no_chat",
       severity: "error",
@@ -507,7 +512,7 @@ export const findConnection = (
   if (!type) return null;
 
   const named = registry.defaults[type];
-  if (named) {
+  if (named && named !== CONTROL_BOT) {
     const found = registry.connections.find((connection) => connection.name === named);
     if (found) return found;
   }
@@ -515,7 +520,8 @@ export const findConnection = (
   // No declared default. One connection of the type is unambiguous; two are
   // not, and guessing between two Canvas hosts is how grades reach the wrong
   // course.
-  const candidates = registry.connections.filter((connection) => connection.type === type);
+  // The control bot (TGC) posts to no channel, so it is never the course's Telegram.
+  const candidates = registry.connections.filter((connection) => connection.type === type && connection.name !== CONTROL_BOT);
   return candidates.length === 1 ? candidates[0]! : null;
 };
 

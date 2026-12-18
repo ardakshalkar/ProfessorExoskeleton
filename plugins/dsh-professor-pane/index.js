@@ -76,7 +76,7 @@
 
 import { statSync, watch } from "node:fs";
 import * as nodeModule from "node:module";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // The prefix is fixed for the life of the process, whatever generation of
@@ -85,6 +85,7 @@ import { BASE } from "./server/http.js";
 // Generation 0, imported as everything was before reloading existed, so the
 // first request is answered synchronously like every other.
 import * as firstRouter from "./server/router.js";
+import { startTelegram } from "./server/telegram/poller.js";
 
 export const name = "professor-pane";
 
@@ -288,6 +289,42 @@ export function apply(ctx) {
   }
 
   const services = { registry: ctx.workspaceRegistry, credentials, harness };
+
+  /*
+   * The professor's chat over Telegram (TGC, E47). One reader of the bot's
+   * updates per process, so it lives here, not in `server/`, which reloads:
+   * an edit to server/telegram/*.js takes a harness restart. It needs
+   * `agents` to reach a session, by the same nested-fiber idiom, so a
+   * composition without one keeps the pane and loses only this.
+   * `PROFESSOR_PANE_TELEGRAM=0` turns it off.
+   */
+  if (process.env.PROFESSOR_PANE_TELEGRAM !== "0") {
+    ctx.inject(["agents"], (scoped) => {
+      let userMessage = null;
+      import("@deepseek-ai/dsh-llm").then(
+        (llm) => (userMessage = (text) => llm.createUserMessage({ content: [{ type: "text", text }], source: { kind: "user" } })),
+        (error) => console.error(`professor-pane: Telegram cannot send to a session: ${error?.message ?? error}`),
+      );
+      const placeOf = (sessionId) => {
+        for (const workspace of ctx.workspaceRegistry.list()) {
+          if (workspace.sessionIds.includes(sessionId)) return basename(workspace.path);
+        }
+        return null;
+      };
+      const telegram = startTelegram({
+        registry: ctx.workspaceRegistry,
+        agents: () => scoped.agents.roots().filter((agent) => placeOf(agent.id) !== null),
+        placeOf,
+        userMessage: (text) => {
+          if (!userMessage) throw new Error("the session's message maker has not loaded");
+          return userMessage(text);
+        },
+        say: (line) => scoped.logger?.info?.(line),
+      });
+      scoped.on("session/event", (session, event) => telegram.onSessionEvent(session, event));
+      scoped.on("dispose", () => telegram.stop());
+    });
+  }
 
   /*
    * The first page's reads, made as soon as a generation of the routes is

@@ -264,7 +264,7 @@ import { describeImpact, impact } from "../src/impact.ts";
 import { describeRecordImpact, recordImpact } from "../src/record-impact.ts";
 import { Workspace } from "../src/workspace.ts";
 import { DATABASE_WORKSPACE_ENV, databaseFor, openCourseStore } from "../src/store/open.ts";
-import { decidesOrSends, refusal, sameInput, whoIsAsking } from "../src/press.ts";
+import { decidesOrSends, refusal, sameInput, whoIsAsking, wordRequestLine } from "../src/press.ts";
 import { auditDecisions, decisionsDir, recordDecisions } from "../src/decision-ledger.ts";
 import { acceptancePayload, seenDrafts } from "../src/acceptance.ts";
 import { ACTIONS } from "../src/policy.ts";
@@ -1268,6 +1268,10 @@ const deciding = decidesOrSends(positional, args);
 const asker = deciding ? whoIsAsking(args) : null;
 if (deciding && refusal(deciding, asker!)) {
   console.error(refusal(deciding, asker!));
+  // TGC-4: the harness reads this and offers the command to the professor.
+  // A payload on stdin cannot travel on a card; it says so instead.
+  if (args.includes("-")) console.error("No card: this command reads stdin. Pass the payload inline to have it confirmed from Telegram.");
+  else console.error(wordRequestLine(args));
   process.exit(3);
 }
 
