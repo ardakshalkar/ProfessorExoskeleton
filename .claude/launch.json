@@ -82,6 +82,16 @@
                 "set AINAR_WORKSPACE=C:\\Users\\Ardak Shalkar\\OneDrive\\Documents\\AI Course 2026 v1&& node --experimental-strip-types plugins/dsh-professor-pane/test/integrations-page.mjs CSS-4007-2026-FALL --ready --waiting --demo-diff"
             ],
             "port": 3094
+        },
+        {
+            "name": "today-test",
+            "runtimeExecutable": "node",
+            "runtimeArgs": [
+                "--experimental-strip-types",
+                "plugins/dsh-professor-pane/test/today-page.mjs"
+            ],
+            "port": 3096,
+            "autoPort": true
         }
     ]
 }

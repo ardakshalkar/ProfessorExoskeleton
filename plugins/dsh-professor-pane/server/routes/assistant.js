@@ -14,6 +14,8 @@ import {
   revokeStandingOrder,
   sendReminder,
   undoDid,
+  acceptChange,
+  rejectChange,
 } from "../assistant.js";
 import { readBody, sendJson } from "../http.js";
 import { notFromThePane } from "../jobs.js";
@@ -55,5 +57,8 @@ export const routes = [
   { paths: ["/api/today/dismiss"], handle: pressed("dismissing a proposal", (c, body) => dismissProposal(c.runId, String(body.key || ""))) },
   { paths: ["/api/orders/give"], handle: pressed("a standing order", (c, body) => giveReminderOrder(c.runId, c.workspace, body)) },
   { paths: ["/api/orders/revoke"], handle: pressed("revoking an order", (c, body) => revokeStandingOrder(c.runId, String(body.id || ""))) },
+  // POL-8: a proposed change to an accepted record. Accepting is the professor's word (policy `proposal.accept`).
+  { paths: ["/api/changes/accept"], handle: pressed("accepting a change", (c, body) => acceptChange(c.workspace, c.root, c.runId, body)) },
+  { paths: ["/api/changes/reject"], handle: pressed("rejecting a change", (c, body) => rejectChange(c.workspace, c.root, c.runId, body)) },
   { paths: ["/api/did/undo"], handle: pressed("an undo", (c, body) => undoDid(c.root, c.runId, String(body.id || ""))) },
 ];

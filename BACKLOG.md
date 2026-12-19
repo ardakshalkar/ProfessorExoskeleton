@@ -3305,12 +3305,38 @@ is worth building.
         students on a roster sync (POL-12) are not built, and each should
         write a line here when it is (the harness can note one from an
         `ainar-did:` line, as it notes `ainar-word-used:`).
-- [ ] **POL-8** Proposals beside the accepted. A proposed revision of an
+- [x] **POL-8** Proposals beside the accepted. A proposed revision of an
       accepted record (an assignment, a question, a slide's text, a deadline,
       a weight) is kept as a draft version beside it, with why and what
       prompted it. The pane shows the difference and accepts on a word.
       Reuse the shape of `grading propose`, which already does this for the
       grading policy. `M` · depends: —
+      Done 2026-12-19 for record fields (`ainar-node/src/record-proposals.ts`):
+      - `ainar propose RUN COLLECTION ID --set F=V --why …` keeps the change on
+        the record under `extensions.proposals`: each field as it was and as
+        proposed, why, what prompted it, by whom. The record is unchanged.
+        Checked like a write (the record parses, the course gains no error);
+        refused on a draft (edit the draft) and on approval, decisions,
+        provenance and ids. `propose list`, `propose drop`.
+      - `approvedView` drops every proposal, so nothing student-facing carries
+        one.
+      - Today · Proposed changes: each field old → new, Accept (a press,
+        policy `proposal.accept`) and Reject. Accept goes through Planning's
+        walls (work with results keeps its dates; nothing moves in or into a
+        taught week) and applies the fields with the proposal's removal in one
+        edit. A proposal whose fields changed since is stale and only
+        rejected. Accept exists only in the pane: there is no command.
+      - Decided: any collection about teaching takes proposals, the
+        professor's own topics, concepts and outcomes included; not marks,
+        people, hand-ins or events. Weights stay with `grading propose`.
+      - `/revise`: wording that is the assistant's (a typo it noticed, "fix
+        what is unclear") is proposed; a change the professor named is made
+        as before.
+      - Not done: a slide's text, which lives in its deck file (a file diff,
+        and a re-render after Accept). With it, POL-6's "fix typos in accepted
+        slides yourself" and POL-9's "question misleads the class" trigger.
+        Nothing stops an in-place edit of an accepted record in Claude Code
+        (POL-13).
 - [ ] **POL-9** The triggers. Each is a job kind on E34's queue and E32's
       schedule:
       - teaching material at T−7 days;
@@ -3484,9 +3510,9 @@ SMP-4 (what a defence changes).
    falsifiable.
 5. **MCP-1.** A half-day spike that may end the skills hand-sync.
 
-**The proactive assistant (E46):** POL-1, POL-2, POL-3, POL-4, POL-5, POL-6, POL-7, POL-9 and POL-10 are done, and POL-16 is decided (2026-12-18): the pane and
+**The proactive assistant (E46):** POL-1, POL-2, POL-3, POL-4, POL-5, POL-6, POL-7, POL-8, POL-9 and POL-10 are done, and POL-16 is decided (2026-12-18): the pane and
 the chat only. POL-5 is done for DSH (Claude Code waits on POL-13). POL-3 is done (2026-12-19): every word-level command is held by the CLI.
-POL-6, POL-7 and POL-9 are done (2026-12-19). Next: POL-8 (proposals beside the accepted), then POL-11 and POL-12, which add lines to What I did.
+POL-6, POL-7, POL-8 and POL-9 are done (2026-12-19). Next: proposals for a slide's text (the rest of POL-8), then POL-11 and POL-12, which add lines to What I did.
 
 **Then:** SMP-1 → SMP-3 before the next homework with a defence; KT-1 as a
 research note in a quiet week; and the larger bet UI-2 → UI-3 → UI-7 → UI-8,

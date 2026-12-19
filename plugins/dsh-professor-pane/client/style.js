@@ -827,6 +827,13 @@ a.pp-nav-row,a.pp-nav-icon{text-decoration:none;color:inherit;cursor:pointer}
 .pp-atemplate{font:inherit;font-size:12.5px;padding:6px 8px;border-radius:8px;resize:vertical;color:inherit;
   background:var(--dsw-alias-bg-l1,#fff);border:1px solid var(--dsw-alias-border-l2,#e3e3e6)}
 .pp-acheck{display:inline-flex;align-items:center;gap:4px}
+.pp-achange{align-items:flex-start}
+.pp-aacts{flex:none;display:flex;flex-direction:column;gap:6px;padding-top:2px}
+.pp-adiff{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-top:6px}
+.pp-adiff small{grid-column:1/-1;font-size:10.5px;color:var(--dsw-alias-label-tertiary,#6b6b6b)}
+.pp-adiff del,.pp-adiff ins{display:block;padding:4px 6px;border-radius:6px;text-decoration:none;white-space:pre-wrap;overflow-wrap:anywhere}
+.pp-adiff del{background:rgba(180,52,42,.08);color:var(--dsw-alias-label-secondary,#555)}
+.pp-adiff ins{background:rgba(46,125,79,.1)}
 .pp-wiring-waiting{color:#a5561f;font-weight:600}
 .pp-stiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px}
 .pp-stile{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;

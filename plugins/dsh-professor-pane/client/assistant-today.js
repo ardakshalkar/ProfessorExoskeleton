@@ -8,6 +8,9 @@
  *   its prompt into the composer, to be sent or changed.
  * - **What I did** — what was done without them in the moment (POL-7), with
  *   Undo where a real inverse exists, and why not where it does not.
+ * - **Proposed changes** — what the assistant would change in an accepted
+ *   record (POL-8), kept beside it: each field as it is and as proposed, why,
+ *   and what prompted it. Accept is the professor's word; Reject drops it.
  * - **Standing orders** — given only here, by a press (POL-6, decided
  *   2026-12-19), with the template a reminder is filled from; revoked here.
  *
@@ -32,6 +35,67 @@ function Band(props) {
     { className: "pp-tband" },
     h("h3", null, props.title, props.count ? h("span", { className: "pp-tcount" }, props.count) : null),
     props.children,
+  );
+}
+
+const WORD = {
+  outcomes: "Outcome",
+  concepts: "Concept",
+  capabilities: "Capability",
+  modules: "Topic",
+  activities: "Meeting",
+  documents: "Document",
+  resources: "Resource",
+  assessments: "Graded work",
+  rubrics: "Rubric",
+  items: "Question",
+  item_models: "Question model",
+};
+
+/** `describeRecordImpact`'s lines as one sentence: "Label: a, b; Label: c". */
+const impactText = (lines) => {
+  const groups = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (line.endsWith(":")) groups.push({ label: line, entries: [] });
+    else if (groups.length) groups[groups.length - 1].entries.push(line.replace(/^- /, ""));
+  }
+  return groups.map((group) => group.label + " " + group.entries.join(", ")).join("; ");
+};
+
+const shown = (value) =>
+  value === null || value === undefined || value === "" ? "(empty)" : typeof value === "string" ? value : JSON.stringify(value, null, 1);
+
+/** One proposed change: the fields as they are and as proposed, side by side. */
+function Change(props) {
+  const change = props.change;
+  const stale = change.stale && change.stale.length;
+  return h(
+    "div",
+    { className: "pp-wrow pp-arow pp-achange" },
+    h(
+      "div",
+      { className: "pp-trowtext pp-atext" },
+      h("b", null, (WORD[change.collection] || change.collection) + " " + change.record + (change.title ? " · " + change.title : "")),
+      h("span", null, change.why + (change.prompted_by ? " — prompted by: " + change.prompted_by : "")),
+      change.changes.map((field) =>
+        h(
+          "div",
+          { key: field.field, className: "pp-adiff" },
+          h("small", null, field.field + (change.stale.includes(field.field) ? " · changed since" : "")),
+          h("del", null, shown(field.from)),
+          h("ins", null, shown(field.to)),
+        ),
+      ),
+    ),
+    h(
+      "div",
+      { className: "pp-aacts" },
+      stale
+        ? h("span", { className: "pp-ttag pp-ttag-warn", title: "The record changed after this was proposed." }, "stale")
+        : h("button", { type: "button", className: "pp-primary", disabled: props.busy, onClick: props.onAccept }, props.busy ? "…" : "Accept"),
+      h("button", { type: "button", className: "pp-segbtn", disabled: props.busy, onClick: props.onReject }, "Reject"),
+    ),
   );
 }
 
@@ -106,7 +170,15 @@ export function AssistantBands(props) {
       .catch((error) => ({ error: String(error) }))
       .then((answer) => {
         setBusy(null);
-        setSaid(answer.error ? { error: true, text: answer.error } : answer.output ? { text: answer.output.split("\n").slice(-3).join(" ") } : null);
+        setSaid(
+          answer.error
+            ? { error: true, text: answer.error }
+            : answer.output
+              ? { text: answer.output.split("\n").slice(-3).join(" ") }
+              : answer.accepted && answer.impact && answer.impact.length > 1
+                ? { text: "Accepted. What points at it — " + impactText(answer.impact.slice(1)) }
+                : null,
+        );
         setTick((value) => value + 1);
         return answer;
       });
@@ -154,6 +226,25 @@ export function AssistantBands(props) {
                     ),
                 h("button", { type: "button", className: "pp-close", "aria-label": "Dismiss", title: "Dismiss", onClick: () => press("/api/today/dismiss", { key: item.key }, item.key) }, "×"),
               ),
+            ),
+          ),
+        )
+      : null,
+    doc.changes && doc.changes.length
+      ? h(
+          Band,
+          { title: "Proposed changes", count: doc.changes.length },
+          h(
+            "div",
+            { className: "pp-trows" },
+            doc.changes.map((change) =>
+              h(Change, {
+                key: change.id,
+                change,
+                busy: busy === change.id,
+                onAccept: () => press("/api/changes/accept", { collection: change.collection, record: change.record, proposal: change.id }, change.id),
+                onReject: () => press("/api/changes/reject", { collection: change.collection, record: change.record, proposal: change.id }, change.id),
+              }),
             ),
           ),
         )

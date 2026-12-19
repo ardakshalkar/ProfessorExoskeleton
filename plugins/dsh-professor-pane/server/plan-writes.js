@@ -77,7 +77,7 @@ export const planLocks = (bundle, runId, today = new Date().toISOString().slice(
 
 // The calendar date a stamp names, in its own offset.
 const dayOf = (stamp) => (stamp ? String(stamp).slice(0, 10) : null);
-const taught = (locks, stamp) => Boolean(locks.taughtBefore && stamp && dayOf(stamp) < locks.taughtBefore);
+export const taught = (locks, stamp) => Boolean(locks.taughtBefore && stamp && dayOf(stamp) < locks.taughtBefore);
 
 export const writeAssessmentDates = (workspace, root, runId, body) => {
   const assessmentId = String(body?.assessment ?? "").trim();

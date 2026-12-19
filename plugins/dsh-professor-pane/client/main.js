@@ -51,6 +51,7 @@ import { CourseMode } from "./materials.js";
 import { RecentMarks, SheetNotice } from "./marks.js";
 import { CourseNavigator, NavigatorReturn } from "./navigator.js";
 import { turnStep } from "./defence-turn.js";
+import { AssistantBands } from "./assistant-today.js";
 import { inject, OpenPaneAction, ProfessorPane } from "./pane.js";
 
 /**
@@ -252,3 +253,6 @@ export { turnStep, DefenceDesk };
 export { CourseMode, Integrations };
 // And the grade sheet's notice and "Last added", against made-up marks.
 export { SheetNotice, RecentMarks };
+// Today's assistant bands, for `test/today-page.mjs`: against a copy of the
+// sample course, with the real server answering.
+export { AssistantBands };

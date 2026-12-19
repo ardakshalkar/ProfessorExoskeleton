@@ -139,6 +139,29 @@ sets a missing deadline, and its Integrations tab holds the LMS ids. Do not
 hand-edit `courses/` YAML on their behalf without being asked to; when asked,
 change the one key and nothing around it.
 
+**A change that is yours, not theirs, is a proposal (POL-8).** When the
+professor named the change — *move HW3 to Friday*, *rename week 6 to "MCP and
+Tool Use"* — the words are theirs; make it as above. When the wording is yours
+— *fix whatever is unclear in question 3*, a typo you noticed, a description
+that no longer matches the slides — never edit an accepted record in place.
+Propose it beside the record:
+
+```bash
+bin/ainar propose CSS-4008-2026-FALL items ITEM-03-03 \
+  --set "prompt=Which of these is a supervised task?" \
+  --why "Two options were defensible; the key is now the only answer." \
+  --prompted-by "the professor asked to fix what is unclear in Q3" --by <model>
+```
+
+The record stays as it was, and students keep reading it. The professor sees
+each field as it is and as proposed in Today · *Proposed changes*, and
+accepts or rejects it there with a press. Accepting is theirs; you never apply
+your own proposal. `--set` always writes text: a number, a true/false, a list or an object goes through `--set-json FIELD=JSON`; one
+`--set` per field. A draft is not proposed to: edit the draft. Weights and the
+grading scheme stay with `ainar grading propose`. A slide's text is in its
+deck file, not a record field: §3, as before. `bin/ainar propose list RUN`
+shows what is waiting; `propose drop` takes your own back.
+
 **A weight, a block or the grading scheme is the grading policy.** The
 Gradebook is its control: point there first. Before any edit to an
 assessment's `weight` or `component`, or to anything under the run's
@@ -198,3 +221,5 @@ without one.
   press. A professor who does not know the page is behind thinks they are done.
 - **A claim is not a typo.** Weights, deadlines, outcomes and marks are the
   professor's to change, whatever the request sounded like.
+- **Your wording on an accepted record is a proposal** (`ainar propose`),
+  never an edit in place. It waits beside the record for the professor's Accept.

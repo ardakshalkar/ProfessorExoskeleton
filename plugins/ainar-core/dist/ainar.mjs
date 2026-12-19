@@ -19731,12 +19731,12 @@ var require_FlateStream = __commonJS({
             if ((b = str2.getByte()) === -1) {
               throw new Error("Bad block header in flate stream");
             }
-            var check = b;
+            var check2 = b;
             if ((b = str2.getByte()) === -1) {
               throw new Error("Bad block header in flate stream");
             }
-            check |= b << 8;
-            if (check !== (~blockLen & 65535) && (blockLen !== 0 || check !== 0)) {
+            check2 |= b << 8;
+            if (check2 !== (~blockLen & 65535) && (blockLen !== 0 || check2 !== 0)) {
               throw new Error("Bad uncompressed block length in flate stream");
             }
             this.codeBuf = 0;
@@ -30139,7 +30139,7 @@ var ZodType = class {
     const result = await (isAsync(maybeAsyncResult) ? maybeAsyncResult : Promise.resolve(maybeAsyncResult));
     return handleResult(ctx, result);
   }
-  refine(check, message2) {
+  refine(check2, message2) {
     const getIssueProperties = (val) => {
       if (typeof message2 === "string" || typeof message2 === "undefined") {
         return { message: message2 };
@@ -30150,7 +30150,7 @@ var ZodType = class {
       }
     };
     return this._refinement((val, ctx) => {
-      const result = check(val);
+      const result = check2(val);
       const setError = () => ctx.addIssue({
         code: ZodIssueCode.custom,
         ...getIssueProperties(val)
@@ -30173,9 +30173,9 @@ var ZodType = class {
       }
     });
   }
-  refinement(check, refinementData) {
+  refinement(check2, refinementData) {
     return this._refinement((val, ctx) => {
-      if (!check(val)) {
+      if (!check2(val)) {
         ctx.addIssue(typeof refinementData === "function" ? refinementData(val, ctx) : refinementData);
         return false;
       } else {
@@ -30397,70 +30397,70 @@ var ZodString = class _ZodString extends ZodType {
     }
     const status = new ParseStatus();
     let ctx = void 0;
-    for (const check of this._def.checks) {
-      if (check.kind === "min") {
-        if (input.data.length < check.value) {
+    for (const check2 of this._def.checks) {
+      if (check2.kind === "min") {
+        if (input.data.length < check2.value) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_small,
-            minimum: check.value,
+            minimum: check2.value,
             type: "string",
             inclusive: true,
             exact: false,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "max") {
-        if (input.data.length > check.value) {
+      } else if (check2.kind === "max") {
+        if (input.data.length > check2.value) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_big,
-            maximum: check.value,
+            maximum: check2.value,
             type: "string",
             inclusive: true,
             exact: false,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "length") {
-        const tooBig = input.data.length > check.value;
-        const tooSmall = input.data.length < check.value;
+      } else if (check2.kind === "length") {
+        const tooBig = input.data.length > check2.value;
+        const tooSmall = input.data.length < check2.value;
         if (tooBig || tooSmall) {
           ctx = this._getOrReturnCtx(input, ctx);
           if (tooBig) {
             addIssueToContext(ctx, {
               code: ZodIssueCode.too_big,
-              maximum: check.value,
+              maximum: check2.value,
               type: "string",
               inclusive: true,
               exact: true,
-              message: check.message
+              message: check2.message
             });
           } else if (tooSmall) {
             addIssueToContext(ctx, {
               code: ZodIssueCode.too_small,
-              minimum: check.value,
+              minimum: check2.value,
               type: "string",
               inclusive: true,
               exact: true,
-              message: check.message
+              message: check2.message
             });
           }
           status.dirty();
         }
-      } else if (check.kind === "email") {
+      } else if (check2.kind === "email") {
         if (!emailRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "email",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "emoji") {
+      } else if (check2.kind === "emoji") {
         if (!emojiRegex) {
           emojiRegex = new RegExp(_emojiRegex, "u");
         }
@@ -30469,61 +30469,61 @@ var ZodString = class _ZodString extends ZodType {
           addIssueToContext(ctx, {
             validation: "emoji",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "uuid") {
+      } else if (check2.kind === "uuid") {
         if (!uuidRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "uuid",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "nanoid") {
+      } else if (check2.kind === "nanoid") {
         if (!nanoidRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "nanoid",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "cuid") {
+      } else if (check2.kind === "cuid") {
         if (!cuidRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "cuid",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "cuid2") {
+      } else if (check2.kind === "cuid2") {
         if (!cuid2Regex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "cuid2",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "ulid") {
+      } else if (check2.kind === "ulid") {
         if (!ulidRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "ulid",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "url") {
+      } else if (check2.kind === "url") {
         try {
           new URL(input.data);
         } catch {
@@ -30531,153 +30531,153 @@ var ZodString = class _ZodString extends ZodType {
           addIssueToContext(ctx, {
             validation: "url",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "regex") {
-        check.regex.lastIndex = 0;
-        const testResult = check.regex.test(input.data);
+      } else if (check2.kind === "regex") {
+        check2.regex.lastIndex = 0;
+        const testResult = check2.regex.test(input.data);
         if (!testResult) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "regex",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "trim") {
+      } else if (check2.kind === "trim") {
         input.data = input.data.trim();
-      } else if (check.kind === "includes") {
-        if (!input.data.includes(check.value, check.position)) {
+      } else if (check2.kind === "includes") {
+        if (!input.data.includes(check2.value, check2.position)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_string,
-            validation: { includes: check.value, position: check.position },
-            message: check.message
+            validation: { includes: check2.value, position: check2.position },
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "toLowerCase") {
+      } else if (check2.kind === "toLowerCase") {
         input.data = input.data.toLowerCase();
-      } else if (check.kind === "toUpperCase") {
+      } else if (check2.kind === "toUpperCase") {
         input.data = input.data.toUpperCase();
-      } else if (check.kind === "startsWith") {
-        if (!input.data.startsWith(check.value)) {
+      } else if (check2.kind === "startsWith") {
+        if (!input.data.startsWith(check2.value)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_string,
-            validation: { startsWith: check.value },
-            message: check.message
+            validation: { startsWith: check2.value },
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "endsWith") {
-        if (!input.data.endsWith(check.value)) {
+      } else if (check2.kind === "endsWith") {
+        if (!input.data.endsWith(check2.value)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_string,
-            validation: { endsWith: check.value },
-            message: check.message
+            validation: { endsWith: check2.value },
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "datetime") {
-        const regex = datetimeRegex(check);
+      } else if (check2.kind === "datetime") {
+        const regex = datetimeRegex(check2);
         if (!regex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_string,
             validation: "datetime",
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "date") {
+      } else if (check2.kind === "date") {
         const regex = dateRegex;
         if (!regex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_string,
             validation: "date",
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "time") {
-        const regex = timeRegex(check);
+      } else if (check2.kind === "time") {
+        const regex = timeRegex(check2);
         if (!regex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_string,
             validation: "time",
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "duration") {
+      } else if (check2.kind === "duration") {
         if (!durationRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "duration",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "ip") {
-        if (!isValidIP(input.data, check.version)) {
+      } else if (check2.kind === "ip") {
+        if (!isValidIP(input.data, check2.version)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "ip",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "jwt") {
-        if (!isValidJWT(input.data, check.alg)) {
+      } else if (check2.kind === "jwt") {
+        if (!isValidJWT(input.data, check2.alg)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "jwt",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "cidr") {
-        if (!isValidCidr(input.data, check.version)) {
+      } else if (check2.kind === "cidr") {
+        if (!isValidCidr(input.data, check2.version)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "cidr",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "base64") {
+      } else if (check2.kind === "base64") {
         if (!base64Regex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "base64",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "base64url") {
+      } else if (check2.kind === "base64url") {
         if (!base64urlRegex.test(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             validation: "base64url",
             code: ZodIssueCode.invalid_string,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
       } else {
-        util.assertNever(check);
+        util.assertNever(check2);
       }
     }
     return { status: status.value, value: input.data };
@@ -30689,10 +30689,10 @@ var ZodString = class _ZodString extends ZodType {
       ...errorUtil.errToObj(message2)
     });
   }
-  _addCheck(check) {
+  _addCheck(check2) {
     return new _ZodString({
       ...this._def,
-      checks: [...this._def.checks, check]
+      checks: [...this._def.checks, check2]
     });
   }
   email(message2) {
@@ -30957,67 +30957,67 @@ var ZodNumber = class _ZodNumber extends ZodType {
     }
     let ctx = void 0;
     const status = new ParseStatus();
-    for (const check of this._def.checks) {
-      if (check.kind === "int") {
+    for (const check2 of this._def.checks) {
+      if (check2.kind === "int") {
         if (!util.isInteger(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.invalid_type,
             expected: "integer",
             received: "float",
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "min") {
-        const tooSmall = check.inclusive ? input.data < check.value : input.data <= check.value;
+      } else if (check2.kind === "min") {
+        const tooSmall = check2.inclusive ? input.data < check2.value : input.data <= check2.value;
         if (tooSmall) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_small,
-            minimum: check.value,
+            minimum: check2.value,
             type: "number",
-            inclusive: check.inclusive,
+            inclusive: check2.inclusive,
             exact: false,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "max") {
-        const tooBig = check.inclusive ? input.data > check.value : input.data >= check.value;
+      } else if (check2.kind === "max") {
+        const tooBig = check2.inclusive ? input.data > check2.value : input.data >= check2.value;
         if (tooBig) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_big,
-            maximum: check.value,
+            maximum: check2.value,
             type: "number",
-            inclusive: check.inclusive,
+            inclusive: check2.inclusive,
             exact: false,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "multipleOf") {
-        if (floatSafeRemainder(input.data, check.value) !== 0) {
+      } else if (check2.kind === "multipleOf") {
+        if (floatSafeRemainder(input.data, check2.value) !== 0) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.not_multiple_of,
-            multipleOf: check.value,
-            message: check.message
+            multipleOf: check2.value,
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "finite") {
+      } else if (check2.kind === "finite") {
         if (!Number.isFinite(input.data)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.not_finite,
-            message: check.message
+            message: check2.message
           });
           status.dirty();
         }
       } else {
-        util.assertNever(check);
+        util.assertNever(check2);
       }
     }
     return { status: status.value, value: input.data };
@@ -31048,10 +31048,10 @@ var ZodNumber = class _ZodNumber extends ZodType {
       ]
     });
   }
-  _addCheck(check) {
+  _addCheck(check2) {
     return new _ZodNumber({
       ...this._def,
-      checks: [...this._def.checks, check]
+      checks: [...this._def.checks, check2]
     });
   }
   int(message2) {
@@ -31186,45 +31186,45 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
     }
     let ctx = void 0;
     const status = new ParseStatus();
-    for (const check of this._def.checks) {
-      if (check.kind === "min") {
-        const tooSmall = check.inclusive ? input.data < check.value : input.data <= check.value;
+    for (const check2 of this._def.checks) {
+      if (check2.kind === "min") {
+        const tooSmall = check2.inclusive ? input.data < check2.value : input.data <= check2.value;
         if (tooSmall) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_small,
             type: "bigint",
-            minimum: check.value,
-            inclusive: check.inclusive,
-            message: check.message
+            minimum: check2.value,
+            inclusive: check2.inclusive,
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "max") {
-        const tooBig = check.inclusive ? input.data > check.value : input.data >= check.value;
+      } else if (check2.kind === "max") {
+        const tooBig = check2.inclusive ? input.data > check2.value : input.data >= check2.value;
         if (tooBig) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_big,
             type: "bigint",
-            maximum: check.value,
-            inclusive: check.inclusive,
-            message: check.message
+            maximum: check2.value,
+            inclusive: check2.inclusive,
+            message: check2.message
           });
           status.dirty();
         }
-      } else if (check.kind === "multipleOf") {
-        if (input.data % check.value !== BigInt(0)) {
+      } else if (check2.kind === "multipleOf") {
+        if (input.data % check2.value !== BigInt(0)) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.not_multiple_of,
-            multipleOf: check.value,
-            message: check.message
+            multipleOf: check2.value,
+            message: check2.message
           });
           status.dirty();
         }
       } else {
-        util.assertNever(check);
+        util.assertNever(check2);
       }
     }
     return { status: status.value, value: input.data };
@@ -31264,10 +31264,10 @@ var ZodBigInt = class _ZodBigInt extends ZodType {
       ]
     });
   }
-  _addCheck(check) {
+  _addCheck(check2) {
     return new _ZodBigInt({
       ...this._def,
-      checks: [...this._def.checks, check]
+      checks: [...this._def.checks, check2]
     });
   }
   positive(message2) {
@@ -31387,35 +31387,35 @@ var ZodDate = class _ZodDate extends ZodType {
     }
     const status = new ParseStatus();
     let ctx = void 0;
-    for (const check of this._def.checks) {
-      if (check.kind === "min") {
-        if (input.data.getTime() < check.value) {
+    for (const check2 of this._def.checks) {
+      if (check2.kind === "min") {
+        if (input.data.getTime() < check2.value) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_small,
-            message: check.message,
+            message: check2.message,
             inclusive: true,
             exact: false,
-            minimum: check.value,
+            minimum: check2.value,
             type: "date"
           });
           status.dirty();
         }
-      } else if (check.kind === "max") {
-        if (input.data.getTime() > check.value) {
+      } else if (check2.kind === "max") {
+        if (input.data.getTime() > check2.value) {
           ctx = this._getOrReturnCtx(input, ctx);
           addIssueToContext(ctx, {
             code: ZodIssueCode.too_big,
-            message: check.message,
+            message: check2.message,
             inclusive: true,
             exact: false,
-            maximum: check.value,
+            maximum: check2.value,
             type: "date"
           });
           status.dirty();
         }
       } else {
-        util.assertNever(check);
+        util.assertNever(check2);
       }
     }
     return {
@@ -31423,10 +31423,10 @@ var ZodDate = class _ZodDate extends ZodType {
       value: new Date(input.data.getTime())
     };
   }
-  _addCheck(check) {
+  _addCheck(check2) {
     return new _ZodDate({
       ...this._def,
-      checks: [...this._def.checks, check]
+      checks: [...this._def.checks, check2]
     });
   }
   min(minDate, message2) {
@@ -33287,10 +33287,10 @@ function cleanParams(params, data) {
   const p22 = typeof p2 === "string" ? { message: p2 } : p2;
   return p22;
 }
-function custom(check, _params = {}, fatal) {
-  if (check)
+function custom(check2, _params = {}, fatal) {
+  if (check2)
     return ZodAny.create().superRefine((data, ctx) => {
-      const r = check(data);
+      const r = check2(data);
       if (r instanceof Promise) {
         return r.then((r2) => {
           if (!r2) {
@@ -35055,6 +35055,15 @@ var approvedView = (bundle) => {
     if (!Array.isArray(records2)) continue;
     view[collection] = records2.filter((record2) => isApproved(collection, record2));
   }
+  for (const records2 of Object.values(view)) {
+    if (!Array.isArray(records2)) continue;
+    for (const record2 of records2) {
+      const extensions = record2?.extensions;
+      if (!extensions || typeof extensions !== "object" || !("proposals" in extensions)) continue;
+      delete extensions.proposals;
+      if (!Object.keys(extensions).length) delete record2.extensions;
+    }
+  }
   return view;
 };
 var withRecords = (bundle, extra) => {
@@ -35589,7 +35598,7 @@ var floatPaths = (schema, prefix = [], seen = /* @__PURE__ */ new Set()) => {
   const typeName2 = def.typeName;
   if (typeName2 === "ZodNumber") {
     const checks = def.checks ?? [];
-    if (!checks.some((check) => check.kind === "int")) found.add(prefix.join("."));
+    if (!checks.some((check2) => check2.kind === "int")) found.add(prefix.join("."));
     return found;
   }
   if (typeName2 === "ZodObject") {
@@ -36495,7 +36504,7 @@ var distribution = (rows) => {
   const graded = rows.filter((row) => row.status === "graded" && row.score !== null);
   const scores = graded.map((row) => row.score);
   const curvedRows = graded.some((row) => row.raw_score !== void 0);
-  const held2 = rows.filter((row) => row.status === "held").length;
+  const held3 = rows.filter((row) => row.status === "held").length;
   const voided = rows.filter((row) => row.status === "voided").length;
   const zeroed = rows.filter((row) => row.status === "not_submitted" && row.score === 0).length;
   return {
@@ -36510,7 +36519,7 @@ var distribution = (rows) => {
     // The same papers before the curve, so its effect is never out of sight.
     ...curvedRows ? { raw: shape(graded.map((row) => row.raw_score ?? row.score)) } : {},
     // Only when a case touches the assessment, so a course without one reads as it did.
-    ...held2 ? { held: held2 } : {},
+    ...held3 ? { held: held3 } : {},
     ...voided ? { voided } : {},
     // Not handed in and given 0 by the policy; the mean above is over marked papers only.
     ...zeroed ? { zeroed } : {}
@@ -37739,38 +37748,38 @@ function parseBigintDef(def, refs) {
   };
   if (!def.checks)
     return res;
-  for (const check of def.checks) {
-    switch (check.kind) {
+  for (const check2 of def.checks) {
+    switch (check2.kind) {
       case "min":
         if (refs.target === "jsonSchema7") {
-          if (check.inclusive) {
-            setResponseValueAndErrors(res, "minimum", check.value, check.message, refs);
+          if (check2.inclusive) {
+            setResponseValueAndErrors(res, "minimum", check2.value, check2.message, refs);
           } else {
-            setResponseValueAndErrors(res, "exclusiveMinimum", check.value, check.message, refs);
+            setResponseValueAndErrors(res, "exclusiveMinimum", check2.value, check2.message, refs);
           }
         } else {
-          if (!check.inclusive) {
+          if (!check2.inclusive) {
             res.exclusiveMinimum = true;
           }
-          setResponseValueAndErrors(res, "minimum", check.value, check.message, refs);
+          setResponseValueAndErrors(res, "minimum", check2.value, check2.message, refs);
         }
         break;
       case "max":
         if (refs.target === "jsonSchema7") {
-          if (check.inclusive) {
-            setResponseValueAndErrors(res, "maximum", check.value, check.message, refs);
+          if (check2.inclusive) {
+            setResponseValueAndErrors(res, "maximum", check2.value, check2.message, refs);
           } else {
-            setResponseValueAndErrors(res, "exclusiveMaximum", check.value, check.message, refs);
+            setResponseValueAndErrors(res, "exclusiveMaximum", check2.value, check2.message, refs);
           }
         } else {
-          if (!check.inclusive) {
+          if (!check2.inclusive) {
             res.exclusiveMaximum = true;
           }
-          setResponseValueAndErrors(res, "maximum", check.value, check.message, refs);
+          setResponseValueAndErrors(res, "maximum", check2.value, check2.message, refs);
         }
         break;
       case "multipleOf":
-        setResponseValueAndErrors(res, "multipleOf", check.value, check.message, refs);
+        setResponseValueAndErrors(res, "multipleOf", check2.value, check2.message, refs);
         break;
     }
   }
@@ -37826,15 +37835,15 @@ var integerDateParser = (def, refs) => {
   if (refs.target === "openApi3") {
     return res;
   }
-  for (const check of def.checks) {
-    switch (check.kind) {
+  for (const check2 of def.checks) {
+    switch (check2.kind) {
       case "min":
         setResponseValueAndErrors(
           res,
           "minimum",
-          check.value,
+          check2.value,
           // This is in milliseconds
-          check.message,
+          check2.message,
           refs
         );
         break;
@@ -37842,9 +37851,9 @@ var integerDateParser = (def, refs) => {
         setResponseValueAndErrors(
           res,
           "maximum",
-          check.value,
+          check2.value,
           // This is in milliseconds
-          check.message,
+          check2.message,
           refs
         );
         break;
@@ -37990,118 +37999,118 @@ function parseStringDef(def, refs) {
     type: "string"
   };
   if (def.checks) {
-    for (const check of def.checks) {
-      switch (check.kind) {
+    for (const check2 of def.checks) {
+      switch (check2.kind) {
         case "min":
-          setResponseValueAndErrors(res, "minLength", typeof res.minLength === "number" ? Math.max(res.minLength, check.value) : check.value, check.message, refs);
+          setResponseValueAndErrors(res, "minLength", typeof res.minLength === "number" ? Math.max(res.minLength, check2.value) : check2.value, check2.message, refs);
           break;
         case "max":
-          setResponseValueAndErrors(res, "maxLength", typeof res.maxLength === "number" ? Math.min(res.maxLength, check.value) : check.value, check.message, refs);
+          setResponseValueAndErrors(res, "maxLength", typeof res.maxLength === "number" ? Math.min(res.maxLength, check2.value) : check2.value, check2.message, refs);
           break;
         case "email":
           switch (refs.emailStrategy) {
             case "format:email":
-              addFormat(res, "email", check.message, refs);
+              addFormat(res, "email", check2.message, refs);
               break;
             case "format:idn-email":
-              addFormat(res, "idn-email", check.message, refs);
+              addFormat(res, "idn-email", check2.message, refs);
               break;
             case "pattern:zod":
-              addPattern(res, zodPatterns.email, check.message, refs);
+              addPattern(res, zodPatterns.email, check2.message, refs);
               break;
           }
           break;
         case "url":
-          addFormat(res, "uri", check.message, refs);
+          addFormat(res, "uri", check2.message, refs);
           break;
         case "uuid":
-          addFormat(res, "uuid", check.message, refs);
+          addFormat(res, "uuid", check2.message, refs);
           break;
         case "regex":
-          addPattern(res, check.regex, check.message, refs);
+          addPattern(res, check2.regex, check2.message, refs);
           break;
         case "cuid":
-          addPattern(res, zodPatterns.cuid, check.message, refs);
+          addPattern(res, zodPatterns.cuid, check2.message, refs);
           break;
         case "cuid2":
-          addPattern(res, zodPatterns.cuid2, check.message, refs);
+          addPattern(res, zodPatterns.cuid2, check2.message, refs);
           break;
         case "startsWith":
-          addPattern(res, RegExp(`^${escapeLiteralCheckValue(check.value, refs)}`), check.message, refs);
+          addPattern(res, RegExp(`^${escapeLiteralCheckValue(check2.value, refs)}`), check2.message, refs);
           break;
         case "endsWith":
-          addPattern(res, RegExp(`${escapeLiteralCheckValue(check.value, refs)}$`), check.message, refs);
+          addPattern(res, RegExp(`${escapeLiteralCheckValue(check2.value, refs)}$`), check2.message, refs);
           break;
         case "datetime":
-          addFormat(res, "date-time", check.message, refs);
+          addFormat(res, "date-time", check2.message, refs);
           break;
         case "date":
-          addFormat(res, "date", check.message, refs);
+          addFormat(res, "date", check2.message, refs);
           break;
         case "time":
-          addFormat(res, "time", check.message, refs);
+          addFormat(res, "time", check2.message, refs);
           break;
         case "duration":
-          addFormat(res, "duration", check.message, refs);
+          addFormat(res, "duration", check2.message, refs);
           break;
         case "length":
-          setResponseValueAndErrors(res, "minLength", typeof res.minLength === "number" ? Math.max(res.minLength, check.value) : check.value, check.message, refs);
-          setResponseValueAndErrors(res, "maxLength", typeof res.maxLength === "number" ? Math.min(res.maxLength, check.value) : check.value, check.message, refs);
+          setResponseValueAndErrors(res, "minLength", typeof res.minLength === "number" ? Math.max(res.minLength, check2.value) : check2.value, check2.message, refs);
+          setResponseValueAndErrors(res, "maxLength", typeof res.maxLength === "number" ? Math.min(res.maxLength, check2.value) : check2.value, check2.message, refs);
           break;
         case "includes": {
-          addPattern(res, RegExp(escapeLiteralCheckValue(check.value, refs)), check.message, refs);
+          addPattern(res, RegExp(escapeLiteralCheckValue(check2.value, refs)), check2.message, refs);
           break;
         }
         case "ip": {
-          if (check.version !== "v6") {
-            addFormat(res, "ipv4", check.message, refs);
+          if (check2.version !== "v6") {
+            addFormat(res, "ipv4", check2.message, refs);
           }
-          if (check.version !== "v4") {
-            addFormat(res, "ipv6", check.message, refs);
+          if (check2.version !== "v4") {
+            addFormat(res, "ipv6", check2.message, refs);
           }
           break;
         }
         case "base64url":
-          addPattern(res, zodPatterns.base64url, check.message, refs);
+          addPattern(res, zodPatterns.base64url, check2.message, refs);
           break;
         case "jwt":
-          addPattern(res, zodPatterns.jwt, check.message, refs);
+          addPattern(res, zodPatterns.jwt, check2.message, refs);
           break;
         case "cidr": {
-          if (check.version !== "v6") {
-            addPattern(res, zodPatterns.ipv4Cidr, check.message, refs);
+          if (check2.version !== "v6") {
+            addPattern(res, zodPatterns.ipv4Cidr, check2.message, refs);
           }
-          if (check.version !== "v4") {
-            addPattern(res, zodPatterns.ipv6Cidr, check.message, refs);
+          if (check2.version !== "v4") {
+            addPattern(res, zodPatterns.ipv6Cidr, check2.message, refs);
           }
           break;
         }
         case "emoji":
-          addPattern(res, zodPatterns.emoji(), check.message, refs);
+          addPattern(res, zodPatterns.emoji(), check2.message, refs);
           break;
         case "ulid": {
-          addPattern(res, zodPatterns.ulid, check.message, refs);
+          addPattern(res, zodPatterns.ulid, check2.message, refs);
           break;
         }
         case "base64": {
           switch (refs.base64Strategy) {
             case "format:binary": {
-              addFormat(res, "binary", check.message, refs);
+              addFormat(res, "binary", check2.message, refs);
               break;
             }
             case "contentEncoding:base64": {
-              setResponseValueAndErrors(res, "contentEncoding", "base64", check.message, refs);
+              setResponseValueAndErrors(res, "contentEncoding", "base64", check2.message, refs);
               break;
             }
             case "pattern:zod": {
-              addPattern(res, zodPatterns.base64, check.message, refs);
+              addPattern(res, zodPatterns.base64, check2.message, refs);
               break;
             }
           }
           break;
         }
         case "nanoid": {
-          addPattern(res, zodPatterns.nanoid, check.message, refs);
+          addPattern(res, zodPatterns.nanoid, check2.message, refs);
         }
         case "toLowerCase":
         case "toUpperCase":
@@ -38109,7 +38118,7 @@ function parseStringDef(def, refs) {
           break;
         default:
           /* @__PURE__ */ ((_) => {
-          })(check);
+          })(check2);
       }
     }
   }
@@ -38479,42 +38488,42 @@ function parseNumberDef(def, refs) {
   };
   if (!def.checks)
     return res;
-  for (const check of def.checks) {
-    switch (check.kind) {
+  for (const check2 of def.checks) {
+    switch (check2.kind) {
       case "int":
         res.type = "integer";
-        addErrorMessage(res, "type", check.message, refs);
+        addErrorMessage(res, "type", check2.message, refs);
         break;
       case "min":
         if (refs.target === "jsonSchema7") {
-          if (check.inclusive) {
-            setResponseValueAndErrors(res, "minimum", check.value, check.message, refs);
+          if (check2.inclusive) {
+            setResponseValueAndErrors(res, "minimum", check2.value, check2.message, refs);
           } else {
-            setResponseValueAndErrors(res, "exclusiveMinimum", check.value, check.message, refs);
+            setResponseValueAndErrors(res, "exclusiveMinimum", check2.value, check2.message, refs);
           }
         } else {
-          if (!check.inclusive) {
+          if (!check2.inclusive) {
             res.exclusiveMinimum = true;
           }
-          setResponseValueAndErrors(res, "minimum", check.value, check.message, refs);
+          setResponseValueAndErrors(res, "minimum", check2.value, check2.message, refs);
         }
         break;
       case "max":
         if (refs.target === "jsonSchema7") {
-          if (check.inclusive) {
-            setResponseValueAndErrors(res, "maximum", check.value, check.message, refs);
+          if (check2.inclusive) {
+            setResponseValueAndErrors(res, "maximum", check2.value, check2.message, refs);
           } else {
-            setResponseValueAndErrors(res, "exclusiveMaximum", check.value, check.message, refs);
+            setResponseValueAndErrors(res, "exclusiveMaximum", check2.value, check2.message, refs);
           }
         } else {
-          if (!check.inclusive) {
+          if (!check2.inclusive) {
             res.exclusiveMaximum = true;
           }
-          setResponseValueAndErrors(res, "maximum", check.value, check.message, refs);
+          setResponseValueAndErrors(res, "maximum", check2.value, check2.message, refs);
         }
         break;
       case "multipleOf":
-        setResponseValueAndErrors(res, "multipleOf", check.value, check.message, refs);
+        setResponseValueAndErrors(res, "multipleOf", check2.value, check2.message, refs);
         break;
     }
   }
@@ -38935,9 +38944,9 @@ var unwrap = (schema) => {
 };
 var patternOf = (schema) => {
   const checks = schema?._def?.checks ?? [];
-  for (const check of checks) {
-    if (check?.kind === "regex" && check.regex) return String(check.regex.source);
-    const pattern = check?._zod?.def?.pattern;
+  for (const check2 of checks) {
+    if (check2?.kind === "regex" && check2.regex) return String(check2.regex.source);
+    const pattern = check2?._zod?.def?.pattern;
     if (pattern) return String(pattern.source ?? pattern);
   }
   return void 0;
@@ -41044,10 +41053,10 @@ var sameNumber = (left, right) => {
   if (left === null || right === null) return left === right;
   return Math.abs(left - right) <= 1e-3;
 };
-var classifyField = (same, desired, current, prepared, hasPrepared) => {
+var classifyField = (same2, desired, current, prepared, hasPrepared) => {
   if (current === null || current === void 0 || current === "") return ["new", null];
-  if (same(desired, current)) return ["unchanged", null];
-  if (hasPrepared && same(prepared, current)) return ["change", null];
+  if (same2(desired, current)) return ["unchanged", null];
+  if (hasPrepared && same2(prepared, current)) return ["change", null];
   return [
     "drift",
     hasPrepared ? "Canvas holds something this workspace did not put there" : "Canvas already holds a value and this workspace has never written this field"
@@ -41080,46 +41089,46 @@ var planAssignment = ({
     send: {},
     notes: [...notes]
   };
-  const held2 = current ?? {};
+  const held3 = current ?? {};
   const last = prepared ?? {};
   const known = prepared !== null;
-  const field2 = (name, desired, currentValue, preparedValue, same2, encode) => {
+  const field2 = (name, desired, currentValue, preparedValue, same3, encode) => {
     if (desired === null || desired === void 0 || Array.isArray(desired) && !desired.length) {
       return;
     }
-    const [action, reason] = classifyField(same2, desired, currentValue, preparedValue, known);
+    const [action, reason] = classifyField(same3, desired, currentValue, preparedValue, known);
     plan.fields.push({
       field: name,
       action,
       desired: show(desired),
       current: show(currentValue),
       reason,
-      ours_changed: known ? !(preparedValue !== null && preparedValue !== void 0 && same2(desired, preparedValue)) : null
+      ours_changed: known ? !(preparedValue !== null && preparedValue !== void 0 && same3(desired, preparedValue)) : null
     });
     if (action === "unchanged" || action === "drift") return;
     const encoded = encode(desired);
     if (encoded) Object.assign(plan.send, encoded);
   };
-  const same = (a, b) => a === b;
+  const same2 = (a, b) => a === b;
   const sameList = (a, b) => Array.isArray(a) && Array.isArray(b) && [...a].sort().join("|") === [...b].sort().join("|");
-  field2("name", spec2.name, held2.name ?? null, last.name ?? null, same, (value) => ({
+  field2("name", spec2.name, held3.name ?? null, last.name ?? null, same2, (value) => ({
     name: String(value)
   }));
   field2(
     "points_possible",
     spec2.points_possible,
-    typeof held2.points_possible === "number" ? held2.points_possible : null,
+    typeof held3.points_possible === "number" ? held3.points_possible : null,
     last.points_possible ?? null,
     sameNumber,
     (value) => ({ points_possible: String(value) })
   );
-  field2("due_at", spec2.due_at, held2.due_at ?? null, last.due_at ?? null, sameInstant, (value) => ({
+  field2("due_at", spec2.due_at, held3.due_at ?? null, last.due_at ?? null, sameInstant, (value) => ({
     due_at: String(value)
   }));
   field2(
     "unlock_at",
     spec2.unlock_at,
-    held2.unlock_at ?? null,
+    held3.unlock_at ?? null,
     last.unlock_at ?? null,
     sameInstant,
     (value) => ({ unlock_at: String(value) })
@@ -41127,7 +41136,7 @@ var planAssignment = ({
   field2(
     "lock_at",
     spec2.lock_at,
-    held2.lock_at ?? null,
+    held3.lock_at ?? null,
     last.lock_at ?? null,
     sameInstant,
     (value) => ({ lock_at: String(value) })
@@ -41135,7 +41144,7 @@ var planAssignment = ({
   field2(
     "submission_types",
     spec2.submission_types,
-    Array.isArray(held2.submission_types) ? held2.submission_types : null,
+    Array.isArray(held3.submission_types) ? held3.submission_types : null,
     last.submission_types ?? null,
     sameList,
     // The list travels as a list. Joining it would reach Canvas as one
@@ -41145,7 +41154,7 @@ var planAssignment = ({
   field2(
     "allowed_extensions",
     spec2.allowed_extensions,
-    Array.isArray(held2.allowed_extensions) ? held2.allowed_extensions : null,
+    Array.isArray(held3.allowed_extensions) ? held3.allowed_extensions : null,
     last.allowed_extensions ?? null,
     sameList,
     (value) => ({ allowed_extensions: value })
@@ -41153,7 +41162,7 @@ var planAssignment = ({
   field2(
     "description",
     spec2.description,
-    held2.description ?? null,
+    held3.description ?? null,
     last.description ?? null,
     (a, b) => descriptionText(a) === descriptionText(b),
     (value) => ({ description: String(value) })
@@ -41161,7 +41170,7 @@ var planAssignment = ({
   field2(
     "assignment_group_id",
     spec2.assignment_group_id ?? null,
-    held2.assignment_group_id === null || held2.assignment_group_id === void 0 ? null : String(held2.assignment_group_id),
+    held3.assignment_group_id === null || held3.assignment_group_id === void 0 ? null : String(held3.assignment_group_id),
     last.assignment_group_id ?? null,
     (a, b) => String(a) === String(b),
     (value) => ({ assignment_group_id: String(value) })
@@ -43269,9 +43278,9 @@ var identifyName = (name, people, partial) => {
   }
   if (words4.length < 2) return { problem: "the name matches no enrolled student" };
   const nearest = rankByName(name, people);
-  const same = nearest.filter((candidate) => candidate.mean === 0);
-  if (same.length === 1) return { student: same[0].id, match: "words" };
-  if (same.length) return several(same.length);
+  const same2 = nearest.filter((candidate) => candidate.mean === 0);
+  if (same2.length === 1) return { student: same2[0].id, match: "words" };
+  if (same2.length) return several(same2.length);
   const [first, second] = nearest;
   if (first && first.mean <= CLOSE.mean && first.worst <= CLOSE.worst && (second?.mean ?? Infinity) - first.mean >= CLOSE.margin) {
     return { student: first.id, match: "close" };
@@ -45409,12 +45418,12 @@ Fix the assessment's maximum_score, its weight or the grading scheme's points, o
     deps.out("\ndry run \u2014 nothing written");
     return 0;
   }
-  const held2 = args2.target === "canvas-api" && args2.confirm ? plan.rows.filter((row) => row.action === "unchanged" && row.last_prepared === null && row.score !== null) : [];
+  const held3 = args2.target === "canvas-api" && args2.confirm ? plan.rows.filter((row) => row.action === "unchanged" && row.last_prepared === null && row.score !== null) : [];
   const noteHeld = () => {
-    if (!held2.length) return;
+    if (!held3.length) return;
     const at2 = decidedAt(runOf(context.bundle, args2.run)?.timezone);
-    const touched2 = ledger.record(args2.target, context.assessment.assessment_id, held2, { at: at2, state: "applied" });
-    deps.out(`Canvas already holds ${held2.length} of these: noted ${touched2} applied value(s) in ${ledger.save()}`);
+    const touched2 = ledger.record(args2.target, context.assessment.assessment_id, held3, { at: at2, state: "applied" });
+    deps.out(`Canvas already holds ${held3.length} of these: noted ${touched2} applied value(s) in ${ledger.save()}`);
   };
   if (!writable(plan).length && !plan.rows.some((row) => row.action === "excuse") && args2.target !== "sheets-api") {
     deps.out("\nnothing to send \u2014 no row would change in the target");
@@ -46157,9 +46166,9 @@ var runCheck = async (args2, bundle, root2, deps) => {
         cell2.course = context.courseId;
         cell2.counts = counts(plan);
         const prepared = ledger.prepared("canvas-api", id2);
-        const held2 = plan.rows.filter((row) => row.action === "unchanged" && row.last_prepared === null);
-        if (held2.length) {
-          cell2.recorded = ledger.record("canvas-api", id2, held2, { at, state: "applied" });
+        const held3 = plan.rows.filter((row) => row.action === "unchanged" && row.last_prepared === null);
+        if (held3.length) {
+          cell2.recorded = ledger.record("canvas-api", id2, held3, { at, state: "applied" });
           ledger.save();
         }
         cell2.edited = drift(plan).map((row) => ({ student_id: row.student_id, in_canvas: row.current, here: row.score }));
@@ -46488,11 +46497,11 @@ var merge = (existing, found) => {
   const byName = new Map(existing.map((connection) => [connection.name, connection]));
   const added = [];
   const skipped = [];
-  const same = (left, right) => left.type === right.type && left.baseUrl === right.baseUrl && left.courseId === right.courseId && left.chatId === right.chatId;
+  const same2 = (left, right) => left.type === right.type && left.baseUrl === right.baseUrl && left.courseId === right.courseId && left.chatId === right.chatId;
   for (const entry2 of found) {
     const taken = byName.get(entry2.connection.name);
     if (taken) {
-      if (same(taken, entry2.connection)) {
+      if (same2(taken, entry2.connection)) {
         skipped.push(entry2);
         continue;
       }
@@ -50443,6 +50452,197 @@ var validate = (b, options = {}) => {
   return issues;
 };
 
+// src/record-proposals.ts
+import { createHash as createHash6 } from "node:crypto";
+var PROPOSABLE = [
+  "outcomes",
+  "concepts",
+  "capabilities",
+  "modules",
+  "activities",
+  "documents",
+  "resources",
+  "assessments",
+  "rubrics",
+  "items",
+  "item_models"
+];
+var NEVER2 = /* @__PURE__ */ new Set([
+  "approval",
+  "professor_decision",
+  "decided_by",
+  "decided_at",
+  "provenance",
+  "generated_by",
+  "extensions",
+  "course_id",
+  "course_version_id"
+]);
+var ELSEWHERE = {
+  assessments: {
+    weight: "a weight is half of a policy that has to add up: propose it with `ainar grading propose`",
+    component: "which block work counts in is the grading policy: propose it with `ainar grading propose`"
+  },
+  modules: { week: "a topic's week moves its meetings with it: that is Planning's, in the pane" }
+};
+var SCORING = {
+  items: /* @__PURE__ */ new Set(["answer_key", "options", "maximum_score", "type", "criterion_id", "marking_guidance"]),
+  assessments: /* @__PURE__ */ new Set(["rubric", "rubric_id", "maximum_score", "curve"]),
+  rubrics: /* @__PURE__ */ new Set(["criteria"])
+};
+var scoredWork = (bundle, collection, record2) => {
+  const results = new Set(recordsOf(bundle, "submissions").map((entry2) => entry2.assessment_id));
+  if (collection === "items" || collection === "assessments") {
+    const id2 = record2.assessment_id;
+    return results.has(id2) ? id2 : null;
+  }
+  if (collection === "rubrics") {
+    const using = recordsOf(bundle, "assessments").find((entry2) => entry2.rubric_id === record2.rubric_id && results.has(entry2.assessment_id));
+    return using ? using.assessment_id : null;
+  }
+  return null;
+};
+var held = (bundle, collection, record2, fields) => {
+  for (const field2 of fields) {
+    const elsewhere2 = ELSEWHERE[collection]?.[field2];
+    if (elsewhere2) return `${field2}: ${elsewhere2}`;
+  }
+  const scoring = fields.filter((field2) => SCORING[collection]?.has(field2));
+  if (scoring.length) {
+    const work = scoredWork(bundle, collection, record2);
+    if (work) return `${work} already has results, and ${scoring.join(", ")} is what its marks were judged against; it stays as it is`;
+  }
+  return null;
+};
+var same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+var clip = (text2, max) => text2 ? String(text2).trim().slice(0, max) || null : null;
+var recordsOf = (bundle, collection) => bundle[collection] ?? [];
+var isProposable = (collection) => PROPOSABLE.includes(collection);
+var proposalTarget = (bundle, collection, id2) => {
+  if (!isProposable(collection)) {
+    throw new Error(`${collection} is not something a change is proposed to; one of: ${PROPOSABLE.join(", ")}`);
+  }
+  const idField = COLLECTION_ID_FIELDS[collection];
+  const record2 = recordsOf(bundle, collection).find((entry2) => entry2[idField] === id2);
+  if (!record2) throw new Error(`no ${collection} record '${id2}' in this course`);
+  return { record: record2, idField };
+};
+var proposalsOn = (record2) => {
+  const list = record2?.extensions?.proposals;
+  return Array.isArray(list) ? list : [];
+};
+var proposalsIn = (bundle) => {
+  const lines = [];
+  for (const collection of PROPOSABLE) {
+    const idField = COLLECTION_ID_FIELDS[collection];
+    for (const record2 of recordsOf(bundle, collection)) {
+      for (const proposal of proposalsOn(record2)) {
+        const changes = Array.isArray(proposal?.changes) ? proposal.changes : [];
+        lines.push({
+          collection,
+          record: String(record2[idField]),
+          title: typeof record2.title === "string" ? record2.title : typeof record2.name === "string" ? record2.name : null,
+          proposal,
+          stale: changes.filter((change) => !same(record2[change.field], change.from)).map((change) => change.field)
+        });
+      }
+    }
+  }
+  return lines;
+};
+var withRecord = (bundle, collection, idField, next) => {
+  const copy = structuredClone(bundle);
+  copy[collection] = (copy[collection] ?? []).map((entry2) => entry2[idField] === next[idField] ? next : entry2);
+  return copy;
+};
+var errorKeys = (bundle, root2) => new Set(validate(bundle, root2 ? { root: root2 } : {}).errors.map((issue) => `${issue.code}|${issue.location ?? ""}|${issue.message}`));
+var check = (bundle, collection, idField, record2, set, root2) => {
+  const next = { ...record2, ...set };
+  for (const [field2, value] of Object.entries(set)) if (value === null) delete next[field2];
+  const parsed = COLLECTION_SCHEMAS[collection].safeParse(next);
+  if (!parsed.success) {
+    const issue = parsed.error?.issues[0];
+    throw new Error(`the record would not be valid: ${issue ? `${issue.path.join(".") || "record"}: ${issue.message}` : "it does not parse"}`);
+  }
+  const before = errorKeys(bundle, root2);
+  const after = validate(withRecord(bundle, collection, idField, next), root2 ? { root: root2 } : {}).errors.filter(
+    (issue) => !before.has(`${issue.code}|${issue.location ?? ""}|${issue.message}`)
+  );
+  if (after.length) throw new Error(`the course would not hold together: ${after.map((issue) => `${issue.location ?? ""} ${issue.message}`.trim()).join("; ")}`);
+};
+var proposeChange = (options) => {
+  const { root: root2, bundle, collection, id: id2, set } = options;
+  const { record: record2, idField } = proposalTarget(bundle, collection, id2);
+  if (!isApproved(collection, record2)) {
+    throw new Error(`${id2} is still a draft; change the draft itself \u2014 a proposal is for what the professor has accepted`);
+  }
+  const why = clip(options.why, 2e3);
+  if (!why) throw new Error("a proposal says why (--why)");
+  const changes = [];
+  for (const [field2, to] of Object.entries(set)) {
+    if (field2 === idField || NEVER2.has(field2)) throw new Error(`${field2} is not proposed: it is the professor's, or what the record is known by`);
+    if (!same(record2[field2], to)) changes.push({ field: field2, from: record2[field2] ?? null, to: to ?? null });
+  }
+  if (!changes.length) throw new Error(`the proposal changes nothing on ${id2}`);
+  const reason = held(bundle, collection, record2, changes.map((change) => change.field));
+  if (reason) throw new Error(reason);
+  check(bundle, collection, idField, record2, Object.fromEntries(changes.map((change) => [change.field, change.to])), root2);
+  const at = options.at ?? (/* @__PURE__ */ new Date()).toISOString();
+  const proposal = {
+    id: "RP-" + createHash6("sha256").update(at + collection + id2 + JSON.stringify(changes)).digest("hex").slice(0, 8).toUpperCase(),
+    at,
+    why,
+    prompted_by: clip(options.prompted_by, 1e3),
+    by: clip(options.by, 80),
+    changes
+  };
+  const kept = { ...record2, extensions: { ...record2.extensions ?? {}, proposals: [...proposalsOn(record2), proposal] } };
+  const loaded = COLLECTION_SCHEMAS[collection].safeParse(kept);
+  if (!loaded.success || !Array.isArray((loaded.data?.extensions ?? {}).proposals)) {
+    throw new Error(`${collection} records do not keep a proposal; nothing was written`);
+  }
+  const courseId = String(bundle.course.course_id);
+  const result = writeStore(root2, options.store).edit(
+    courseId,
+    collection,
+    /* @__PURE__ */ new Map([
+      [
+        id2,
+        (node) => {
+          const list = node.getIn(["extensions", "proposals"]);
+          const items = list && Array.isArray(list.items) ? list.toJSON() : [];
+          node.setIn(["extensions", "proposals"], [...items, proposal]);
+        }
+      ]
+    ])
+  );
+  return { proposal, written: result.written };
+};
+var removeFrom = (node, proposalId) => {
+  const list = node.getIn(["extensions", "proposals"]);
+  const kept = (list && Array.isArray(list.items) ? list.toJSON() : []).filter((entry2) => entry2.id !== proposalId);
+  if (kept.length) {
+    node.setIn(["extensions", "proposals"], kept);
+    return;
+  }
+  node.deleteIn(["extensions", "proposals"]);
+  const extensions = node.get("extensions");
+  if (extensions && Array.isArray(extensions.items) && extensions.items.length === 0) node.delete("extensions");
+};
+var find = (bundle, collection, id2, proposalId) => {
+  const { record: record2, idField } = proposalTarget(bundle, collection, id2);
+  const proposal = proposalsOn(record2).find((entry2) => entry2.id === proposalId);
+  if (!proposal) throw new Error(`no proposal ${proposalId} on ${id2}`);
+  return { record: record2, idField, proposal };
+};
+var dropRecordProposal = (options) => {
+  const { root: root2, bundle, collection, id: id2 } = options;
+  find(bundle, collection, id2, options.proposal);
+  const courseId = String(bundle.course.course_id);
+  const result = writeStore(root2, options.store).edit(courseId, collection, /* @__PURE__ */ new Map([[id2, (node) => removeFrom(node, options.proposal)]]));
+  return { written: result.written };
+};
+
 // src/scoring.ts
 var emptyResult = () => ({
   scored: [],
@@ -50594,11 +50794,11 @@ var studentsByLogin = (submissions, recorded = {}) => {
     if (!byRecord.has(login)) byRecord.set(login, /* @__PURE__ */ new Set());
     byRecord.get(login).add(student);
   }
-  const withRecord = new Set([...byRecord.values()].flatMap((students2) => [...students2]));
+  const withRecord2 = new Set([...byRecord.values()].flatMap((students2) => [...students2]));
   const owners = /* @__PURE__ */ new Map();
   for (const [login, students2] of byLink) {
     if (byRecord.has(login)) continue;
-    const others = [...students2].filter((student) => !withRecord.has(student));
+    const others = [...students2].filter((student) => !withRecord2.has(student));
     if (students2.size === 1 && others.length === 1) owners.set(login, others[0]);
   }
   for (const [login, students2] of byRecord) if (students2.size === 1) owners.set(login, [...students2][0]);
@@ -51225,8 +51425,8 @@ var LinkTable = class _LinkTable {
   /** Put a match in the review queue, replacing what was queued for the same key. */
   queue(syncId, key3, entry2) {
     const before = this.pending[syncId]?.[key3];
-    const same = before && before.label === entry2.label && before.why === entry2.why && before.line === entry2.line && JSON.stringify(before.candidates) === JSON.stringify(entry2.candidates) && JSON.stringify(before.context ?? null) === JSON.stringify(entry2.context ?? null);
-    if (same) return;
+    const same2 = before && before.label === entry2.label && before.why === entry2.why && before.line === entry2.line && JSON.stringify(before.candidates) === JSON.stringify(entry2.candidates) && JSON.stringify(before.context ?? null) === JSON.stringify(entry2.context ?? null);
+    if (same2) return;
     (this.pending[syncId] ??= {})[key3] = entry2;
     this.dirty = true;
   }
@@ -51386,7 +51586,7 @@ var matchRow = (row, context) => {
       }
       if (context.unsure === "ask") return { status: "check", student: identity.student, how: match };
       const others = nameCandidates(row.name, { store: context.store, enrolled }).filter((candidate) => candidate.student !== identity.student).map((candidate) => ({ student: candidate.student, match: `distance ${candidate.distance}` }));
-      return held(row, context, {
+      return held2(row, context, {
         problem: `${match === "close" ? "a close spelling" : "only one word"} of ${identity.student} \u2014 confirm it, or link someone else`,
         candidates: [{ student: identity.student, match }, ...others]
       });
@@ -51399,9 +51599,9 @@ var matchRow = (row, context) => {
     student: candidate.student,
     match: `distance ${candidate.distance}`
   })) : [];
-  return held(row, context, { problem: lastProblem ?? "the row matches no enrolled student", candidates: near });
+  return held2(row, context, { problem: lastProblem ?? "the row matches no enrolled student", candidates: near });
 };
-var held = (row, context, { problem, candidates: candidates2 }) => {
+var held2 = (row, context, { problem, candidates: candidates2 }) => {
   const key3 = rowKeys(row)[0] ?? null;
   if (key3) {
     context.links.queue(context.syncId, key3, {
@@ -51688,9 +51888,9 @@ var planSync = (options) => {
     for (const id2 of ownedEvaluations(own.submission_id)) wantedEvaluations.add(id2);
   };
   const courseWord = (student, assessmentId) => {
-    const held2 = submissions.filter((entry2) => entry2.assessment_id === assessmentId && entry2.student_id === student);
-    if (!held2.length) return "";
-    const own = held2.find(ours);
+    const held3 = submissions.filter((entry2) => entry2.assessment_id === assessmentId && entry2.student_id === student);
+    if (!held3.length) return "";
+    const own = held3.find(ours);
     if (own) return String(own.extensions?.mark ?? "").toUpperCase();
     const criteria = criteriaOf2.get(assessmentId) ?? [];
     let scored = 0;
@@ -51702,7 +51902,7 @@ var planSync = (options) => {
       maximum += Number(criterion2.maximum_score);
     }
     if (!maximum) return null;
-    const late2 = held2.some((entry2) => entry2.status === "late");
+    const late2 = held3.some((entry2) => entry2.status === "late");
     const fits = [...marks].filter(([, mark]) => Math.abs(mark.factor - scored / maximum) < 0.01 && mark.status === "late" === late2);
     return fits.length === 1 ? fits[0][0] : null;
   };
@@ -52027,7 +52227,7 @@ var writeSyncs = (root2, courseId, runId, syncs, store) => {
 };
 
 // src/sync/sheet-marks.ts
-import { createHash as createHash6, randomBytes as randomBytes2 } from "node:crypto";
+import { createHash as createHash7, randomBytes as randomBytes2 } from "node:crypto";
 import { readFileSync as readFileSync27, statSync as statSync15 } from "node:fs";
 import { resolve as resolve16 } from "node:path";
 var sheetConfigFromSync = (sync, legacy) => {
@@ -52060,7 +52260,7 @@ var fingerprintOf = (grid) => {
     return cells;
   });
   while (rows.length && !rows[rows.length - 1].length) rows.pop();
-  return createHash6("sha256").update(JSON.stringify(rows)).digest("hex").slice(0, 32);
+  return createHash7("sha256").update(JSON.stringify(rows)).digest("hex").slice(0, 32);
 };
 var openSheet = async (sync, config, rosterDirectory, given) => {
   if (!config.url) throw new Error(`sync ${sync.sync_id} names no sheet: set where.sheet, or pass --from export.csv`);
@@ -52711,7 +52911,7 @@ var indent = (text2) => `      ${text2}`;
 
 // src/homework.ts
 import { execFileSync } from "node:child_process";
-import { createHash as createHash7 } from "node:crypto";
+import { createHash as createHash8 } from "node:crypto";
 import {
   copyFileSync as copyFileSync2,
   existsSync as existsSync18,
@@ -52919,8 +53119,8 @@ var fetchGet = (token) => async (path) => {
 
 // src/homework.ts
 var REPO_PATTERN = /^[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?\/[A-Za-z0-9._-]+$/;
-var NEVER2 = /* @__PURE__ */ new Set([".git", ".env", "node_modules", "__pycache__", ".venv", "venv", ".DS_Store"]);
-var skip = (name) => NEVER2.has(name) || name.endsWith(".pyc");
+var NEVER3 = /* @__PURE__ */ new Set([".git", ".env", "node_modules", "__pycache__", ".venv", "venv", ".DS_Store"]);
+var skip = (name) => NEVER3.has(name) || name.endsWith(".pyc");
 var filesUnder = (dir, base = dir) => {
   const found = [];
   let entries2;
@@ -52937,7 +53137,7 @@ var filesUnder = (dir, base = dir) => {
   }
   return found;
 };
-var blobSha = (contents) => createHash7("sha1").update(Buffer.concat([Buffer.from(`blob ${contents.length}\0`), contents])).digest("hex");
+var blobSha = (contents) => createHash8("sha1").update(Buffer.concat([Buffer.from(`blob ${contents.length}\0`), contents])).digest("hex");
 var normaliseEol = (contents) => contents.includes(0) ? contents : Buffer.from(contents.toString("binary").replace(/\r\n/g, "\n"), "binary");
 var homeworkDir = (root2, assessment) => {
   const recorded = assessment?.extensions?.github?.local_path;
@@ -53350,7 +53550,7 @@ import {
   statSync as statSync17,
   writeFileSync as writeFileSync18
 } from "node:fs";
-import { createHash as createHash8 } from "node:crypto";
+import { createHash as createHash9 } from "node:crypto";
 import { basename as basename6, dirname as dirname16, extname as extname2, join as join31, relative as relative3 } from "node:path";
 var isLeftover = (name) => name.startsWith(".") || /\.bak(-|\.|$)|~$|\.orig$/i.test(name);
 var entriesOf = (dir) => {
@@ -53510,7 +53710,7 @@ var archiveRun = (options) => {
         continue;
       }
       const bytes = statSync17(full2).size;
-      const sha2562 = createHash8("sha256").update(readFileSync30(full2)).digest("hex");
+      const sha2562 = createHash9("sha256").update(readFileSync30(full2)).digest("hex");
       result.manifested.push({ path: `${name}/${relativePath}`, bytes, sha256: sha2562 });
     }
   }
@@ -53550,7 +53750,7 @@ var manifest = (term, result) => {
 };
 
 // src/material-folders.ts
-import { createHash as createHash9 } from "node:crypto";
+import { createHash as createHash10 } from "node:crypto";
 import {
   existsSync as existsSync20,
   mkdirSync as mkdirSync17,
@@ -53615,7 +53815,7 @@ var planFolders = (names) => {
   }
   return { to, left };
 };
-var digest2 = (bytes) => "sha256:" + createHash9("sha256").update(bytes).digest("hex");
+var digest2 = (bytes) => "sha256:" + createHash10("sha256").update(bytes).digest("hex");
 var organizeMaterials = (options) => {
   const { root: root2, courseDir, courseKey, dryRun = false } = options;
   const dir = join32(courseDir, "materials");
@@ -56435,7 +56635,7 @@ var import_yaml13 = __toESM(require_dist(), 1);
 import { execFileSync as execFileSync2 } from "node:child_process";
 import { existsSync as existsSync28, readFileSync as readFileSync34 } from "node:fs";
 import { basename as basename12, dirname as dirname24, join as join39, relative as relative8, resolve as resolve19, sep as sep8 } from "node:path";
-import { createHash as createHash10 } from "node:crypto";
+import { createHash as createHash11 } from "node:crypto";
 var MANIFEST2 = "materials.yaml";
 var Producer = external_exports.object({
   id: external_exports.string().min(1),
@@ -56581,7 +56781,7 @@ var buildMaterials = async (options) => {
         mime_type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         original_filename: basename12(artefact),
         size_bytes: bytes.length,
-        checksum: "sha256:" + createHash10("sha256").update(bytes).digest("hex"),
+        checksum: "sha256:" + createHash11("sha256").update(bytes).digest("hex"),
         course_version_id: options.courseVersionId,
         module_id: producer.module_id ?? null,
         concepts: producer.concepts,
@@ -56617,7 +56817,7 @@ var buildMaterials = async (options) => {
             mime_type: "application/pdf",
             original_filename: basename12(own),
             size_bytes: ownBytes.length,
-            checksum: "sha256:" + createHash10("sha256").update(ownBytes).digest("hex"),
+            checksum: "sha256:" + createHash11("sha256").update(ownBytes).digest("hex"),
             course_version_id: options.courseVersionId,
             module_id: producer.module_id ?? null,
             concepts: producer.concepts,
@@ -56647,7 +56847,7 @@ var buildMaterials = async (options) => {
         mime_type: "application/pdf",
         original_filename: basename12(pdf),
         size_bytes: pdfBytes.length,
-        checksum: "sha256:" + createHash10("sha256").update(pdfBytes).digest("hex"),
+        checksum: "sha256:" + createHash11("sha256").update(pdfBytes).digest("hex"),
         course_version_id: options.courseVersionId,
         module_id: producer.module_id ?? null,
         // A PDF teaches what its deck teaches. Carried rather than left empty,
@@ -56672,7 +56872,7 @@ var buildMaterials = async (options) => {
 };
 
 // src/exam-paper.ts
-import { createHash as createHash11 } from "node:crypto";
+import { createHash as createHash12 } from "node:crypto";
 import { mkdirSync as mkdirSync19, readFileSync as readFileSync35, readdirSync as readdirSync8, statSync as statSync20, writeFileSync as writeFileSync21 } from "node:fs";
 import { basename as basename13, isAbsolute as isAbsolute5, join as join41, relative as relative9, resolve as resolve21, sep as sep9 } from "node:path";
 
@@ -56994,8 +57194,8 @@ async function renderPdf(exam, output, answers) {
         const extra = spareLines(first.layout);
         if (extra.size) {
           const filled = await layoutPdf(exam, answers, fit, extra);
-          const same = filled.layout.placed.every((page, at) => page === first.layout.placed[at]);
-          if (filled.pages === first.pages && same) bytes = filled.bytes;
+          const same2 = filled.layout.placed.every((page, at) => page === first.layout.placed[at]);
+          if (filled.pages === first.pages && same2) bytes = filled.bytes;
         }
       }
       await mkdir2(dirname25(output), { recursive: true });
@@ -57404,7 +57604,7 @@ var registerPapers = (options) => {
         mime_type: MIME2[paper.format],
         original_filename: basename13(paper.path),
         size_bytes: bytes.length,
-        checksum: "sha256:" + createHash11("sha256").update(bytes).digest("hex"),
+        checksum: "sha256:" + createHash12("sha256").update(bytes).digest("hex"),
         course_id: bundle.course.course_id,
         course_version_id: assessment.course_version_id ?? null,
         created_at: stamp,
@@ -59066,7 +59266,7 @@ var checkDefence = (options) => {
 };
 
 // src/grading-policy.ts
-import { createHash as createHash12 } from "node:crypto";
+import { createHash as createHash13 } from "node:crypto";
 var COMPONENT_ID = /^[A-Z][A-Z0-9-]{0,31}$/;
 var CLOSE2 = 1e-3;
 var presets = () => activeProfile().grading.presets;
@@ -59118,7 +59318,7 @@ var currentProposal = (bundle, runId) => {
 var policyBase = (bundle, runId) => {
   const current = currentProposal(bundle, runId);
   const ordered = Object.keys(current.assignments).sort().map((id2) => [id2, current.assignments[id2].component, current.assignments[id2].weight]);
-  return createHash12("sha256").update(JSON.stringify([current.components, current.points, ordered])).digest("hex").slice(0, 16);
+  return createHash13("sha256").update(JSON.stringify([current.components, current.points, ordered])).digest("hex").slice(0, 16);
 };
 var policyDocument = (bundle, runId) => {
   const run3 = runById(bundle).get(runId);
@@ -59359,7 +59559,7 @@ var policyImpact = (bundle, runId, proposal, options = {}) => {
 };
 
 // src/grading-proposals.ts
-import { createHash as createHash13 } from "node:crypto";
+import { createHash as createHash14 } from "node:crypto";
 var proposalsOf = (bundle, runId) => {
   const run3 = runById(bundle).get(runId);
   const list = run3?.grading_scheme?.extensions?.proposals;
@@ -59385,11 +59585,11 @@ var recordProposal = (root2, bundle, runId, raw, {
   if (impact2.nothing) throw new Error("the proposal changes nothing against the current policy");
   const body = { components: proposal.components.map(stripped), points: proposal.points, assignments: proposal.assignments };
   const entry2 = {
-    id: "P-" + createHash13("sha256").update(at + JSON.stringify(body)).digest("hex").slice(0, 8).toUpperCase(),
+    id: "P-" + createHash14("sha256").update(at + JSON.stringify(body)).digest("hex").slice(0, 8).toUpperCase(),
     at,
-    request: clip(request, 1e3),
-    note: clip(note2, 2e3),
-    by: clip(by, 80),
+    request: clip2(request, 1e3),
+    note: clip2(note2, 2e3),
+    by: clip2(by, 80),
     base: policyBase(bundle, runId),
     summary: impact2.summary,
     proposal: body
@@ -59431,7 +59631,7 @@ var dropProposals = (root2, bundle, runId, id2, store) => {
   );
   return { dropped: before.length - kept.length, written: result.written };
 };
-var clip = (value, length) => {
+var clip2 = (value, length) => {
   const text2 = typeof value === "string" ? value.trim() : "";
   return text2 ? text2.slice(0, length) : null;
 };
@@ -59464,7 +59664,7 @@ var wavSeconds = (bytes) => {
   return null;
 };
 var mp4Seconds = (bytes) => {
-  const find = (from, to, type) => {
+  const find2 = (from, to, type) => {
     for (let at = from; at + 8 <= to; ) {
       let size = bytes.readUInt32BE(at);
       const kind = bytes.toString("ascii", at + 4, at + 8);
@@ -59479,8 +59679,8 @@ var mp4Seconds = (bytes) => {
     }
     return null;
   };
-  const moov = find(0, bytes.length, "moov");
-  const mvhd = moov && find(moov[0], moov[1], "mvhd");
+  const moov = find2(0, bytes.length, "moov");
+  const mvhd = moov && find2(moov[0], moov[1], "mvhd");
   if (!mvhd) return null;
   const version = bytes.readUInt8(mvhd[0]);
   const timescale = version === 1 ? bytes.readUInt32BE(mvhd[0] + 20) : bytes.readUInt32BE(mvhd[0] + 12);
@@ -59590,7 +59790,7 @@ var batchStatement = (statement) => `${statement} This defence was recorded outs
 
 // src/materials-import.ts
 import { execFileSync as execFileSync3 } from "node:child_process";
-import { createHash as createHash14 } from "node:crypto";
+import { createHash as createHash15 } from "node:crypto";
 import { existsSync as existsSync32, readFileSync as readFileSync40 } from "node:fs";
 import { basename as basename15, relative as relative11, resolve as resolve22, sep as sep11 } from "node:path";
 var readSlides = (pptx) => {
@@ -59692,7 +59892,7 @@ var importMaterial = (options) => {
     mime_type: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
     original_filename: basename15(file),
     size_bytes: bytes.length,
-    checksum: "sha256:" + createHash14("sha256").update(bytes).digest("hex"),
+    checksum: "sha256:" + createHash15("sha256").update(bytes).digest("hex"),
     course_version_id: options.courseVersionId,
     module_id: options.moduleId ?? null,
     concepts: union,
@@ -60109,8 +60309,8 @@ var examPairs = (b, assessment) => {
     const answered2 = response.chosen_options?.length || words3(response.raw_response).length;
     if (!answered2) continue;
     const students2 = byItem.get(response.item_id) ?? /* @__PURE__ */ new Map();
-    const held2 = students2.get(response.student_id);
-    if (!held2 || (submissions.get(held2.submission_id)?.attempt ?? 1) <= (submission.attempt ?? 1)) {
+    const held3 = students2.get(response.student_id);
+    if (!held3 || (submissions.get(held3.submission_id)?.attempt ?? 1) <= (submission.attempt ?? 1)) {
       students2.set(response.student_id, response);
     }
     byItem.set(response.item_id, students2);
@@ -79160,7 +79360,7 @@ var readText = (path) => {
 };
 
 // src/publish.ts
-import { createHash as createHash15 } from "node:crypto";
+import { createHash as createHash16 } from "node:crypto";
 import { readFileSync as readFileSync45 } from "node:fs";
 var TARGETS3 = ["page", "homework", "canvas", "telegram", "update"];
 var isUpdate = (target) => target === "update";
@@ -79232,7 +79432,7 @@ var describePublication = (last, now, titles) => {
 };
 var materialChecksums = (prints) => new Map(prints.map((print) => [print.documentId, print.actual]));
 var TELEGRAM_LIMIT = 4096;
-var announcementDigest = (text2) => "sha256:" + createHash15("sha256").update(text2.trim()).digest("hex");
+var announcementDigest = (text2) => "sha256:" + createHash16("sha256").update(text2.trim()).digest("hex");
 var checkAnnouncement = (text2, items) => {
   const refusals = [];
   const warnings = [];
@@ -79346,7 +79546,7 @@ var publishPlan = (options) => {
 };
 
 // src/freshness.ts
-import { createHash as createHash16 } from "node:crypto";
+import { createHash as createHash17 } from "node:crypto";
 import { readFileSync as readFileSync46, statSync as statSync22 } from "node:fs";
 import { basename as basename16, join as join48 } from "node:path";
 var SOURCE_FORMATS = /* @__PURE__ */ new Set(["md", "markdown", "txt", "yaml", "yml", "py", "ipynb"]);
@@ -79362,7 +79562,7 @@ var stemOf = (key3) => {
   const dot = name.lastIndexOf(".");
   return dot === -1 ? name : name.slice(0, dot);
 };
-var digest3 = (contents) => "sha256:" + createHash16("sha256").update(contents).digest("hex");
+var digest3 = (contents) => "sha256:" + createHash17("sha256").update(contents).digest("hex");
 var fingerprints = (bundle, courseVersionId, root2) => {
   const prints = [];
   for (const document2 of bundle.documents) {
@@ -79733,7 +79933,7 @@ var describeRecordImpact = (found) => {
 import { resolve as resolve23 } from "node:path";
 
 // src/acceptance.ts
-import { createHash as createHash17 } from "node:crypto";
+import { createHash as createHash18 } from "node:crypto";
 import { appendFileSync, existsSync as existsSync37, mkdirSync as mkdirSync25, readFileSync as readFileSync47 } from "node:fs";
 import { homedir as homedir14 } from "node:os";
 import { join as join49 } from "node:path";
@@ -79760,7 +79960,7 @@ var draftDigest = (collection, record2) => {
   const skip2 = /* @__PURE__ */ new Set([...NOT_CONTENT["*"], ...NOT_CONTENT[collection] ?? []]);
   const content = {};
   for (const [key3, value] of Object.entries(record2)) if (!skip2.has(key3)) content[key3] = value;
-  return createHash17("sha256").update(JSON.stringify(canonical(content))).digest("hex").slice(0, 32);
+  return createHash18("sha256").update(JSON.stringify(canonical(content))).digest("hex").slice(0, 32);
 };
 var keyOf2 = (collection, id2, provenance) => `${collection}:${id2}@${String(provenance?.created_at ?? "")}`;
 var draftsDir = (base = null) => base ?? process.env.AINAR_DRAFTS_DIR ?? join49(homedir14(), ".ainar", "drafts");
@@ -80107,7 +80307,7 @@ var openCourseStore = (root2, options = {}) => {
 };
 
 // src/press.ts
-import { createHash as createHash18, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
+import { createHash as createHash19, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
 import { existsSync as existsSync38, mkdirSync as mkdirSync26, readdirSync as readdirSync12, readFileSync as readFileSync48, statSync as statSync23, unlinkSync, writeFileSync as writeFileSync26 } from "node:fs";
 import { userInfo } from "node:os";
 import { join as join51, relative as relative12, resolve as resolve24, isAbsolute as isAbsolute6 } from "node:path";
@@ -80235,6 +80435,9 @@ var ACTIONS = [
   },
   // ------------------------------------------------------------ the word: a press, a card, or (POL-5) chat; held by the CLI since POL-3
   { id: "rubric.accept", level: "word", enforced: "press", title: "Accept a rubric", cli: { command: ["grade", "accept-rubric"] } },
+  // POL-8: only the pane applies a proposal (its date and week guards are the
+  // pane's), so there is no command to hold.
+  { id: "proposal.accept", level: "word", enforced: "press", title: "Accept a proposed change to an accepted record" },
   {
     id: "publish",
     level: "word",
@@ -80331,6 +80534,8 @@ var ACTIONS = [
     level: "report",
     enforced: "prompt",
     title: "Propose a change to anything, beside the original",
+    // POL-8: kept on the record (`extensions.proposals`); the record is unchanged.
+    cli: { command: ["propose"] },
     trigger: { on: { after: "class.misled" }, then: "does" }
   },
   {
@@ -80449,7 +80654,7 @@ var decidesOrSends = (argv) => {
   const action = actionForArgv(argv);
   return action && action.level === "word" && !mayRun(action, null).ok ? cliLabel(action) : null;
 };
-var sha256 = (text2) => createHash18("sha256").update(text2).digest("hex");
+var sha256 = (text2) => createHash19("sha256").update(text2).digest("hex");
 var message = (press) => Buffer.from(JSON.stringify({ v: 1, at: press.at, argv: press.argv, input: press.input }));
 var signedByHarness = (record2, key3, sig) => {
   const known = knownKeys().get(key3);
@@ -80723,6 +80928,12 @@ var HELP = `ainar \u2014 the AINAR course model CLI
   grading RUN [--json]     the grading policy as an editable proposal: blocks,
                            every assessment's block and weight, lock, pending
                            proposals
+  propose RUN COLLECTION ID --set FIELD=VALUE [--set-json FIELD=JSON] --why WHY
+          [--prompted-by WHAT] [--by MODEL]
+                           propose a change to an accepted record, kept beside
+                           it until the professor accepts it in the pane
+                           (POL-8). The record is unchanged. Refused on a draft
+  propose list RUN [--json] | propose drop RUN COLLECTION ID RP-\u2026
   grading propose RUN --file P.json [--note WHY] [--request WORDS] [--by WHO]
                            record a proposed policy for the professor to load in
                            the Gradebook's editor; checked like the editor's own
@@ -81485,6 +81696,88 @@ ${errors} error(s), ${warnings} warning(s)`);
       }
       out(`
 ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists decisions that kept the same score"}`);
+      break;
+    }
+    case "propose": {
+      const usage = `usage: propose RUN COLLECTION ID --set FIELD=VALUE [--set \u2026] [--set-json FIELD=JSON] --why WHY [--prompted-by WHAT] [--by MODEL]
+       propose list RUN [--json] | propose drop RUN COLLECTION ID RP-\u2026
+       COLLECTION is one of: ${PROPOSABLE.join(", ")}`;
+      const sub = rest[0] === "list" || rest[0] === "drop" ? rest[0] : null;
+      const runId = sub ? rest[1] : rest[0];
+      if (!runId) {
+        console.error(usage);
+        process.exit(2);
+      }
+      const bundle = forRun(runId);
+      if (sub === "list") {
+        const lines = proposalsIn(bundle);
+        if (args.includes("--json")) {
+          out(JSON.stringify(lines, null, 2));
+          break;
+        }
+        if (!lines.length) out("no proposals");
+        for (const line of lines) {
+          out(`${line.proposal.id}  ${line.collection} ${line.record}${line.title ? ` \xAB${line.title}\xBB` : ""}${line.stale.length ? `  STALE: ${line.stale.join(", ")} changed since` : ""}`);
+          for (const change of line.proposal.changes) out(`    ${change.field}: ${JSON.stringify(change.from)} \u2192 ${JSON.stringify(change.to)}`);
+          out(`    why: ${line.proposal.why}`);
+        }
+        break;
+      }
+      const [collection, id2] = sub ? rest.slice(2) : rest.slice(1);
+      if (!collection || !id2) {
+        console.error(usage);
+        process.exit(2);
+      }
+      try {
+        if (sub === "drop") {
+          const proposal2 = rest[4];
+          if (!proposal2) {
+            console.error(usage);
+            process.exit(2);
+          }
+          const { written: written2 } = dropRecordProposal({ root, bundle, collection, id: id2, proposal: proposal2, store: workspace.store });
+          out(`dropped ${proposal2} from ${id2}`);
+          for (const path of written2) out(`wrote ${relative13(root, path)}`);
+          break;
+        }
+        const split = (pair, what) => {
+          const at = pair.indexOf("=");
+          if (at <= 0) throw new Error(`${what} takes FIELD=VALUE, got '${pair}'`);
+          return [pair.slice(0, at).trim(), pair.slice(at + 1)];
+        };
+        const set = {};
+        for (const pair of flagAll("set")) {
+          const [field2, value] = split(pair, "--set");
+          set[field2] = value.trim() === "" ? null : value;
+        }
+        for (const pair of flagAll("set-json")) {
+          const [field2, text2] = split(pair, "--set-json");
+          try {
+            set[field2] = JSON.parse(text2);
+          } catch {
+            throw new Error(`--set-json ${field2}: not JSON`);
+          }
+        }
+        if (!Object.keys(set).length) throw new Error("name at least one field: --set FIELD=VALUE");
+        const { proposal, written } = proposeChange({
+          root,
+          bundle,
+          collection,
+          id: id2,
+          set,
+          why: flag("why") ?? "",
+          prompted_by: flag("prompted-by") ?? null,
+          by: flag("by") ?? null,
+          store: workspace.store
+        });
+        out(`proposal ${proposal.id} recorded on ${id2}`);
+        for (const change of proposal.changes) out(`  ${change.field}: ${JSON.stringify(change.from)} \u2192 ${JSON.stringify(change.to)}`);
+        for (const path of written) out(`wrote ${relative13(root, path)}`);
+        out(`${id2} itself is unchanged; the professor accepts or rejects the proposal in the pane (Today \xB7 Proposed).`);
+      } catch (error2) {
+        console.error(`not recorded: ${String(error2.message)}`);
+        process.exit(1);
+      }
       break;
     }
     case "grading": {

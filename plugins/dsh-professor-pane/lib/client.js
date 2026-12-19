@@ -35,6 +35,7 @@ var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: tru
 // client/main.js
 var main_exports = {};
 __export(main_exports, {
+  AssistantBands: () => AssistantBands,
   CourseMode: () => CourseMode,
   DefenceDesk: () => DefenceDesk,
   Integrations: () => Integrations,
@@ -862,6 +863,13 @@ a.pp-nav-row,a.pp-nav-icon{text-decoration:none;color:inherit;cursor:pointer}
 .pp-atemplate{font:inherit;font-size:12.5px;padding:6px 8px;border-radius:8px;resize:vertical;color:inherit;
   background:var(--dsw-alias-bg-l1,#fff);border:1px solid var(--dsw-alias-border-l2,#e3e3e6)}
 .pp-acheck{display:inline-flex;align-items:center;gap:4px}
+.pp-achange{align-items:flex-start}
+.pp-aacts{flex:none;display:flex;flex-direction:column;gap:6px;padding-top:2px}
+.pp-adiff{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-top:6px}
+.pp-adiff small{grid-column:1/-1;font-size:10.5px;color:var(--dsw-alias-label-tertiary,#6b6b6b)}
+.pp-adiff del,.pp-adiff ins{display:block;padding:4px 6px;border-radius:6px;text-decoration:none;white-space:pre-wrap;overflow-wrap:anywhere}
+.pp-adiff del{background:rgba(180,52,42,.08);color:var(--dsw-alias-label-secondary,#555)}
+.pp-adiff ins{background:rgba(46,125,79,.1)}
 .pp-wiring-waiting{color:#a5561f;font-weight:600}
 .pp-stiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px}
 .pp-stile{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;
@@ -3014,12 +3022,12 @@ function DefenceStage(props) {
   const entry = stageQuestionId ? questions.find((q) => q.id === stageQuestionId) : null;
   const lastId = captions && captions.question;
   const last = lastId ? questions.find((q) => q.id === lastId) : null;
-  const shown = entry || last;
+  const shown2 = entry || last;
   const pickedMark = wholeRec && wholeMarks.length ? wholeMarks[wholeMarks.length - 1] : null;
   const picked = pickedMark && pickedMark.question_id ? questions.find((q) => q.id === pickedMark.question_id) : null;
   const latestSplit = (data && data.splits || []).filter((entry2) => entry2.question_id === "Q0").slice(-1)[0] || null;
   const questionNumber = wholeMarks.length + (desk.examiner && wholeRec ? 0 : 1);
-  const heading = wholeRec ? "The whole defence" + (recording.paused ? " · paused" : "") + (wholeMarks.length ? " · question " + questionNumber + (picked ? " (" + picked.id + ")" : "") : "") : splitting ? "Dividing the defence into its questions…" : entry ? entry.id + (entry.follows ? " · follow-up on " + entry.follows : "") + (entry.criterion_id ? " · " + ((data.criteria || []).find((c) => c.id === entry.criterion_id) || {}).title : "") : shown ? shown.kind === "whole" ? "The whole defence, recorded" : shown.id + " answered" : consented ? "Ready" : "Before anything is recorded";
+  const heading = wholeRec ? "The whole defence" + (recording.paused ? " · paused" : "") + (wholeMarks.length ? " · question " + questionNumber + (picked ? " (" + picked.id + ")" : "") : "") : splitting ? "Dividing the defence into its questions…" : entry ? entry.id + (entry.follows ? " · follow-up on " + entry.follows : "") + (entry.criterion_id ? " · " + ((data.criteria || []).find((c) => c.id === entry.criterion_id) || {}).title : "") : shown2 ? shown2.kind === "whole" ? "The whole defence, recorded" : shown2.id + " answered" : consented ? "Ready" : "Before anything is recorded";
   const words = captions && (!stageQuestionId || captions.question === stageQuestionId) ? captions : null;
   const heardWords = words ? words.pieces.slice(words.from || 0).map((piece) => piece.text).join(" ").split(/\s+/).filter(Boolean) : [];
   const spoken = heardWords.length > 80 ? ["…"].concat(heardWords.slice(-80)) : heardWords;
@@ -3035,7 +3043,7 @@ function DefenceStage(props) {
         "div",
         { className: "pp-stageq" },
         h("b", null, heading.replace(/ · undefined$/, "") + (examiner ? " · the assistant asks" : "")),
-        assistantLine ? h("div", null, assistantLine) : picked ? h("div", null, picked.text) : entry && entry.kind !== "whole" ? h("div", null, entry.text) : !consented ? h("div", null, "Open the drawer: the student agrees first.") : !recording && !handsFree && !shown ? h(
+        assistantLine ? h("div", null, assistantLine) : picked ? h("div", null, picked.text) : entry && entry.kind !== "whole" ? h("div", null, entry.text) : !consented ? h("div", null, "Open the drawer: the student agrees first.") : !recording && !handsFree && !shown2 ? h(
           "div",
           null,
           mode === "whole" ? "One recording of the whole defence, transcribed as you talk. Press Space at each new question; it is divided into its questions afterwards." : mode === "live" ? "The assistant asks aloud, from the prepared questions, the rubric and the code, and follows up. You can make it wait, or tell it what to ask, at any moment. It does not mark." : "Hands-free, one question at a time: an answer ends after a pause, and the next question comes up."
@@ -5067,11 +5075,11 @@ function useRunJobs(runId, sessionId, version) {
     const load = () => ask("/api/jobs?run=" + encodeURIComponent(runId), sessionId).then((value) => {
       if (!live) return;
       const now = Date.now();
-      const shown = (value.jobs || []).filter(
+      const shown2 = (value.jobs || []).filter(
         (job) => (job.background || job.queued) && (!job.finishedAt || now - Date.parse(job.finishedAt) < RECENT_MS)
       );
-      setJobs(shown);
-      if (shown.some((job) => !job.finishedAt)) timer = setTimeout(load, EVERY);
+      setJobs(shown2);
+      if (shown2.some((job) => !job.finishedAt)) timer = setTimeout(load, EVERY);
     }).catch(() => {
       if (live) timer = setTimeout(load, EVERY * 5);
     });
@@ -5291,7 +5299,7 @@ var CHANGES_AT_FIRST = 12;
 function SheetPlan(props) {
   const plan = props.plan;
   const [all, setAll] = React.useState(false);
-  const shown = all ? plan.changes : plan.changes.slice(0, CHANGES_AT_FIRST);
+  const shown2 = all ? plan.changes : plan.changes.slice(0, CHANGES_AT_FIRST);
   return h(
     React.Fragment,
     null,
@@ -5301,12 +5309,12 @@ function SheetPlan(props) {
       sheetLine(plan) + (plan.rows !== null ? " · " + plural(plan.rows, "row") + " read" : ""),
       plan.from === "export" ? h("span", { className: "pp-as" }, " (from the downloaded copy)") : null
     ),
-    shown.length ? h(
+    shown2.length ? h(
       "ul",
       null,
-      shown.map((change, index) => h("li", { key: index }, (change.name || change.student) + " · " + change.title + ": " + change.said))
+      shown2.map((change, index) => h("li", { key: index }, (change.name || change.student) + " · " + change.title + ": " + change.said))
     ) : null,
-    plan.changes.length > shown.length ? h("button", { type: "button", className: "pp-morebtn", onClick: () => setAll(true) }, "Show " + (plan.changes.length - shown.length) + " more") : null,
+    plan.changes.length > shown2.length ? h("button", { type: "button", className: "pp-morebtn", onClick: () => setAll(true) }, "Show " + (plan.changes.length - shown2.length) + " more") : null,
     plan.held ? h("span", { className: "pp-as" }, plural(plan.held, "row") + " the sync was not sure of wait for you under Names to confirm.") : null,
     plan.problems ? h("span", { className: "pp-as" }, plural(plan.problems, "row") + " could not be read.") : null
   );
@@ -6187,12 +6195,12 @@ function CanvasDifferences(props) {
         )
       ),
       rows.length ? grouped(rows).map((group) => {
-        const shown = more[group.id] ? group.rows : group.rows.slice(0, ROWS_AT_FIRST);
+        const shown2 = more[group.id] ? group.rows : group.rows.slice(0, ROWS_AT_FIRST);
         return h(
           React.Fragment,
           { key: group.id },
           h("p", { className: "pp-dgroup" }, group.title + " · " + group.rows.length),
-          shown.map(
+          shown2.map(
             (entry) => h(DiffRow, {
               entry,
               key: entry.key,
@@ -6202,14 +6210,14 @@ function CanvasDifferences(props) {
               onSettled: reread
             })
           ),
-          group.rows.length > shown.length ? h(
+          group.rows.length > shown2.length ? h(
             "button",
             {
               type: "button",
               className: "pp-morebtn",
               onClick: () => setMore(Object.assign({}, more, { [group.id]: true }))
             },
-            "Show " + (group.rows.length - shown.length) + " more"
+            "Show " + (group.rows.length - shown2.length) + " more"
           ) : null
         );
       }) : h("p", { className: "pp-as" }, "Nothing here.")
@@ -7122,8 +7130,8 @@ function RecentMarks(props) {
   const events = state.value.events || [];
   if (!events.length) return null;
   const SHOWN = 6;
-  const shown = open2 ? events : events.slice(0, 2);
-  const more = events.length > 2 || shown.some((event) => event.changes.length > SHOWN);
+  const shown2 = open2 ? events : events.slice(0, 2);
+  const more = events.length > 2 || shown2.some((event) => event.changes.length > SHOWN);
   return h(
     "div",
     { className: "pp-bookcard pp-recentmarks" },
@@ -7134,7 +7142,7 @@ function RecentMarks(props) {
       h("b", null, "Last added from the grade sheet"),
       more ? h("button", { type: "button", className: "pp-segbtn", onClick: () => setOpen(!open2) }, open2 ? "Fewer" : "Show all") : null
     ),
-    shown.map((event) => {
+    shown2.map((event) => {
       const rows = open2 ? event.changes : event.changes.slice(0, SHOWN);
       return h(
         "div",
@@ -7737,7 +7745,7 @@ function CanvasCard(props) {
   const matching = rows.filter(
     (entry) => current === "unlinked" ? unlinked.includes(entry) : current === "marks" ? toSend.includes(entry) : current === "attention" ? attention.includes(entry) : true
   );
-  const shown = more ? matching : matching.slice(0, ROWS_AT_FIRST2);
+  const shown2 = more ? matching : matching.slice(0, ROWS_AT_FIRST2);
   const choose = (id) => {
     setFilter(id);
     setMore(false);
@@ -8056,12 +8064,12 @@ function CanvasCard(props) {
       h(
         "div",
         { className: "pp-crows" },
-        shown.length ? shown.map(assessmentRow) : h("p", { className: "pp-as" }, "Nothing here.")
+        shown2.length ? shown2.map(assessmentRow) : h("p", { className: "pp-as" }, "Nothing here.")
       ),
-      matching.length > shown.length ? h(
+      matching.length > shown2.length ? h(
         "button",
         { type: "button", className: "pp-morebtn", onClick: () => setMore(true) },
-        "Show " + (matching.length - shown.length) + " more"
+        "Show " + (matching.length - shown2.length) + " more"
       ) : null
     ) : h("p", { className: "pp-as" }, "This run has no assessments yet. Drafting one is /design-assessment."),
     details
@@ -9404,13 +9412,13 @@ function EditableTitle(props) {
       input.current.select();
     }
   }, [editing]);
-  const shown = saved !== null ? saved : title;
-  const label = props.children && saved === null ? props.children : shown;
+  const shown2 = saved !== null ? saved : title;
+  const label = props.children && saved === null ? props.children : shown2;
   if (!edit || !edit.enabled || !id) return /* @__PURE__ */ h("span", { className: props.className }, label);
   const start = (event) => {
     event.preventDefault();
     event.stopPropagation();
-    setValue(shown || "");
+    setValue(shown2 || "");
     setError("");
     setEditing(true);
   };
@@ -9421,7 +9429,7 @@ function EditableTitle(props) {
   const commit = (check) => {
     const next = value.trim();
     if (!next) return setError("A title cannot be empty.");
-    if (next === (shown || "")) return cancel();
+    if (next === (shown2 || "")) return cancel();
     setBusy(true);
     saveRecord(edit, kind, id, { title: next }, check).then((result) => {
       setBusy(false);
@@ -9478,7 +9486,7 @@ function EditableTitle(props) {
       className: "repen",
       draggable: "false",
       title: "Rename — or Shift-click for every field",
-      "aria-label": "Rename " + (shown || id),
+      "aria-label": "Rename " + (shown2 || id),
       onMouseDown: own,
       onClick: (event) => {
         if (event.shiftKey) {
@@ -10930,13 +10938,13 @@ function CourseView(props) {
     const run2 = data.run || {};
     const weeks = data.weeks || [];
     const current = data.current_week ?? null;
-    const shown = answer.mode || mode;
-    const strip = /* @__PURE__ */ h("div", { className: "strip" }, /* @__PURE__ */ h("span", { className: "note" }, run2.term || "", " · ", current ? "week " + current + " of " + weeks.length : weeks.length + " weeks", " · ", NOTES[shown]), shown === "term" && !answer.student ? /* @__PURE__ */ h(Tally, { data, current }) : null);
-    const banner = answer.student && (shown === "term" || shown === "planning") ? /* @__PURE__ */ h("div", { className: "banner" }, /* @__PURE__ */ h("b", null, "Preview as student."), " The record alone — no hole, no note about what has not been written yet.") : null;
-    if (shown === "planning") {
+    const shown2 = answer.mode || mode;
+    const strip = /* @__PURE__ */ h("div", { className: "strip" }, /* @__PURE__ */ h("span", { className: "note" }, run2.term || "", " · ", current ? "week " + current + " of " + weeks.length : weeks.length + " weeks", " · ", NOTES[shown2]), shown2 === "term" && !answer.student ? /* @__PURE__ */ h(Tally, { data, current }) : null);
+    const banner = answer.student && (shown2 === "term" || shown2 === "planning") ? /* @__PURE__ */ h("div", { className: "banner" }, /* @__PURE__ */ h("b", null, "Preview as student."), " The record alone — no hole, no note about what has not been written yet.") : null;
+    if (shown2 === "planning") {
       return /* @__PURE__ */ h(Fragment2, null, strip, banner, /* @__PURE__ */ h(Planning, { data, student: answer.student, locks: answer.locks, graph: answer.graph, mention: answer.student ? null : props.mention, fresh: answer.student ? null : props.fresh, chatTitle: props.chatTitle, runId, sessionId }), answer.student ? /* @__PURE__ */ h(StructureFoot, null) : /* @__PURE__ */ h("p", { className: "foot" }, "Structure only — nothing here is derived from student work. Moving a bar changes its ", /* @__PURE__ */ h("span", { className: "mono" }, "opens_at"), " and", " ", /* @__PURE__ */ h("span", { className: "mono" }, "due_at"), " and nothing else; accepting a draft is still changing ", /* @__PURE__ */ h("span", { className: "mono" }, "approval: draft"), " in its record."));
     }
-    if (shown === "teaching") {
+    if (shown2 === "teaching") {
       return /* @__PURE__ */ h(Fragment2, null, strip, /* @__PURE__ */ h(
         Teaching,
         {
@@ -10950,7 +10958,7 @@ function CourseView(props) {
         }
       ));
     }
-    if (shown === "evidence") {
+    if (shown2 === "evidence") {
       return /* @__PURE__ */ h(Fragment2, null, strip, /* @__PURE__ */ h(Evidence, { data, evidence: answer.evidence, status: answer.status }));
     }
     return /* @__PURE__ */ h(Fragment2, null, strip, banner, /* @__PURE__ */ h(Term, { data, student: answer.student, status: answer.status }));
@@ -11092,16 +11100,16 @@ function LastChanges(props) {
         filter === "all" ? "No grade has been decided and the policy has not been changed here yet." : "Nothing of this kind yet."
       );
     }
-    const shown = open2 ? events : events.slice(0, 14);
+    const shown2 = open2 ? events : events.slice(0, 14);
     return h(
       React.Fragment,
       null,
       h(
         "ul",
         { className: "pp-gblog" },
-        shown.map((event, index) => h(ChangeLine, { key: event.kind + index + (event.at || ""), event, runId: props.runId, sessionId: props.sessionId, onRestore: props.onRestore }))
+        shown2.map((event, index) => h(ChangeLine, { key: event.kind + index + (event.at || ""), event, runId: props.runId, sessionId: props.sessionId, onRestore: props.onRestore }))
       ),
-      events.length > shown.length ? h("button", { type: "button", className: "pp-linkbtn pp-gbmore", onClick: () => setOpen(true) }, "Show " + (events.length - shown.length) + " more") : null
+      events.length > shown2.length ? h("button", { type: "button", className: "pp-linkbtn pp-gbmore", onClick: () => setOpen(true) }, "Show " + (events.length - shown2.length) + " more") : null
     );
   };
   return h(
@@ -11656,11 +11664,11 @@ function PresetStrip(props) {
   );
 }
 function WeightInput(props) {
-  const shown = props.value === null || props.value === void 0 ? "" : String(gpRound(Number(props.value) * 100, 4));
-  const [text, setText] = React.useState(shown);
+  const shown2 = props.value === null || props.value === void 0 ? "" : String(gpRound(Number(props.value) * 100, 4));
+  const [text, setText] = React.useState(shown2);
   React.useEffect(() => {
-    if (Number(text) !== Number(shown) || text === "" !== (shown === "")) setText(shown);
-  }, [shown]);
+    if (Number(text) !== Number(shown2) || text === "" !== (shown2 === "")) setText(shown2);
+  }, [shown2]);
   return h(
     "span",
     { className: "pp-gbpctfield" },
@@ -13904,6 +13912,58 @@ function Band(props) {
     props.children
   );
 }
+var WORD2 = {
+  outcomes: "Outcome",
+  concepts: "Concept",
+  capabilities: "Capability",
+  modules: "Topic",
+  activities: "Meeting",
+  documents: "Document",
+  resources: "Resource",
+  assessments: "Graded work",
+  rubrics: "Rubric",
+  items: "Question",
+  item_models: "Question model"
+};
+var impactText = (lines) => {
+  const groups = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (line.endsWith(":")) groups.push({ label: line, entries: [] });
+    else if (groups.length) groups[groups.length - 1].entries.push(line.replace(/^- /, ""));
+  }
+  return groups.map((group) => group.label + " " + group.entries.join(", ")).join("; ");
+};
+var shown = (value) => value === null || value === void 0 || value === "" ? "(empty)" : typeof value === "string" ? value : JSON.stringify(value, null, 1);
+function Change(props) {
+  const change = props.change;
+  const stale2 = change.stale && change.stale.length;
+  return h(
+    "div",
+    { className: "pp-wrow pp-arow pp-achange" },
+    h(
+      "div",
+      { className: "pp-trowtext pp-atext" },
+      h("b", null, (WORD2[change.collection] || change.collection) + " " + change.record + (change.title ? " · " + change.title : "")),
+      h("span", null, change.why + (change.prompted_by ? " — prompted by: " + change.prompted_by : "")),
+      change.changes.map(
+        (field) => h(
+          "div",
+          { key: field.field, className: "pp-adiff" },
+          h("small", null, field.field + (change.stale.includes(field.field) ? " · changed since" : "")),
+          h("del", null, shown(field.from)),
+          h("ins", null, shown(field.to))
+        )
+      )
+    ),
+    h(
+      "div",
+      { className: "pp-aacts" },
+      stale2 ? h("span", { className: "pp-ttag pp-ttag-warn", title: "The record changed after this was proposed." }, "stale") : h("button", { type: "button", className: "pp-primary", disabled: props.busy, onClick: props.onAccept }, props.busy ? "…" : "Accept"),
+      h("button", { type: "button", className: "pp-segbtn", disabled: props.busy, onClick: props.onReject }, "Reject")
+    )
+  );
+}
 function OrderForm(props) {
   const reminder = props.reminder;
   const [template, setTemplate] = React.useState(reminder.default_template);
@@ -13964,7 +14024,9 @@ function AssistantBands(props) {
       props.sessionId
     ).catch((error) => ({ error: String(error) })).then((answer) => {
       setBusy(null);
-      setSaid(answer.error ? { error: true, text: answer.error } : answer.output ? { text: answer.output.split("\n").slice(-3).join(" ") } : null);
+      setSaid(
+        answer.error ? { error: true, text: answer.error } : answer.output ? { text: answer.output.split("\n").slice(-3).join(" ") } : answer.accepted && answer.impact && answer.impact.length > 1 ? { text: "Accepted. What points at it — " + impactText(answer.impact.slice(1)) } : null
+      );
       setTick((value) => value + 1);
       return answer;
     });
@@ -14005,6 +14067,23 @@ function AssistantBands(props) {
             ),
             h("button", { type: "button", className: "pp-close", "aria-label": "Dismiss", title: "Dismiss", onClick: () => press3("/api/today/dismiss", { key: item.key }, item.key) }, "×")
           )
+        )
+      )
+    ) : null,
+    doc.changes && doc.changes.length ? h(
+      Band,
+      { title: "Proposed changes", count: doc.changes.length },
+      h(
+        "div",
+        { className: "pp-trows" },
+        doc.changes.map(
+          (change) => h(Change, {
+            key: change.id,
+            change,
+            busy: busy === change.id,
+            onAccept: () => press3("/api/changes/accept", { collection: change.collection, record: change.record, proposal: change.id }, change.id),
+            onReject: () => press3("/api/changes/reject", { collection: change.collection, record: change.record, proposal: change.id }, change.id)
+          })
         )
       )
     ) : null,
@@ -14315,8 +14394,8 @@ function WaitingRow(props) {
 function WaitingPlace(props) {
   const [tick, setTick] = React.useState(0);
   const state = useToday(props.runId, props.sessionId, String(props.revision) + "." + tick);
-  const shown = React.useRef(null);
-  if (state.phase === "ready") shown.current = state.value;
+  const shown2 = React.useRef(null);
+  if (state.phase === "ready") shown2.current = state.value;
   const wordOf = (asked) => asked && asked.kind ? KIND_WORD[asked.kind] || asked.kind : null;
   const [kind, setKindHere] = React.useState(() => wordOf(props.kind));
   React.useEffect(() => {
@@ -14327,7 +14406,7 @@ function WaitingPlace(props) {
     if (props.onKind) props.onKind(word ? Object.keys(KIND_WORD).find((id) => KIND_WORD[id] === word) || word : null);
   };
   const [failed, setFailed] = React.useState(null);
-  const doc = shown.current;
+  const doc = shown2.current;
   if (doc === null) return h(Message, null, "Reading what is waiting…");
   if (doc.error) return h(Message, { error: true }, doc.error);
   if (!doc.run) return h(Message, null, "This workspace has no course run yet.");
@@ -14451,9 +14530,9 @@ function Pulse(props) {
 function Today(props) {
   const asked = /[?&]today-phase=(before|after|teaching)\b/.exec(window.location.search || "");
   const state = useToday(props.runId, props.sessionId, props.revision, asked ? asked[1] : null);
-  const shown = React.useRef(null);
-  if (state.phase === "ready") shown.current = state.value;
-  const doc = shown.current;
+  const shown2 = React.useRef(null);
+  if (state.phase === "ready") shown2.current = state.value;
+  const doc = shown2.current;
   if (doc === null) return h(Message, null, "Reading where the course stands…");
   if (doc.error) return h(Message, { error: true }, doc.error);
   if (!doc.run) return h(Message, null, "This workspace has no course run yet.");
@@ -14586,9 +14665,9 @@ function usePlaceUrl(props) {
   const applyRef = React.useRef(props.apply);
   applyRef.current = props.apply;
   const appliedAt = React.useRef(0);
-  const [shown, setShown] = React.useState(null);
+  const [shown2, setShown] = React.useState(null);
   const shownRef = React.useRef(null);
-  shownRef.current = shown;
+  shownRef.current = shown2;
   const windowsRef = React.useRef(props.windows);
   windowsRef.current = props.windows;
   const report = React.useCallback((place, how) => {
@@ -14603,7 +14682,7 @@ function usePlaceUrl(props) {
   React.useEffect(() => {
     if (!props.open) setShown(null);
   }, [props.open]);
-  const target = !props.open ? "" : shown ? placeToHash(Object.assign({}, shown.place, props.windows)) : null;
+  const target = !props.open ? "" : shown2 ? placeToHash(Object.assign({}, shown2.place, props.windows)) : null;
   React.useEffect(() => {
     const take = () => {
       appliedAt.current = Date.now();
@@ -14981,20 +15060,20 @@ function CourseMode(props) {
   const syncs = useJson(
     scoped(BASE + "/api/syncs?run=" + encodeURIComponent(props.runId || "") + "&r=" + syncsVersion, props.sessionId)
   );
-  const shown = React.useRef({ canvas: null, waiting: 0, data: null, roads: null });
+  const shown2 = React.useRef({ canvas: null, waiting: 0, data: null, roads: null });
   if (wiring.phase === "ready") {
-    shown.current.canvas = canvas;
-    shown.current.data = wiring.value && !wiring.value.error ? wiring.value : null;
+    shown2.current.canvas = canvas;
+    shown2.current.data = wiring.value && !wiring.value.error ? wiring.value : null;
   }
   if (syncs.phase === "ready") {
-    shown.current.waiting = syncs.value && !syncs.value.error ? (syncs.value.waiting || []).length : 0;
-    shown.current.roads = syncs.value && !syncs.value.error ? syncs.value : null;
+    shown2.current.waiting = syncs.value && !syncs.value.error ? (syncs.value.waiting || []).length : 0;
+    shown2.current.roads = syncs.value && !syncs.value.error ? syncs.value : null;
   }
-  const waiting2 = shown.current.waiting;
-  const canvasLine = shown.current.canvas;
+  const waiting2 = shown2.current.waiting;
+  const canvasLine = shown2.current.canvas;
   const recent = useJson(scoped(BASE + "/api/recent?r=" + everything, props.sessionId));
-  if (recent.phase === "ready" && recent.value && typeof recent.value.drafts === "number") shown.current.drafts = recent.value.drafts;
-  const draftCount = typeof shown.current.drafts === "number" ? shown.current.drafts : null;
+  if (recent.phase === "ready" && recent.value && typeof recent.value.drafts === "number") shown2.current.drafts = recent.value.drafts;
+  const draftCount = typeof shown2.current.drafts === "number" ? shown2.current.drafts : null;
   const [jump, setJump] = React.useState(null);
   const openCard = (service) => {
     setJump((current) => ({ service, tick: (current ? current.tick : 0) + 1 }));
@@ -15327,9 +15406,9 @@ function CourseMode(props) {
             // The connections are a mark per service, coloured by how each
             // stands, and hold their syncs; with none to show (no payload yet),
             // the old Canvas line stands in.
-            shown.current.data ? h(ConnectionsMenu, {
-              data: shown.current.data,
-              roads: shown.current.roads,
+            shown2.current.data ? h(ConnectionsMenu, {
+              data: shown2.current.data,
+              roads: shown2.current.roads,
               waiting: waiting2,
               runId: props.runId,
               sessionId: props.sessionId,
@@ -15511,7 +15590,7 @@ var CHAT_STATE_TIP = {
   waiting: "The chat is waiting for your answer",
   done: "The assistant finished while the chat was put away"
 };
-function useChatState(source, shown, sessionId) {
+function useChatState(source, shown2, sessionId) {
   const latest = React.useRef(source);
   latest.current = source;
   const [live, setLive] = React.useState(() => source ? source.get() : "idle");
@@ -15524,13 +15603,13 @@ function useChatState(source, shown, sessionId) {
   }, [sessionId, Boolean(source)]);
   const was = React.useRef(live);
   React.useEffect(() => {
-    if (was.current === "running" && live === "idle" && !shown) setDone(true);
+    if (was.current === "running" && live === "idle" && !shown2) setDone(true);
     if (live !== "idle") setDone(false);
     was.current = live;
   }, [live]);
   React.useEffect(() => {
-    if (shown) setDone(false);
-  }, [shown]);
+    if (shown2) setDone(false);
+  }, [shown2]);
   React.useEffect(() => setDone(false), [sessionId]);
   return live === "idle" && done ? "done" : live;
 }
@@ -15933,15 +16012,15 @@ var PLACES = [
 ];
 var SETTINGS = { id: "settings", label: "Course settings", hint: "Integrations — Canvas, the grade sheet, GitHub — and the preferences the skills assume", request: { view: "settings" } };
 function useShownPlace() {
-  const [shown, setShown] = React.useState(null);
+  const [shown2, setShown] = React.useState(null);
   React.useEffect(() => {
     const onShown = (event) => setShown(event.detail || null);
     window.addEventListener(PLACE_SHOWN_EVENT, onShown);
     return () => window.removeEventListener(PLACE_SHOWN_EVENT, onShown);
   }, []);
-  return shown;
+  return shown2;
 }
-var isShown = (shown, entry) => shown !== null && (entry.request.view ? shown.view === entry.request.view : !shown.view);
+var isShown = (shown2, entry) => shown2 !== null && (entry.request.view ? shown2.view === entry.request.view : !shown2.view);
 var visibleSession = (session, current, archived) => session !== void 0 && session.origin !== "subagent" && !archived.has(session.id) && (!session.blank || session.id === current);
 var ago = (updatedAt, now) => {
   const minutes2 = Math.floor((now - updatedAt) / 6e4);
@@ -16191,7 +16270,7 @@ function Working(props) {
 function Chats(props) {
   const [all, setAll] = React.useState(false);
   const now = Date.now();
-  const shown = all ? props.sessions : props.sessions.slice(0, 6);
+  const shown2 = all ? props.sessions : props.sessions.slice(0, 6);
   return h(
     React.Fragment,
     null,
@@ -16205,7 +16284,7 @@ function Chats(props) {
         h(Icon2, { d: ICONS2.plus, size: 14 })
       )
     ),
-    shown.map(
+    shown2.map(
       (session) => h(Row2, {
         key: session.id,
         label: session.blank ? "New chat" : session.displayTitle,
@@ -16216,7 +16295,7 @@ function Chats(props) {
         onClick: () => props.onOpen(session.id)
       })
     ),
-    props.sessions.length > shown.length ? h(Row2, { label: "All " + props.sessions.length + " chats", onClick: () => setAll(true) }) : null,
+    props.sessions.length > shown2.length ? h(Row2, { label: "All " + props.sessions.length + " chats", onClick: () => setAll(true) }) : null,
     !props.sessions.length ? h("div", { className: "pp-nav-quiet" }, "No chats in this course yet") : null
   );
 }
@@ -16233,7 +16312,7 @@ function CourseNavigator(props) {
   }, [workspace ? workspace.workspaceId : null]);
   const sessionId = workspace ? holding ? current : workspace.sessionIds.find((id) => list.byId[id] !== void 0) || null : null;
   const data = useNavigatorData(sessionId);
-  const shown = useShownPlace();
+  const shown2 = useShownPlace();
   const run2 = data && !data.error ? data.run : null;
   const sessions = React.useMemo(() => {
     if (!workspace) return [];
@@ -16248,8 +16327,8 @@ function CourseNavigator(props) {
     requestPlace({ ...request, run: run2 ? run2.run_id : null });
   };
   const carry = (fresh) => {
-    if (shown === null) return;
-    carryPlace(Object.assign({}, shown, { chat: !fresh, compose: Boolean(fresh), run: run2 ? run2.run_id : null }));
+    if (shown2 === null) return;
+    carryPlace(Object.assign({}, shown2, { chat: !fresh, compose: Boolean(fresh), run: run2 ? run2.run_id : null }));
   };
   const openChat = (sessionId2) => {
     if (sessionId2 !== current) carry(false);
@@ -16285,7 +16364,7 @@ function CourseNavigator(props) {
               className: "pp-nav-icon",
               title: entry.label,
               "aria-label": entry.label,
-              "aria-current": isShown(shown, entry) ? "true" : void 0
+              "aria-current": isShown(shown2, entry) ? "true" : void 0
             }
           ),
           h(Icon2, { d: ICONS2[entry.id], size: 18 }),
@@ -16331,7 +16410,7 @@ function CourseNavigator(props) {
           icon: entry.id,
           label: entry.label,
           hint: entry.hint,
-          current: isShown(shown, entry),
+          current: isShown(shown2, entry),
           badge: badge.badge,
           badgeHint: badge.hint,
           href: placeToHash(entry.request),
@@ -16352,7 +16431,7 @@ function CourseNavigator(props) {
         icon: SETTINGS.id,
         label: SETTINGS.label,
         hint: SETTINGS.hint,
-        current: isShown(shown, SETTINGS),
+        current: isShown(shown2, SETTINGS),
         href: placeToHash(SETTINGS.request),
         onClick: () => place(SETTINGS.request)
       }) : null,
@@ -17494,19 +17573,19 @@ function GradeBoard(props) {
       )
     )
   );
-  const shown = order[current];
+  const shown2 = order[current];
   const side = h(
     "div",
     { className: "pp-gside" },
     showRubric ? rubricPanel : null,
-    shown && doc.pages ? [
-      h("div", { className: "pp-gwho", key: "who" }, who2(shown.student) + " · page " + (shown.page || 1) + " · press the page to enlarge"),
+    shown2 && doc.pages ? [
+      h("div", { className: "pp-gwho", key: "who" }, who2(shown2.student) + " · page " + (shown2.page || 1) + " · press the page to enlarge"),
       h("img", {
         key: "page",
-        src: pageUrl(shown),
-        alt: "Page " + (shown.page || 1) + " of " + shown.student + "'s paper",
+        src: pageUrl(shown2),
+        alt: "Page " + (shown2.page || 1) + " of " + shown2.student + "'s paper",
         title: "Enlarge",
-        onClick: () => setBig(shown)
+        onClick: () => setBig(shown2)
       })
     ] : h(Message, null, doc.pages ? "Choose an answer to see its page." : "pdftoppm is not installed, so pages cannot be drawn.")
   );
@@ -17966,7 +18045,7 @@ function ScansTab(props) {
     );
   };
   const onKey = (event) => {
-    if (shown !== "match" || !current) return;
+    if (shown2 !== "match" || !current) return;
     if (event.target.tagName === "INPUT") {
       if (event.key === "Enter" && searched.length) {
         place(current, { student: searched[0].student });
@@ -18010,9 +18089,9 @@ function ScansTab(props) {
     if (ok) post2("/api/scans/assign", { papers }, "confirm-all");
   };
   const now = doc.now || { step: doc.next || null, index: 0, total: doc.stages.length, title: "", body: "", whose: "you", action: null };
-  const shown = openStep || now.step || "canvas";
+  const shown2 = openStep || now.step || "canvas";
   const stageOf = (id) => doc.stages.find((stage) => stage.id === id) || null;
-  const shownStage = stageOf(shown);
+  const shownStage = stageOf(shown2);
   const gradable = doc.answers > 0;
   const WHOSE = { you: "Your move", assistant: "Assistant", done: "Done" };
   const whose = (value) => h("span", { className: "pp-whose pp-whose-" + value }, WHOSE[value] || value);
@@ -18140,7 +18219,7 @@ function ScansTab(props) {
           role: "listitem",
           key: stage.id,
           className: "pp-stepbtn",
-          "aria-pressed": stage.id === shown,
+          "aria-pressed": stage.id === shown2,
           title: stage.label + ": " + stage.detail,
           onClick: () => setOpenStep(stage.id)
         },
@@ -18288,13 +18367,13 @@ function ScansTab(props) {
     ];
   };
   const stepTools = () => {
-    if (shown === "match") return matchTools();
-    if (shown === "read") return now.action === "read" ? [] : [h("div", { className: "pp-actions", key: "a" }, readButton(false))];
-    if (shown === "rubric" || shown === "grade" || shown === "approve") {
+    if (shown2 === "match") return matchTools();
+    if (shown2 === "read") return now.action === "read" ? [] : [h("div", { className: "pp-actions", key: "a" }, readButton(false))];
+    if (shown2 === "rubric" || shown2 === "grade" || shown2 === "approve") {
       if (!gradable || now.action === "grade") return [];
       return [h("div", { className: "pp-actions", key: "a" }, gradeButton(false))];
     }
-    if (shown === "canvas") return now.action === "canvas" ? [] : [canvasPanel()];
+    if (shown2 === "canvas") return now.action === "canvas" ? [] : [canvasPanel()];
     return [];
   };
   const detail = shownStage ? h(

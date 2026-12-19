@@ -190,6 +190,27 @@ writes the block itself.
   out, and refuses a homework or Canvas publication of an assessment still
   marked draft.
 
+## A change to an accepted record (POL-8)
+
+An accepted record is the professor's word, and students may be reading it.
+Do not edit it in place, and do not mark it `approval: draft` to edit it: that
+takes it out of everything students see until it is accepted again. Propose
+the change beside it instead:
+
+```bash
+bin/ainar propose RUN COLLECTION ID --set FIELD=VALUE --why "…" [--prompted-by "…"] [--by MODEL]
+```
+
+It is kept on the record under `extensions.proposals`, checked like a write
+(the record must still parse and the course must not gain an error), and
+nothing student-facing carries it. `--set` writes text; numbers, booleans and lists go through `--set-json FIELD=JSON`. A weight or a block is `ainar grading propose`; a topic's week is Planning; an answer key, options, points or a rubric of work that has results is not proposed at all. The professor accepts or rejects it in the
+pane (Today · Proposed changes); an Accept is theirs alone. Never write
+`extensions.proposals` by hand, and never apply a proposal yourself. Any
+collection with an identifier that is about teaching takes one — the
+professor's own topics, concepts and outcomes included — but not marks,
+people, hand-ins or events. Words the professor gave you for the exact change
+are theirs, and the change is made as they said (`/revise` §4).
+
 ## Checking what you wrote
 
 ```bash

@@ -162,6 +162,17 @@ export const approvedView = (bundle: CourseBundle): CourseBundle => {
     if (!Array.isArray(records)) continue;
     view[collection] = (records as Record_[]).filter((record) => isApproved(collection, record));
   }
+  // A proposed change (POL-8) sits on an accepted record and is not accepted:
+  // no copy of a record that leaves for a student carries one.
+  for (const records of Object.values(view)) {
+    if (!Array.isArray(records)) continue;
+    for (const record of records as Record_[]) {
+      const extensions = record?.extensions as Record_ | undefined;
+      if (!extensions || typeof extensions !== "object" || !("proposals" in extensions)) continue;
+      delete extensions.proposals;
+      if (!Object.keys(extensions).length) delete record.extensions;
+    }
+  }
   return view as unknown as CourseBundle;
 };
 

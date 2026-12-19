@@ -18,9 +18,12 @@ import { didById, didOf, noteUndone } from "@ainar/core/src/did.ts";
 import { giveOrder, listOrders, revokeOrder, standingOrder } from "@ainar/core/src/orders.ts";
 import { DEFAULT_REMINDER_TEMPLATE, REMINDER_HOURS, TEMPLATE_FIELDS, reminderText, standingTriggers } from "@ainar/core/src/triggers.ts";
 import { runById } from "@ainar/core/src/bundle.ts";
+import { describeRecordImpact, recordImpact } from "@ainar/core/src/record-impact.ts";
+import { applyRecordProposal, dropRecordProposal, proposalsIn } from "@ainar/core/src/record-proposals.ts";
 import { localDate } from "@ainar/core/src/dates.ts";
 
 import { runScans } from "./actions.js";
+import { planLocks, taught } from "./plan-writes.js";
 import { markTrigger, reminderArgv, sentMessageId, triggerState } from "./scheduler.js";
 import { loadedRun } from "./workspace.js";
 
@@ -57,6 +60,14 @@ export const assistantDocument = (workspace, runId, now = Date.now()) => {
     });
   return {
     proposals,
+    // POL-8: changes the assistant proposed to accepted records, kept beside them.
+    changes: proposalsIn(bundle).map((line) => ({
+      collection: line.collection,
+      record: line.record,
+      title: line.title,
+      stale: line.stale,
+      ...line.proposal,
+    })),
     did,
     orders: listOrders(runId).filter((entry) => !entry.revoked_at),
     reminder: {
@@ -153,4 +164,77 @@ export const undoDid = async (root, runId, id) => {
   const result = await runScans(argv, root);
   noteUndone(runId, id, Boolean(result.ok), String(result.output ?? result.error ?? ""));
   return result;
+};
+
+// ---------------------------------------------------------------- POL-8
+
+/** Fields that put a thing on the calendar, held to Planning's own guards. */
+const DATED = { assessments: ["opens_at", "due_at", "closes_at"], activities: ["scheduled_at"] };
+const IMPACT_KIND = { modules: "module", assessments: "assessment" };
+
+/**
+ * Why this proposal may not be applied from here, or null. The same walls the
+ * pane's own writes keep (plan-writes.js): work with results keeps its dates,
+ * and nothing in a week already taught moves, or moves into one. A proposal
+ * is not a way round them; such a change is made in Planning, where the
+ * warning is read and can be overridden.
+ */
+const guardOf = (bundle, runId, line) => {
+  const locks = planLocks(bundle, runId);
+  const dated = line.proposal.changes.filter((change) => (DATED[line.collection] ?? []).includes(change.field));
+  if (dated.length && line.collection === "assessments" && locks.results.has(line.record)) {
+    return `${line.record} already has results; its dates stay as they are.`;
+  }
+  for (const change of dated) {
+    if (taught(locks, change.from) || taught(locks, change.to)) {
+      return `That moves ${change.field} in or into a week already taught. Make it in Planning, where you can override it.`;
+    }
+  }
+  const week = line.proposal.changes.find((change) => change.field === "week");
+  if (week && locks.currentWeek && [week.from, week.to].some((value) => Number(value) < locks.currentWeek)) {
+    return "That moves a topic in or into a week already taught. Make it in Planning.";
+  }
+  return null;
+};
+
+const proposalLine = (bundle, body) => {
+  const collection = String(body?.collection ?? "");
+  const record = String(body?.record ?? "");
+  const id = String(body?.proposal ?? "");
+  if (!/^RP-[0-9A-F]{8}$/.test(id)) return { error: "Which proposal?" };
+  const line = proposalsIn(bundle).find((entry) => entry.collection === collection && entry.record === record && entry.proposal.id === id);
+  return line ? { line } : { error: "That proposal is no longer there." };
+};
+
+/** Accept a proposed change, as the professor's press: through the guards, then applied with its removal. */
+export const acceptChange = (workspace, root, runId, body) => {
+  const { bundle } = bundleOf(workspace, runId);
+  const found = proposalLine(bundle, body);
+  if (found.error) return found;
+  const { line } = found;
+  if (line.stale.length) return { error: `${line.stale.join(", ")} changed since this was proposed. Reject it; the assistant can propose again.` };
+  const refused = guardOf(bundle, runId, line);
+  if (refused) return { error: refused };
+  try {
+    const { changes } = applyRecordProposal({ root, bundle, collection: line.collection, id: line.record, proposal: line.proposal.id, store: workspace.store });
+    const kind = IMPACT_KIND[line.collection];
+    // What else points at it, for the professor (and the session) to weigh.
+    const followed = kind ? recordImpact(bundle, runId, kind, line.record) : null;
+    return { accepted: line.proposal.id, record: line.record, changes, impact: followed ? describeRecordImpact(followed) : [] };
+  } catch (error) {
+    return { error: String(error?.message ?? error) };
+  }
+};
+
+/** Reject a proposed change: it is removed, and the record stays as it is. */
+export const rejectChange = (workspace, root, runId, body) => {
+  const { bundle } = bundleOf(workspace, runId);
+  const found = proposalLine(bundle, body);
+  if (found.error) return found;
+  try {
+    dropRecordProposal({ root, bundle, collection: found.line.collection, id: found.line.record, proposal: found.line.proposal.id, store: workspace.store });
+    return { rejected: found.line.proposal.id };
+  } catch (error) {
+    return { error: String(error?.message ?? error) };
+  }
 };

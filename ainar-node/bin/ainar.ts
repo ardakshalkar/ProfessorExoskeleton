@@ -88,6 +88,7 @@ import { alignmentMarkdown, syllabusMarkdown } from "../src/report.ts";
 import { coverage, validate } from "../src/validate.ts";
 import { IssueList, describe } from "../src/issues.ts";
 import { AGENT_WRITABLE, approvedView, drafts as draftsIn, withRecords } from "../src/approval.ts";
+import { dropRecordProposal, PROPOSABLE, proposalsIn, proposeChange } from "../src/record-proposals.ts";
 import { candidateFiles, setRecordFields } from "../src/record-edit.ts";
 import {
   dominantMisconception,
@@ -409,6 +410,12 @@ const HELP = `ainar — the AINAR course model CLI
   grading RUN [--json]     the grading policy as an editable proposal: blocks,
                            every assessment's block and weight, lock, pending
                            proposals
+  propose RUN COLLECTION ID --set FIELD=VALUE [--set-json FIELD=JSON] --why WHY
+          [--prompted-by WHAT] [--by MODEL]
+                           propose a change to an accepted record, kept beside
+                           it until the professor accepts it in the pane
+                           (POL-8). The record is unchanged. Refused on a draft
+  propose list RUN [--json] | propose drop RUN COLLECTION ID RP-…
   grading propose RUN --file P.json [--note WHY] [--request WORDS] [--by WHO]
                            record a proposed policy for the professor to load in
                            the Gradebook's editor; checked like the editor's own
@@ -1323,6 +1330,92 @@ try {
       }
       out(`
 ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists decisions that kept the same score"}`);
+      break;
+    }
+    case "propose": {
+      // A change proposed beside an accepted record (POL-8, src/record-proposals.ts).
+      // Never the change itself: the professor accepts it with a press in the pane.
+      const usage =
+        "usage: propose RUN COLLECTION ID --set FIELD=VALUE [--set …] [--set-json FIELD=JSON] --why WHY [--prompted-by WHAT] [--by MODEL]\n" +
+        "       propose list RUN [--json] | propose drop RUN COLLECTION ID RP-…\n" +
+        `       COLLECTION is one of: ${PROPOSABLE.join(", ")}`;
+      const sub = rest[0] === "list" || rest[0] === "drop" ? rest[0] : null;
+      const runId = sub ? rest[1] : rest[0];
+      if (!runId) {
+        console.error(usage);
+        process.exit(2);
+      }
+      const bundle = forRun(runId);
+      if (sub === "list") {
+        const lines = proposalsIn(bundle);
+        if (args.includes("--json")) {
+          out(JSON.stringify(lines, null, 2));
+          break;
+        }
+        if (!lines.length) out("no proposals");
+        for (const line of lines) {
+          out(`${line.proposal.id}  ${line.collection} ${line.record}${line.title ? ` «${line.title}»` : ""}${line.stale.length ? `  STALE: ${line.stale.join(", ")} changed since` : ""}`);
+          for (const change of line.proposal.changes) out(`    ${change.field}: ${JSON.stringify(change.from)} → ${JSON.stringify(change.to)}`);
+          out(`    why: ${line.proposal.why}`);
+        }
+        break;
+      }
+      const [collection, id] = sub ? rest.slice(2) : rest.slice(1);
+      if (!collection || !id) {
+        console.error(usage);
+        process.exit(2);
+      }
+      try {
+        if (sub === "drop") {
+          const proposal = rest[4];
+          if (!proposal) {
+            console.error(usage);
+            process.exit(2);
+          }
+          const { written } = dropRecordProposal({ root, bundle, collection, id, proposal, store: workspace.store });
+          out(`dropped ${proposal} from ${id}`);
+          for (const path of written) out(`wrote ${relative(root, path)}`);
+          break;
+        }
+        // FIELD=VALUE split on the first `=`: a question's text may hold one.
+        const split = (pair: string, what: string): [string, string] => {
+          const at = pair.indexOf("=");
+          if (at <= 0) throw new Error(`${what} takes FIELD=VALUE, got '${pair}'`);
+          return [pair.slice(0, at).trim(), pair.slice(at + 1)];
+        };
+        const set: Record<string, unknown> = {};
+        for (const pair of flagAll("set")) {
+          const [field, value] = split(pair, "--set");
+          set[field] = value.trim() === "" ? null : value;
+        }
+        for (const pair of flagAll("set-json")) {
+          const [field, text] = split(pair, "--set-json");
+          try {
+            set[field] = JSON.parse(text);
+          } catch {
+            throw new Error(`--set-json ${field}: not JSON`);
+          }
+        }
+        if (!Object.keys(set).length) throw new Error("name at least one field: --set FIELD=VALUE");
+        const { proposal, written } = proposeChange({
+          root,
+          bundle,
+          collection,
+          id,
+          set,
+          why: flag("why") ?? "",
+          prompted_by: flag("prompted-by") ?? null,
+          by: flag("by") ?? null,
+          store: workspace.store,
+        });
+        out(`proposal ${proposal.id} recorded on ${id}`);
+        for (const change of proposal.changes) out(`  ${change.field}: ${JSON.stringify(change.from)} → ${JSON.stringify(change.to)}`);
+        for (const path of written) out(`wrote ${relative(root, path)}`);
+        out(`${id} itself is unchanged; the professor accepts or rejects the proposal in the pane (Today · Proposed).`);
+      } catch (error) {
+        console.error(`not recorded: ${String((error as Error).message)}`);
+        process.exit(1);
+      }
       break;
     }
     case "grading": {

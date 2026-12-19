@@ -32815,6 +32815,9 @@ var ACTIONS = [
   },
   // ------------------------------------------------------------ the word: a press, a card, or (POL-5) chat; held by the CLI since POL-3
   { id: "rubric.accept", level: "word", enforced: "press", title: "Accept a rubric", cli: { command: ["grade", "accept-rubric"] } },
+  // POL-8: only the pane applies a proposal (its date and week guards are the
+  // pane's), so there is no command to hold.
+  { id: "proposal.accept", level: "word", enforced: "press", title: "Accept a proposed change to an accepted record" },
   {
     id: "publish",
     level: "word",
@@ -32911,6 +32914,8 @@ var ACTIONS = [
     level: "report",
     enforced: "prompt",
     title: "Propose a change to anything, beside the original",
+    // POL-8: kept on the record (`extensions.proposals`); the record is unchanged.
+    cli: { command: ["propose"] },
     trigger: { on: { after: "class.misled" }, then: "does" }
   },
   {
