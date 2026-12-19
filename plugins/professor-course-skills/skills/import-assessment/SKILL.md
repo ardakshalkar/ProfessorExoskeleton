@@ -369,8 +369,9 @@ a mark per card, Accept per group, or Accept all. Every press is
 `ainar grade decide`, which writes the `professor_decision` — never write one
 yourself. `grade decide` refuses to run from your shell; it runs from the
 professor's press in the pane or their tap on the Telegram card the refusal
-becomes (see `ainar-records`), and from no terminal. Never run `grade accept-rubric` unless
-the professor has told you the decision in so many words. Answers that
+becomes (see `ainar-records`), and from no terminal. Never run `grade accept-rubric`:
+the professor accepts a rubric with **Accept rubric** in the Grade view or on
+the card your refused command becomes (POL-3); no message in chat grants it. Answers that
 need more than a group's score — a long written answer, a criterion with parts —
 go to `/grade-batch`, whose per-answer suggestions the view shows the same way.
 Report:

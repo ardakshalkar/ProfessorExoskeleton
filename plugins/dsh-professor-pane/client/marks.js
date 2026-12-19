@@ -494,7 +494,7 @@ export function CanvasMarks(props) {
         "1. Run `bin/ainar lms assignments " + run + " --assessment " + a + "`. It only reads Canvas. Show me, per course, the assignment you think is " + title + " and why — or say that nothing there looks like it.\n" +
         "2. Ask me to confirm each pairing, one line per course. Link nothing I have not confirmed.\n" +
         "3. For each one I confirm, run `bin/ainar lms link " + run + " --assessment " + a + " --group <GROUP> --canvas-assignment <ID>`. It changes nothing in Canvas; it records the id in the course.\n" +
-        "4. Where no assignment exists, say so and offer to create it: `bin/ainar lms assignment-plan " + run + " --assessment " + a + " --group <GROUP>` shows what would be created; run `bin/ainar lms assignment-push … --confirm` only when I say yes.\n\n" +
+        "4. Where no assignment exists, say so and offer to create it: `bin/ainar lms assignment-plan " + run + " --assessment " + a + " --group <GROUP>` shows what would be created. Then stop: I create it by naming it in my next message (\"опубликуй задание " + a + " в Canvas\"), or I confirm the card the CLI's refusal sends me.\n\n" +
         "Do not send any marks — I send those from the pane once every course is linked.",
     );
   };

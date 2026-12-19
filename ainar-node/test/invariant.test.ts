@@ -351,9 +351,16 @@ const GUARDED = [
   `lms send-reports ${RUN} --assessment ASSESSMENT-01 --confirm`,
   `sync run ${RUN} canvas-grades --confirm`,
   `decisions adopt ${RUN}`,
+  // POL-3: accepting a rubric, and anything students see.
+  `grade accept-rubric ${RUN} --assessment ASSESSMENT-01`,
+  `publish page ${RUN} --confirm`,
+  `publish telegram ${RUN} --message hello --confirm`,
+  `homework publish ASSESSMENT-01 --confirm`,
+  `lms assignment-push ${RUN} --assessment ASSESSMENT-01 --confirm`,
+  `defence batch transcribe ${RUN} --assessment ASSESSMENT-01 --confirm`,
 ];
 
-test("CLI: every command that decides or sends a grade refuses an assistant's shell", () => {
+test("CLI: every command held to the professor's word refuses an assistant's shell", () => {
   const root = scratch();
   cpSync(ROOT, root, { recursive: true });
   const before = snapshot(root);

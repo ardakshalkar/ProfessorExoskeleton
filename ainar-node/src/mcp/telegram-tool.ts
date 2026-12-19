@@ -8,7 +8,7 @@ import type { ToolResult } from "../tools/index.ts";
 export const TELEGRAM_TOOL = {
   name: "publish_telegram",
   description:
-    "Preview or publish one plain-text course announcement to the Telegram channel configured for a course run. Publishing is student-visible and requires explicit professor confirmation in the current request.",
+    "Preview one plain-text course announcement for the Telegram channel configured for a course run. Sending it is the professor's word (POL-3): no MCP call carries one, so confirm: true is refused here, and the professor sends it from the pane or a card the harness puts in their Telegram.",
   inputSchema: {
     type: "object" as const,
     properties: {

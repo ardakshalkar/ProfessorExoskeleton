@@ -570,10 +570,13 @@ const HELP = `ainar — the AINAR course model CLI
 
   Deciding, holding, curving or sending a grade (grade decide, defence mark
   --criterion, curve, integrity open|decide, lms push|send-reports --confirm,
-  sync run --confirm, decisions adopt) runs only on the professor's word: a
-  press in the pane or a Telegram card's tap — not a terminal, yours or an
-  assistant's. Sending (lms push|send-reports, sync run) may also be ordered
-  by name in a DSH chat, for that turn (src/policy.ts, src/word.ts).
+  sync run --confirm, decisions adopt), accepting a rubric (grade
+  accept-rubric), and publishing or sending to students (publish --confirm,
+  homework publish --confirm, lms assignment-push --confirm, defence batch
+  transcribe --confirm) runs only on the professor's word: a press in the
+  pane or a Telegram card's tap — not a terminal, yours or an assistant's.
+  Publishing and sending may also be ordered by name in a DSH chat, for that
+  turn (src/policy.ts, src/word.ts).
 
   policy [--json]                          what the assistant may do alone and
                                            what waits on your word, and what
@@ -1200,7 +1203,8 @@ const publishHomework = async (
   return { code: 0, repo: result.plan.repo ?? null, url: result.url ?? null };
 };
 
-// GRD-3: a grade decided, held, curved or sent is the professor's word —
+// GRD-3, POL-3: a grade decided, held, curved or sent, a rubric accepted,
+// and anything published or sent to students is the professor's word —
 // pressed in the pane (POL-2, POL-16), or, for what the policy lets chat
 // order, asked for in chat by name (POL-5, src/word.ts). Which commands:
 // src/policy.ts.
@@ -1221,8 +1225,8 @@ if (deciding && asker!.via) {
   // Under DSH's sandbox the line above is lost; the harness notes this one.
   if (asker!.via === "grant") console.error(wordUsedLine(used));
 }
-if (deciding && refusal(deciding, asker!)) {
-  console.error(refusal(deciding, asker!));
+if (deciding && refusal(deciding, asker!, actionForArgv(args))) {
+  console.error(refusal(deciding, asker!, actionForArgv(args)));
   // TGC-4: the harness reads this and offers the command to the professor.
   // A payload on stdin cannot travel on a card; it says so instead.
   if (args.includes("-")) console.error("No card: this command reads stdin. Pass the payload inline to have it confirmed from Telegram.");

@@ -34,7 +34,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync,
 import { userInfo } from "node:os";
 import { join, relative, resolve, isAbsolute } from "node:path";
 
-import { actionForArgv, cliLabel, mayRun } from "./policy.ts";
+import { actionForArgv, cliLabel, mayRun, type Action } from "./policy.ts";
 
 /**
  * Set by an assistant's shell on every command it runs. One name per harness;
@@ -303,10 +303,14 @@ export const whoIsAsking = (argv: string[], env: NodeJS.ProcessEnv = process.env
 /** Whether stdin read by a pressed command is what the press was signed with. */
 export const sameInput = (asker: Asker, text: string): boolean => asker.via !== "press" || asker.input === sha256(text);
 
-/** The refusal a deciding command prints, or null when it may run. */
-export const refusal = (what: string, asker: Asker): string | null =>
+/**
+ * The refusal a command held to the professor's word prints, or null when it
+ * may run. Chat is offered only for an action the policy lets chat order.
+ */
+export const refusal = (what: string, asker: Asker, action: Action | null = actionForArgv(what.split(" "))): string | null =>
   asker.via
     ? null
-    : `ainar ${what} decides or sends a grade, so it runs only on the professor's word: ` +
-      `pressed in the pane, confirmed on the card the harness sends to their Telegram, ` +
-      `or, for publishing and sending, asked for in chat by name. Not run: ${asker.why}.`;
+    : `ainar ${what}${action ? ` (${action.title.charAt(0).toLowerCase()}${action.title.slice(1)})` : ""} ` +
+      `runs only on the professor's word: pressed in the pane, ` +
+      `confirmed on the card the harness sends to their Telegram` +
+      `${!action || action.chat ? ", or asked for in chat by name" : ""}. Not run: ${asker.why}.`;

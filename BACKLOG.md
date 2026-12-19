@@ -3172,11 +3172,34 @@ is worth building.
       - The help, the refusal and the skills (`ainar-records`,
         `import-assessment`) say "pressed in the pane". "Or ask in chat"
         arrives with POL-5.
-- [ ] **POL-3** Guard every level-3 action that is guarded today only by
+- [x] **POL-3** Guard every level-3 action that is guarded today only by
       prompt: `grade accept-rubric`, `homework publish --confirm`,
       `publish … --confirm`, `lms assignment-push --confirm`, MCP
       `publish_telegram` with `confirm`, and `defence batch transcribe
       --confirm`. `M` · depends: POL-1, POL-5
+      Done 2026-12-19:
+      - All six are `enforced: "press"` in policy.ts, so the CLI's guard
+        holds them: a press, a Telegram card's tap, or, in DSH, a chat grant.
+        `rubric.accept` has no chat words, so only a press or a card accepts a
+        rubric. A test now fails if a word-level action with a command is
+        left on `prompt`.
+      - The pane needed nothing: every spawn already carried a signed press
+        (`pressEnv`, POL-1), and a pressed `sync run` still covers its
+        children.
+      - MCP `publish_telegram` with `confirm: true` is refused: no MCP call
+        carries a word, and the tool exists only on the hosted backend
+        (`bin/http-server.ts`). The preview still runs; the send is the pane
+        or a card. Its description says so.
+      - The refusal now names the action and offers chat only where the
+        policy lets chat order it.
+      - Skills: a bare "да" or "go ahead" is no longer enough. The order must
+        name what it publishes; otherwise the command is refused and becomes
+        a card. In Claude Code every `--confirm` is refused until POL-13.
+      - Not done: a press lasts five minutes, so a long `sync run` whose
+        later children start after that is refused there. No real sync has
+        run that long yet.
+      - Still prompt-held, with no command to guard: `roster.remove`,
+        `reminder.deadline`, `defence.invite`.
 - [x] **POL-4** Turn the default round. A record that carries provenance and
       no `approval` is a validator error, not an accepted record, so an agent
       that forgets the field no longer publishes. `S` · depends: —
@@ -3233,12 +3256,13 @@ is worth building.
         on a grant also prints `ainar-word-used:`, and the harness notes that.
       - A message grants nothing at all if it asks anything, quotes, or runs
         past a paragraph or 400 characters: a pasted email is no order.
-      - An ordered `sync run` does not cover the `lms push` a grades sync
-        hands its work to (a press does): from the shell that child is the
-        command the assistant could type itself. That step's refusal comes to
-        the professor as a card.
-      - Today this changes `lms push`, `lms send-reports` and `sync run`:
-        the prompt-held ones pass without a grant until POL-3.
+      - An ordered `sync run` does not cover the command a sync hands its
+        work to (`lms push`, and since POL-3 `publish telegram`, `publish
+        homework` and `lms assignment-push`); a press does. From the shell
+        that child is the command the assistant could type itself. That
+        step's refusal comes to the professor as a card.
+      - At first this changed `lms push`, `lms send-reports` and `sync run`;
+        POL-3 brought the prompt-held ones in.
       - Not stopped: the shell can name another session of the same course
         in `DSH_SESSION_ID` and use its grant for the turn it lasts.
 - [ ] **POL-6** Standing orders: "remind about deadlines yourself", "fix typos
@@ -3402,8 +3426,8 @@ SMP-4 (what a defence changes).
    falsifiable.
 5. **MCP-1.** A half-day spike that may end the skills hand-sync.
 
-**The proactive assistant (E46):** POL-1, POL-2, POL-4, POL-5 and POL-10 are done, and POL-16 is decided (2026-12-18): the pane and
-the chat only. POL-5 is done for DSH (Claude Code waits on POL-13). Next is POL-3, which moves the prompt-held ones to press-or-grant.
+**The proactive assistant (E46):** POL-1, POL-2, POL-3, POL-4, POL-5 and POL-10 are done, and POL-16 is decided (2026-12-18): the pane and
+the chat only. POL-5 is done for DSH (Claude Code waits on POL-13). POL-3 is done (2026-12-19): every word-level command is held by the CLI.
 POL-7 comes before any trigger in POL-9.
 
 **Then:** SMP-1 → SMP-3 before the next homework with a defence; KT-1 as a

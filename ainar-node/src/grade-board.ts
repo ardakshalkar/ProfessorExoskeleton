@@ -630,7 +630,7 @@ export const decideGrades = (options: {
   if (board.rubric !== "accepted") {
     throw new Error(
       board.rubric === "draft"
-        ? `the rubric of ${board.assessment.id} is still a draft — accept it first (\`ainar grade accept-rubric\`)`
+        ? `the rubric of ${board.assessment.id} is still a draft — the professor accepts it first (Accept rubric, in the pane's Grade view)`
         : `${board.assessment.id} has no rubric — propose one, or grade by points only (\`ainar grade points-only\`)`,
     );
   }

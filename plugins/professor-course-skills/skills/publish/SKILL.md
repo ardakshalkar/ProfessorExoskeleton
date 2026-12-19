@@ -12,10 +12,15 @@ writes: record
 > - **This skill may publish, and that is what it is for.** Every other skill
 >   prints the command and stops. Here the professor's explicit instruction in
 >   the current request is the decision, and running it is the service.
-> - **`--confirm` needs an explicit publishing verb in the current request.**
->   "Publish", "post it", "send it", "go ahead", "put it up". *Draft*, *prepare*,
->   *check*, *what would this do* and a silent assumption authorise the plan
->   only. A verb in an earlier turn is spent; ask again.
+> - **`--confirm` needs the professor's word, and the CLI checks it (POL-3).**
+>   In DSH their own message is the word when it orders the publication and
+>   names it: «опубликуй страницу курса», «выложи репозиторий HW3», «опубликуй
+>   задание HW3 в Canvas», «опубликуй объявление в телеграм». "Go ahead", "да",
+>   "post it" name nothing and are refused. *Draft*, *prepare*, *check*, *what
+>   would this do* authorise the plan only, and a word from an earlier turn is
+>   spent. In Claude Code no message is the word: every `--confirm` is
+>   refused. Either way the refusal becomes a card the professor confirms in
+>   Telegram, or a press in the pane — run the command once and stop.
 > - **`ainar publish` approves nothing.** It carries only records the professor
 >   has accepted, and names every `approval: draft` it left out. That is
 >   enforced by the command, not by your care. **Never accept your own work** —
@@ -94,7 +99,9 @@ update is a decision about replacing something they may already have read. If
 it lists what has changed since, read that list — it is the shortest honest
 answer to "what am I actually sending".
 
-Then stop. Wait for the verb.
+Then stop. Wait for their next message to order it by name («опубликуй
+объявление в телеграм»): the word covers the whole command, the message text
+included, so the text they read in the plan is the only one to send.
 
 ## 3. Publish
 
@@ -167,7 +174,9 @@ same rule as above, and the reason it is the one red button the pane has.
    propose the match per course with its reason, and on the professor's yes
    `bin/ainar lms link RUN --assessment A --group G --canvas-assignment ID`,
    which changes nothing in Canvas. Where none exists, `lms assignment-plan`
-   shows what would be created; `assignment-push … --confirm` only on a yes.
+   shows what would be created; `assignment-push … --confirm` only when
+   their next message names it («опубликуй задание A в Canvas»). A bare yes is
+   refused, and the refusal becomes their card.
 2. **Read the plans back**, one line per course: how many marks are `new` or
    `changed`, how many `skip` (no paper — nothing to send), and how many
    `unmatched` with the pseudonyms — a student the roster has and that Canvas

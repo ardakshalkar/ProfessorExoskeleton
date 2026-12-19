@@ -28,7 +28,9 @@ writes: records
 >   grade a student can see, is the one place a human enters. Say what is
 >   waiting instead. `ainar publish … --confirm` publishes only what the
 >   professor has accepted; only `/publish` runs it, and only on the
->   professor's explicit instruction in that request.
+>   professor's explicit instruction in that request. The CLI checks that
+>   word itself (POL-3): without it the command is refused, and the refusal
+>   becomes a card for the professor.
 > - **No student name, email or institutional number in any file,** including a
 >   grading comment or a lesson brief. Write the identifier.
 > - Before reporting anything: `bin/ainar validate <COURSE>`, and fix every error.

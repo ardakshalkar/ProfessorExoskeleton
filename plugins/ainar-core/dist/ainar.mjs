@@ -7436,11 +7436,11 @@ function __metadata(metadataKey, metadataValue) {
 }
 function __awaiter(thisArg, _arguments, P, generator) {
   function adopt(value) {
-    return value instanceof P ? value : new P(function(resolve26) {
-      resolve26(value);
+    return value instanceof P ? value : new P(function(resolve27) {
+      resolve27(value);
     });
   }
-  return new (P || (P = Promise))(function(resolve26, reject) {
+  return new (P || (P = Promise))(function(resolve27, reject) {
     function fulfilled(value) {
       try {
         step(generator.next(value));
@@ -7456,7 +7456,7 @@ function __awaiter(thisArg, _arguments, P, generator) {
       }
     }
     function step(result) {
-      result.done ? resolve26(result.value) : adopt(result.value).then(fulfilled, rejected);
+      result.done ? resolve27(result.value) : adopt(result.value).then(fulfilled, rejected);
     }
     step((generator = generator.apply(thisArg, _arguments || [])).next());
   });
@@ -7634,14 +7634,14 @@ function __asyncValues(o) {
   }, i);
   function verb(n) {
     i[n] = o[n] && function(v) {
-      return new Promise(function(resolve26, reject) {
-        v = o[n](v), settle3(resolve26, reject, v.done, v.value);
+      return new Promise(function(resolve27, reject) {
+        v = o[n](v), settle3(resolve27, reject, v.done, v.value);
       });
     };
   }
-  function settle3(resolve26, reject, d, v) {
+  function settle3(resolve27, reject, d, v) {
     Promise.resolve(v).then(function(v2) {
-      resolve26({ value: v2, done: d });
+      resolve27({ value: v2, done: d });
     }, reject);
   }
 }
@@ -8060,9 +8060,9 @@ var require_async = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     exports.waitForTick = void 0;
     exports.waitForTick = function() {
-      return new Promise(function(resolve26) {
+      return new Promise(function(resolve27) {
         setTimeout(function() {
-          return resolve26();
+          return resolve27();
         }, 0);
       });
     };
@@ -16805,12 +16805,12 @@ var require_CustomFontSubsetEmbedder = __commonJS({
         };
         CustomFontSubsetEmbedder2.prototype.serializeFont = function() {
           var _this = this;
-          return new Promise(function(resolve26, reject) {
+          return new Promise(function(resolve27, reject) {
             var parts = [];
             _this.subset.encodeStream().on("data", function(bytes) {
               return parts.push(bytes);
             }).on("end", function() {
-              return resolve26(utils_1.mergeUint8Arrays(parts));
+              return resolve27(utils_1.mergeUint8Arrays(parts));
             }).on("error", function(err) {
               return reject(err);
             });
@@ -29358,9 +29358,9 @@ var require_cjs = __commonJS({
 
 // bin/ainar.ts
 var import_yaml18 = __toESM(require_dist(), 1);
-import { existsSync as existsSync40, mkdirSync as mkdirSync28, mkdtempSync as mkdtempSync4, readFileSync as readFileSync50, renameSync as renameSync7, rmSync as rmSync11, writeFileSync as writeFileSync27 } from "node:fs";
+import { existsSync as existsSync41, mkdirSync as mkdirSync29, mkdtempSync as mkdtempSync4, readFileSync as readFileSync51, renameSync as renameSync7, rmSync as rmSync11, writeFileSync as writeFileSync28 } from "node:fs";
 import { tmpdir as tmpdir4 } from "node:os";
-import { basename as basename17, dirname as dirname27, extname as extname6, join as join53, relative as relative13, resolve as resolve25, sep as sep12 } from "node:path";
+import { basename as basename17, dirname as dirname27, extname as extname6, join as join54, relative as relative13, resolve as resolve26, sep as sep12 } from "node:path";
 
 // node_modules/zod/v3/external.js
 var external_exports = {};
@@ -50952,7 +50952,7 @@ var decideGrades = (options) => {
   }
   if (board.rubric !== "accepted") {
     throw new Error(
-      board.rubric === "draft" ? `the rubric of ${board.assessment.id} is still a draft \u2014 accept it first (\`ainar grade accept-rubric\`)` : `${board.assessment.id} has no rubric \u2014 propose one, or grade by points only (\`ainar grade points-only\`)`
+      board.rubric === "draft" ? `the rubric of ${board.assessment.id} is still a draft \u2014 the professor accepts it first (Accept rubric, in the pane's Grade view)` : `${board.assessment.id} has no rubric \u2014 propose one, or grade by points only (\`ainar grade points-only\`)`
     );
   }
   const items = new Map(board.items.map((item) => [item.item_id, item]));
@@ -60782,14 +60782,14 @@ var require_events = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     return ret;
   }
   function once(emitter, name) {
-    return new Promise(function(resolve26, reject) {
+    return new Promise(function(resolve27, reject) {
       function errorListener(err) {
         emitter.removeListener(name, resolver);
         reject(err);
       }
       function resolver() {
         if (typeof emitter.removeListener === "function") emitter.removeListener("error", errorListener);
-        resolve26([].slice.call(arguments));
+        resolve27([].slice.call(arguments));
       }
       eventTargetAgnosticAddListener(emitter, name, resolver, { once: true });
       if (name !== "error") addErrorHandlerIfEventEmitter(emitter, errorListener, { once: true });
@@ -63691,8 +63691,8 @@ var require_util = /* @__PURE__ */ __commonJSMin(((exports) => {
     }
     function fn() {
       var promiseResolve, promiseReject;
-      var promise = new Promise(function(resolve26, reject) {
-        promiseResolve = resolve26;
+      var promise = new Promise(function(resolve27, reject) {
+        promiseResolve = resolve27;
         promiseReject = reject;
       });
       var args2 = [];
@@ -63873,7 +63873,7 @@ var require_buffer_list = /* @__PURE__ */ __commonJSMin(((exports, module) => {
       },
       {
         key: "join",
-        value: function join54(s) {
+        value: function join55(s) {
           if (this.length === 0) return "";
           var p2 = this.head;
           var ret = "" + p2.data;
@@ -65058,14 +65058,14 @@ var require_async_iterator = /* @__PURE__ */ __commonJSMin(((exports, module) =>
     };
   }
   function readAndResolve(iter) {
-    var resolve26 = iter[kLastResolve];
-    if (resolve26 !== null) {
+    var resolve27 = iter[kLastResolve];
+    if (resolve27 !== null) {
       var data = iter[kStream].read();
       if (data !== null) {
         iter[kLastPromise] = null;
         iter[kLastResolve] = null;
         iter[kLastReject] = null;
-        resolve26(createIterResult(data, false));
+        resolve27(createIterResult(data, false));
       }
     }
   }
@@ -65073,13 +65073,13 @@ var require_async_iterator = /* @__PURE__ */ __commonJSMin(((exports, module) =>
     process$1.nextTick(readAndResolve, iter);
   }
   function wrapForNext(lastPromise, iter) {
-    return function(resolve26, reject) {
+    return function(resolve27, reject) {
       lastPromise.then(function() {
         if (iter[kEnded]) {
-          resolve26(createIterResult(void 0, true));
+          resolve27(createIterResult(void 0, true));
           return;
         }
-        iter[kHandlePromise](resolve26, reject);
+        iter[kHandlePromise](resolve27, reject);
       }, reject);
     };
   }
@@ -65094,10 +65094,10 @@ var require_async_iterator = /* @__PURE__ */ __commonJSMin(((exports, module) =>
       var error2 = this[kError];
       if (error2 !== null) return Promise.reject(error2);
       if (this[kEnded]) return Promise.resolve(createIterResult(void 0, true));
-      if (this[kStream].destroyed) return new Promise(function(resolve26, reject) {
+      if (this[kStream].destroyed) return new Promise(function(resolve27, reject) {
         process$1.nextTick(function() {
           if (_this[kError]) reject(_this[kError]);
-          else resolve26(createIterResult(void 0, true));
+          else resolve27(createIterResult(void 0, true));
         });
       });
       var lastPromise = this[kLastPromise];
@@ -65115,13 +65115,13 @@ var require_async_iterator = /* @__PURE__ */ __commonJSMin(((exports, module) =>
     return this;
   }), _defineProperty2(_Object$setPrototypeO, "return", function _return() {
     var _this2 = this;
-    return new Promise(function(resolve26, reject) {
+    return new Promise(function(resolve27, reject) {
       _this2[kStream].destroy(null, function(err) {
         if (err) {
           reject(err);
           return;
         }
-        resolve26(createIterResult(void 0, true));
+        resolve27(createIterResult(void 0, true));
       });
     });
   }), _Object$setPrototypeO), AsyncIteratorPrototype);
@@ -65143,15 +65143,15 @@ var require_async_iterator = /* @__PURE__ */ __commonJSMin(((exports, module) =>
       value: stream._readableState.endEmitted,
       writable: true
     }), _defineProperty2(_Object$create, kHandlePromise, {
-      value: function value(resolve26, reject) {
+      value: function value(resolve27, reject) {
         var data = iterator[kStream].read();
         if (data) {
           iterator[kLastPromise] = null;
           iterator[kLastResolve] = null;
           iterator[kLastReject] = null;
-          resolve26(createIterResult(data, false));
+          resolve27(createIterResult(data, false));
         } else {
-          iterator[kLastResolve] = resolve26;
+          iterator[kLastResolve] = resolve27;
           iterator[kLastReject] = reject;
         }
       },
@@ -65170,12 +65170,12 @@ var require_async_iterator = /* @__PURE__ */ __commonJSMin(((exports, module) =>
         iterator[kError] = err;
         return;
       }
-      var resolve26 = iterator[kLastResolve];
-      if (resolve26 !== null) {
+      var resolve27 = iterator[kLastResolve];
+      if (resolve27 !== null) {
         iterator[kLastPromise] = null;
         iterator[kLastResolve] = null;
         iterator[kLastReject] = null;
-        resolve26(createIterResult(void 0, true));
+        resolve27(createIterResult(void 0, true));
       }
       iterator[kEnded] = true;
     });
@@ -77085,7 +77085,7 @@ var require_xml = /* @__PURE__ */ __commonJSMin(((exports, module) => {
       }
     }
     function add(value, last) {
-      format(append, resolve26(value, indent2, indent2 ? 1 : 0), last);
+      format(append, resolve27(value, indent2, indent2 ? 1 : 0), last);
     }
     function end() {
       if (stream) {
@@ -77124,12 +77124,12 @@ var require_xml = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     return output;
   }
   function element() {
-    var self2 = { _elem: resolve26(Array.prototype.slice.call(arguments)) };
+    var self2 = { _elem: resolve27(Array.prototype.slice.call(arguments)) };
     self2.push = function(input) {
       if (!this.append) throw new Error("not assigned to a parent!");
       var that = this;
       var indent2 = this._elem.indent;
-      format(this.append, resolve26(input, indent2, this._elem.icount + (indent2 ? 1 : 0)), function() {
+      format(this.append, resolve27(input, indent2, this._elem.icount + (indent2 ? 1 : 0)), function() {
         that.append(true);
       });
     };
@@ -77142,7 +77142,7 @@ var require_xml = /* @__PURE__ */ __commonJSMin(((exports, module) => {
   function create_indent(character, count) {
     return new Array(count || 0).join(character || "");
   }
-  function resolve26(data, indent2, indent_count) {
+  function resolve27(data, indent2, indent_count) {
     indent_count = indent_count || 0;
     var indent_spaces = create_indent(indent2, indent_count);
     var name;
@@ -77177,7 +77177,7 @@ var require_xml = /* @__PURE__ */ __commonJSMin(((exports, module) => {
           content.push("");
           values2.forEach(function(value) {
             if (typeof value == "object") if (Object.keys(value)[0] == "_attr") get_attributes(value._attr);
-            else content.push(resolve26(value, indent2, indent_count + 1));
+            else content.push(resolve27(value, indent2, indent_count + 1));
             else {
               content.pop();
               isStringContent = true;
@@ -80101,7 +80101,89 @@ import { existsSync as existsSync38, mkdirSync as mkdirSync26, readdirSync as re
 import { userInfo } from "node:os";
 import { join as join51, relative as relative12, resolve as resolve24, isAbsolute as isAbsolute6 } from "node:path";
 
+// src/argv.ts
+var BOOLEAN_FLAGS = /* @__PURE__ */ new Set([
+  "dry-run",
+  "no-pdf",
+  "json",
+  "verbose",
+  "keep-absent",
+  "drop-absent",
+  "partial",
+  "rescore",
+  "ddl",
+  "prune",
+  // Accepted and ignored: `page` cannot produce a page that needs JavaScript
+  // any more, so there is nothing left for this to refuse. A skill still
+  // passing it should not fail.
+  "static",
+  // `lms`
+  "allow-partial",
+  "with-names",
+  "no-comments",
+  "comments",
+  "confirm",
+  // `homework publish` and `publish homework`. It takes no value, and left out
+  // of this list it swallows whatever follows it — so `--private` written
+  // before the assessment id loses the assessment id.
+  "private",
+  // `publish telegram --edit`: correct the last announcement rather than
+  // posting a second one.
+  "edit",
+  // `publish … --rebuild`: run the producers behind the stale renderings
+  // before publishing, rather than naming them and holding them back.
+  "rebuild",
+  "quiet",
+  "overwrite-drift",
+  "summary",
+  "all",
+  // `connections add`
+  "default",
+  // `deck render`
+  "pdf",
+  "draft",
+  "timing",
+  // `scans`
+  "per-file",
+  "replace",
+  // `sync link`; `sync run` and `homework sync` printing pseudonyms, not names
+  "unlink",
+  "codes"
+]);
+var positionalOf = (args2) => {
+  const positional2 = [];
+  for (let index3 = 0; index3 < args2.length; index3 += 1) {
+    const value = args2[index3];
+    if (value.startsWith("--")) {
+      if (!BOOLEAN_FLAGS.has(value.slice(2))) index3 += 1;
+      continue;
+    }
+    positional2.push(value);
+  }
+  return positional2;
+};
+
 // src/policy.ts
+var PUBLISH = ["\u043E\u043F\u0443\u0431\u043B\u0438\u043A\u0443\u0439", "\u043E\u043F\u0443\u0431\u043B\u0438\u043A\u0443\u0439\u0442\u0435", "\u043F\u0443\u0431\u043B\u0438\u043A\u0443\u0439", "\u043F\u0443\u0431\u043B\u0438\u043A\u0443\u0439\u0442\u0435", "\u0432\u044B\u043B\u043E\u0436\u0438", "\u0432\u044B\u043B\u043E\u0436\u0438\u0442\u0435", "\u0432\u044B\u043A\u043B\u0430\u0434\u044B\u0432\u0430\u0439", "\u043E\u043F\u0443\u0431\u043B\u0438\u043A\u0443\u0435\u043C", "publish", "post"];
+var SEND = ["\u043E\u0442\u043F\u0440\u0430\u0432\u044C", "\u043E\u0442\u043F\u0440\u0430\u0432\u044C\u0442\u0435", "\u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0439", "\u043E\u0442\u043F\u0440\u0430\u0432\u0438\u043C", "\u0432\u044B\u0433\u0440\u0443\u0437\u0438", "\u0432\u044B\u0433\u0440\u0443\u0437\u0438\u0442\u0435", "\u0437\u0430\u0433\u0440\u0443\u0437\u0438", "\u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0435", "\u0437\u0430\u043B\u0435\u0439", "\u0437\u0430\u043B\u0435\u0439\u0442\u0435", "send", "push", "upload"];
+var READ_TOOLS = [
+  "list_courses",
+  "course_context",
+  "course_outline",
+  "validate_course",
+  "assessment_rubric",
+  "pending_judgements",
+  "gradebook",
+  "assessment_blueprint",
+  "student",
+  "class_progress",
+  "action_inbox",
+  "calibration",
+  "syllabus",
+  "alignment_report",
+  "model_schema",
+  "course_stats"
+];
 var ACTIONS = [
   // ------------------------------------------------------------ grades: the pane's press
   { id: "grade.decide", level: "word", enforced: "press", title: "Decide or change a mark", cli: { command: ["grade", "decide"] } },
@@ -80116,46 +80198,183 @@ var ACTIONS = [
   { id: "integrity.open", level: "word", enforced: "press", title: "Open an integrity case", cli: { command: ["integrity", "open"] } },
   { id: "integrity.decide", level: "word", enforced: "press", title: "Decide an integrity case", cli: { command: ["integrity", "decide"] } },
   { id: "decisions.adopt", level: "word", enforced: "press", title: "Adopt the course's decisions into the ledger", cli: { command: ["decisions", "adopt"] } },
-  { id: "lms.push", level: "word", enforced: "press", title: "Send grades to Canvas or the grade sheet", cli: { command: ["lms", "push"], flags: ["--confirm"] } },
+  {
+    id: "lms.push",
+    level: "word",
+    enforced: "press",
+    title: "Send grades to Canvas or the grade sheet",
+    cli: { command: ["lms", "push"], flags: ["--confirm"] },
+    chat: { verbs: SEND, nouns: [["\u043E\u0446\u0435\u043D\u043A", "\u0431\u0430\u043B\u043B", "mark", "grade", "score"]] }
+  },
   {
     id: "lms.send_reports",
     level: "word",
     enforced: "press",
     title: "Send exam reports to students",
-    cli: { command: ["lms", "send-reports"], flags: ["--confirm"] }
+    cli: { command: ["lms", "send-reports"], flags: ["--confirm"] },
+    chat: { verbs: [...SEND, "\u0440\u0430\u0437\u043E\u0448\u043B\u0438", "\u0440\u0430\u0437\u043E\u0448\u043B\u0438\u0442\u0435"], nouns: [["\u043E\u0442\u0447\u0451\u0442", "\u043E\u0442\u0447\u0435\u0442", "report"], ["\u0441\u0442\u0443\u0434\u0435\u043D\u0442", "student", "\u044D\u043A\u0437\u0430\u043C\u0435\u043D", "exam"]] }
   },
-  { id: "sync.run", level: "word", enforced: "press", title: "Run a sync that writes", cli: { command: ["sync", "run"], flags: ["--confirm"] } },
-  // ------------------------------------------------------------ the word, from chat until POL-5
-  { id: "rubric.accept", level: "word", enforced: "prompt", title: "Accept a rubric", cli: { command: ["grade", "accept-rubric"] } },
-  { id: "publish", level: "word", enforced: "prompt", title: "Publish to students (page, Telegram, homework, Canvas)", cli: { command: ["publish"], flags: ["--confirm"] } },
+  {
+    id: "sync.run",
+    level: "word",
+    enforced: "press",
+    title: "Run a sync that writes",
+    cli: { command: ["sync", "run"], flags: ["--confirm"] },
+    chat: { verbs: ["\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u0443\u0439", "\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u0443\u0439\u0442\u0435", "\u0437\u0430\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u0443\u0439", "sync"] }
+  },
+  // ------------------------------------------------------------ the word: a press, a card, or (POL-5) chat; held by the CLI since POL-3
+  { id: "rubric.accept", level: "word", enforced: "press", title: "Accept a rubric", cli: { command: ["grade", "accept-rubric"] } },
+  {
+    id: "publish",
+    level: "word",
+    enforced: "press",
+    title: "Publish to students (page, Telegram, homework, Canvas)",
+    cli: { command: ["publish"], flags: ["--confirm"] },
+    chat: {
+      verbs: PUBLISH,
+      subs: {
+        page: ["\u0441\u0442\u0440\u0430\u043D\u0438\u0446", "\u0441\u0430\u0439\u0442", "page", "site"],
+        telegram: ["\u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C", "telegram", "\u043E\u0431\u044A\u044F\u0432\u043B\u0435\u043D\u0438", "announcement", "\u043A\u0430\u043D\u0430\u043B"],
+        homework: ["\u0440\u0435\u043F\u043E\u0437\u0438\u0442\u043E\u0440\u0438", "repo"],
+        canvas: ["canvas", "\u043A\u0430\u043D\u0432\u0430\u0441"]
+      }
+    },
+    mcp: [{ tool: "publish_telegram", args: { confirm: true } }],
+    trigger: { on: { after: "accepted.changed" }, then: "prepares" }
+  },
   {
     id: "homework.publish",
     level: "word",
-    enforced: "prompt",
+    enforced: "press",
     title: "Create and push a homework repository",
-    cli: { command: ["homework", "publish"], flags: ["--confirm"] }
+    cli: { command: ["homework", "publish"], flags: ["--confirm"] },
+    chat: { verbs: PUBLISH, nouns: [["\u0440\u0435\u043F\u043E\u0437\u0438\u0442\u043E\u0440\u0438", "repo"]] },
+    trigger: { on: { before: "homework.opens", days: 3 }, then: "prepares" }
   },
   {
     id: "lms.assignment_push",
     level: "word",
-    enforced: "prompt",
+    enforced: "press",
     title: "Create or update an assignment in Canvas",
-    cli: { command: ["lms", "assignment-push"], flags: ["--confirm"] }
+    cli: { command: ["lms", "assignment-push"], flags: ["--confirm"] },
+    chat: {
+      verbs: [...SEND, ...PUBLISH],
+      nouns: [["\u0437\u0430\u0434\u0430\u043D\u0438", "assignment"], ["canvas", "\u043A\u0430\u043D\u0432\u0430\u0441"]],
+      unless: ["\u043E\u0446\u0435\u043D\u043A", "\u0431\u0430\u043B\u043B", "mark", "grade", "score", "\u043E\u0442\u0447\u0435\u0442", "\u043E\u0442\u0447\u0451\u0442", "report"]
+    },
+    trigger: { on: { after: "accepted.changed" }, then: "prepares" }
   },
   {
     id: "defence.batch_transcribe",
     level: "word",
-    enforced: "prompt",
+    enforced: "press",
     title: "Send defence recordings to be transcribed",
-    cli: { command: ["defence", "batch"], flags: ["--confirm"] }
+    cli: { command: ["defence", "batch"], flags: ["--confirm"] },
+    chat: { verbs: SEND, nouns: [["\u0437\u0430\u043F\u0438\u0441", "recording"], ["\u0440\u0430\u0441\u0448\u0438\u0444\u0440\u043E\u0432", "transcri"]] }
   },
   { id: "roster.remove", level: "word", enforced: "prompt", title: "Take a student off the roster" },
+  // Who a scanned paper is: the pane's Scans tab. `scan_pile` does not offer
+  // it, and the sandbox refuses the shell's write to the submissions folder.
+  { id: "scans.assign", level: "word", enforced: "sandbox", title: "Say which student a scanned paper is", cli: { command: ["scans", "assign"] } },
+  {
+    id: "reminder.deadline",
+    level: "word",
+    enforced: "prompt",
+    title: "Remind students of a deadline in Telegram (or by a standing order, POL-6)",
+    trigger: { on: { before: "deadline", hours: [48, 24] }, then: "prepares" }
+  },
+  {
+    id: "defence.invite",
+    level: "word",
+    enforced: "prompt",
+    title: "Invite the sampled students to defend",
+    trigger: { on: { after: "defence.sampled" }, then: "prepares" }
+  },
   // ------------------------------------------------------------ the assistant's own, agreed 2026-12-18
-  { id: "roster.add", level: "report", enforced: "prompt", title: "Add new students found by a roster sync" },
-  { id: "course.commit", level: "report", enforced: "prompt", title: "Commit its own drafts to the course's git" },
-  { id: "derived.write", level: "silent", enforced: "prompt", title: "Write evidence and roll-ups from accepted decisions" },
+  {
+    id: "roster.add",
+    level: "report",
+    enforced: "prompt",
+    title: "Add new students found by a roster sync",
+    trigger: { on: { schedule: "sync" }, then: "does" }
+  },
+  {
+    id: "course.commit",
+    level: "report",
+    enforced: "prompt",
+    title: "Commit its own drafts to the course's git",
+    trigger: { on: { end: "session" }, then: "does" }
+  },
+  {
+    id: "derived.write",
+    level: "silent",
+    enforced: "prompt",
+    title: "Write evidence and roll-ups from accepted decisions",
+    trigger: { on: { after: "grade.accepted" }, then: "does" }
+  },
   { id: "draft.write", level: "report", enforced: "prompt", title: "Draft any record it may write, marked approval: draft" },
-  { id: "propose.change", level: "report", enforced: "prompt", title: "Propose a change to anything, beside the original" },
+  {
+    id: "propose.change",
+    level: "report",
+    enforced: "prompt",
+    title: "Propose a change to anything, beside the original",
+    trigger: { on: { after: "class.misled" }, then: "does" }
+  },
+  {
+    id: "materials.draft",
+    level: "report",
+    enforced: "prompt",
+    title: "Draft a session's material when it has none",
+    trigger: { on: { before: "session", days: 7 }, then: "does" }
+  },
+  {
+    id: "assessment.draft",
+    level: "report",
+    enforced: "prompt",
+    title: "Draft an assessment's questions when it has none",
+    trigger: { on: { before: "assessment", days: 14 }, then: "does" }
+  },
+  {
+    id: "submissions.pull",
+    level: "silent",
+    enforced: "prompt",
+    title: "Pull the submitted work after a deadline",
+    trigger: { on: { after: "deadline" }, then: "does" }
+  },
+  {
+    id: "marks.suggest",
+    level: "silent",
+    enforced: "prompt",
+    title: "Suggest marks for the answers read",
+    trigger: { on: { after: "answers.read" }, then: "does" }
+  },
+  {
+    // `scan_pile`'s steps (plugins/dsh-professor-scan-steps); `scans assign`
+    // above is matched first.
+    id: "scans.sort",
+    level: "silent",
+    enforced: "prompt",
+    title: "File, split and name a pile of scanned papers",
+    cli: { command: ["scans"] },
+    trigger: { on: { after: "scans.arrived" }, then: "does" }
+  },
+  {
+    id: "defence.sample",
+    level: "report",
+    enforced: "prompt",
+    title: "Draw who defends a homework, with the seed recorded",
+    trigger: { on: { after: "homework.closes" }, then: "does" }
+  },
+  // ------------------------------------------------------------ reading and previewing
+  { id: "course.read", level: "silent", enforced: "none", title: "Read the course, its records and pseudonyms", mcp: READ_TOOLS.map((tool) => ({ tool })) },
+  {
+    id: "telegram.preview",
+    level: "silent",
+    enforced: "none",
+    title: "Preview an announcement and the channel it would go to",
+    // Any call that is not `confirm: true`, which `publish` above matches first.
+    mcp: [{ tool: "publish_telegram" }]
+  },
   // ------------------------------------------------------------ never
   { id: "roster.read", level: "never", enforced: "sandbox", title: "Read the roster with names directly" },
   { id: "credentials.read", level: "never", enforced: "prompt", title: "Read connections.json or .credentials.yaml" },
@@ -80174,7 +80393,20 @@ var actionForCli = (positional2, args2) => {
   }
   return null;
 };
+var actionForArgv = (argv) => actionForCli(positionalOf(argv), argv);
 var cliLabel = (action) => [...action.cli?.command ?? [action.id], ...action.cli?.flags ?? []].join(" ");
+var mayRun = (action, via) => {
+  if (action.level === "never") return { ok: false, why: `"${action.title}" is never the assistant's, whoever asks` };
+  if (action.level === "word" && action.enforced === "press") {
+    if (via === "press") return { ok: true };
+    if (via === "grant" && action.chat) return { ok: true };
+    return {
+      ok: false,
+      why: action.chat ? `"${action.title}" runs only on the professor's word: pressed in the pane, or asked for in chat by name` : `"${action.title}" runs only on the professor's word, pressed in the pane`
+    };
+  }
+  return { ok: true };
+};
 
 // src/press.ts
 var AGENT_MARKS = {
@@ -80199,12 +80431,21 @@ var ainarFolder = (name, fallback, env = process.env) => {
   return join51(home, fallback);
 };
 var pressDir = () => ainarFolder("AINAR_PRESS_DIR", "press");
-var decidesOrSends = (positional2, args2) => {
-  const action = actionForCli(positional2, args2);
-  return action && action.level === "word" && action.enforced === "press" ? cliLabel(action) : null;
+var decidesOrSends = (argv) => {
+  const action = actionForArgv(argv);
+  return action && action.level === "word" && !mayRun(action, null).ok ? cliLabel(action) : null;
 };
 var sha256 = (text2) => createHash18("sha256").update(text2).digest("hex");
 var message = (press) => Buffer.from(JSON.stringify({ v: 1, at: press.at, argv: press.argv, input: press.input }));
+var signedByHarness = (record2, key3, sig) => {
+  const known = knownKeys().get(key3);
+  if (!known || typeof sig !== "string") return false;
+  try {
+    return verify(null, Buffer.from(JSON.stringify(record2)), known, Buffer.from(sig, "base64"));
+  } catch {
+    return false;
+  }
+};
 var knownKeys = () => {
   const keys = /* @__PURE__ */ new Map();
   const dir = pressDir();
@@ -80267,7 +80508,7 @@ var whoIsAsking = (argv, env = process.env, now = Date.now()) => {
   return { via: null, why: mark ? `it was run from ${mark}, with ${pressed.why}` : pressed.why };
 };
 var sameInput = (asker2, text2) => asker2.via !== "press" || asker2.input === sha256(text2);
-var refusal3 = (what, asker2) => asker2.via ? null : `ainar ${what} decides or sends a grade, so it runs only on the professor's word: pressed in the pane, or confirmed on the card the harness sends to their Telegram. Not run: ${asker2.why}.`;
+var refusal3 = (what, asker2, action = actionForArgv(what.split(" "))) => asker2.via ? null : `ainar ${what}${action ? ` (${action.title.charAt(0).toLowerCase()}${action.title.slice(1)})` : ""} runs only on the professor's word: pressed in the pane, confirmed on the card the harness sends to their Telegram${!action || action.chat ? ", or asked for in chat by name" : ""}. Not run: ${asker2.why}.`;
 
 // src/decision-ledger.ts
 import { appendFileSync as appendFileSync2, existsSync as existsSync39, mkdirSync as mkdirSync27, readFileSync as readFileSync49 } from "node:fs";
@@ -80322,60 +80563,68 @@ var auditDecisions = (bundle, base = null) => {
   };
 };
 
+// src/word.ts
+import { appendFileSync as appendFileSync3, existsSync as existsSync40, mkdirSync as mkdirSync28, readFileSync as readFileSync50, unlinkSync as unlinkSync2, writeFileSync as writeFileSync27 } from "node:fs";
+import { join as join53, resolve as resolve25 } from "node:path";
+var GRANT_TTL_MS = 30 * 6e4;
+var wordsDir = () => ainarFolder("AINAR_WORDS_DIR", "words");
+var grantFile = (session) => join53(wordsDir(), "grants", `${session.replace(/[^A-Za-z0-9_-]/g, "_")}.json`);
+var noteWord = (entry2) => {
+  try {
+    mkdirSync28(wordsDir(), { recursive: true });
+    appendFileSync3(join53(wordsDir(), "ledger.jsonl"), JSON.stringify({ at: (/* @__PURE__ */ new Date()).toISOString(), ...entry2 }) + "\n");
+  } catch {
+  }
+};
+var currentGrant = (session, now = Date.now()) => {
+  const file = grantFile(session);
+  if (!existsSync40(file)) return { why: "the professor's message this turn ordered nothing the policy lets chat order" };
+  let signed;
+  try {
+    signed = JSON.parse(readFileSync50(file, "utf-8"));
+  } catch {
+    return { why: "the grant could not be read" };
+  }
+  if (!signed?.grant || !signedByHarness(signed.grant, signed.key, signed.sig)) return { why: "the grant was signed by no harness running now" };
+  if (signed.grant.session !== session) return { why: "the grant is another session's" };
+  if (now > signed.grant.expires) return { why: "the grant has run out" };
+  return { grant: signed.grant };
+};
+var ID_ARG = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/;
+var sameRoot2 = (a, b) => process.platform === "win32" ? resolve25(a).toLowerCase() === resolve25(b).toLowerCase() : resolve25(a) === resolve25(b);
+var covers2 = (grant, argv, root2) => {
+  const action = actionForArgv(argv);
+  if (!action) return { ok: false, why: "the command is none the policy names" };
+  if (!sameRoot2(grant.root, root2)) return { ok: false, why: "the grant is for another course workspace" };
+  if (argv.includes("-")) return { ok: false, why: "it reads its payload from stdin, which the professor has not seen" };
+  const ordered = grant.actions.filter((entry2) => entry2.id === action.id);
+  const sub = action.chat?.subs ? positionalOf(argv)[action.cli?.command.length ?? 1] : null;
+  const ids = argv.filter((word) => ID_ARG.test(word) && !grant.runs.includes(word));
+  const fits = ordered.find((entry2) => (sub == null || entry2.subs.includes(sub)) && ids.every((id2) => entry2.records.includes(id2)));
+  if (fits) return { ok: true, action };
+  if (!ordered.length) return { ok: false, why: `the professor's message did not order "${action.title}"` };
+  if (sub != null && !ordered.some((entry2) => entry2.subs.includes(sub))) return { ok: false, why: `the professor's message did not name "${sub}"` };
+  const missing = ids.filter((id2) => !ordered.some((entry2) => entry2.records.includes(id2)));
+  return { ok: false, why: `the professor's message did not name ${missing.join(", ")}` };
+};
+var WORD_USED = "ainar-word-used:";
+var wordUsedLine = (entry2) => `${WORD_USED} ${Buffer.from(JSON.stringify(entry2)).toString("base64url")}`;
+var grantFor = (argv, env, root2, now = Date.now()) => {
+  const session = env.DSH_SESSION_ID;
+  if (!session) return { via: null, why: "no DSH session to have a word from chat" };
+  const found = currentGrant(session, now);
+  if ("why" in found) return { via: null, why: found.why };
+  const covered = covers2(found.grant, argv, root2);
+  if (!covered.ok) return { via: null, why: covered.why };
+  return { via: "grant", grant: found.grant };
+};
+
 // bin/ainar.ts
 var args = process.argv.slice(2);
 var flag = (name) => {
   const index3 = args.indexOf(`--${name}`);
   return index3 >= 0 ? args[index3 + 1] : void 0;
 };
-var BOOLEAN_FLAGS = /* @__PURE__ */ new Set([
-  "dry-run",
-  "no-pdf",
-  "json",
-  "verbose",
-  "keep-absent",
-  "drop-absent",
-  "partial",
-  "rescore",
-  "ddl",
-  "prune",
-  // Accepted and ignored: `page` cannot produce a page that needs JavaScript
-  // any more, so there is nothing left for this to refuse. A skill still
-  // passing it should not fail.
-  "static",
-  // `lms`
-  "allow-partial",
-  "with-names",
-  "no-comments",
-  "comments",
-  "confirm",
-  // `homework publish` and `publish homework`. It takes no value, and left out
-  // of this list it swallows whatever follows it — so `--private` written
-  // before the assessment id loses the assessment id.
-  "private",
-  // `publish telegram --edit`: correct the last announcement rather than
-  // posting a second one.
-  "edit",
-  // `publish … --rebuild`: run the producers behind the stale renderings
-  // before publishing, rather than naming them and holding them back.
-  "rebuild",
-  "quiet",
-  "overwrite-drift",
-  "summary",
-  "all",
-  // `connections add`
-  "default",
-  // `deck render`
-  "pdf",
-  "draft",
-  "timing",
-  // `scans`
-  "per-file",
-  "replace",
-  // `sync link`; `sync run` and `homework sync` printing pseudonyms, not names
-  "unlink",
-  "codes"
-]);
 var flagList = (name) => {
   const values2 = [];
   for (let index3 = 0; index3 < args.length; index3 += 1) {
@@ -80389,19 +80638,11 @@ var flagList = (name) => {
   }
   return values2;
 };
-var positional = [];
-for (let index3 = 0; index3 < args.length; index3 += 1) {
-  const value = args[index3];
-  if (value.startsWith("--")) {
-    if (!BOOLEAN_FLAGS.has(value.slice(2))) index3 += 1;
-    continue;
-  }
-  positional.push(value);
-}
+var positional = positionalOf(args);
 var command = positional[0] ?? "help";
 var rest = positional.slice(1);
 var rootFlag = flag("root");
-var root = resolve25(rootFlag ?? process.cwd());
+var root = resolve26(rootFlag ?? process.cwd());
 var workspace = new Workspace(
   openCourseStore(root, { say: (line) => console.error(line) }),
   rootFlag ? "flag" : "cwd"
@@ -80428,7 +80669,7 @@ var soleRun = (bundle) => {
   return runs3[0];
 };
 var deriveEvidence = (bundle, runId, { dryRun = false, list = true } = {}) => {
-  const courseDir = join53(root, "courses", bundle.course.course_id);
+  const courseDir = join54(root, "courses", bundle.course.course_id);
   const produced = extractEvidence(approvedView(bundle), runId);
   const existing = new Set(bundle.evidence.map((e2) => e2.evidence_id));
   const refreshed = produced.filter((e2) => existing.has(e2.evidence_id)).length;
@@ -80629,8 +80870,13 @@ var HELP = `ainar \u2014 the AINAR course model CLI
 
   Deciding, holding, curving or sending a grade (grade decide, defence mark
   --criterion, curve, integrity open|decide, lms push|send-reports --confirm,
-  sync run --confirm, decisions adopt) runs only on a press in the pane \u2014 not
-  from a terminal, yours or an assistant's (src/policy.ts lists them).
+  sync run --confirm, decisions adopt), accepting a rubric (grade
+  accept-rubric), and publishing or sending to students (publish --confirm,
+  homework publish --confirm, lms assignment-push --confirm, defence batch
+  transcribe --confirm) runs only on the professor's word: a press in the
+  pane or a Telegram card's tap \u2014 not a terminal, yours or an assistant's.
+  Publishing and sending may also be ordered by name in a DSH chat, for that
+  turn (src/policy.ts, src/word.ts).
 
   policy [--json]                          what the assistant may do alone and
                                            what waits on your word, and what
@@ -80868,9 +81114,9 @@ var emit = (text2) => {
     out(text2);
     return;
   }
-  const path = resolve25(target);
-  mkdirSync28(dirname27(path), { recursive: true });
-  writeFileSync27(path, text2, { encoding: "utf-8" });
+  const path = resolve26(target);
+  mkdirSync29(dirname27(path), { recursive: true });
+  writeFileSync28(path, text2, { encoding: "utf-8" });
   out(`wrote ${within(root, path)}`);
 };
 var today = () => (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
@@ -80883,8 +81129,8 @@ var onDate = (courseVersionId) => {
 };
 var runGroups2 = (courseVersionId) => requireGroups(forRun(courseVersionId), courseVersionId, flagList("group"));
 var readEnrollments = (path) => {
-  if (!existsSync40(path)) return [];
-  const parsed = (0, import_yaml18.parse)(readFileSync50(path, "utf-8"));
+  if (!existsSync41(path)) return [];
+  const parsed = (0, import_yaml18.parse)(readFileSync51(path, "utf-8"));
   const entries2 = parsed?.enrollments ?? null;
   if (entries2 === null) return [];
   if (!Array.isArray(entries2)) {
@@ -80908,7 +81154,7 @@ var buildCoursePage = (runId) => {
   const materials = scanned.safe;
   const withheld = [...heldBack, ...scanned.heldBack];
   linkMaterials(payload, materials);
-  const site = resolve25(flag("out") ?? join53(root, "dist", "pages", runId));
+  const site = resolve26(flag("out") ?? join54(root, "dist", "pages", runId));
   copyMaterials(site, materials);
   const title = `${bundle.course.course_id} \u2014 ${bundle.course.title}`;
   const document2 = renderPage(payload, title, style, markupTemplate || void 0);
@@ -80919,8 +81165,8 @@ var buildCoursePage = (runId) => {
   ` + problems.join("\n  ")
     );
   }
-  const index3 = join53(site, "index.html");
-  writeFileSync27(index3, renderStatic(markup, payload, title, style), { encoding: "utf-8" });
+  const index3 = join54(site, "index.html");
+  writeFileSync28(index3, renderStatic(markup, payload, title, style), { encoding: "utf-8" });
   say(`wrote ${within(root, index3)}`);
   say("  static HTML, no script");
   if (template) {
@@ -80946,7 +81192,7 @@ var buildCoursePage = (runId) => {
 };
 var rebuildable = (found, courseId) => {
   const producers = readProducers(
-    flag("materials") ?? join53(root, "courses", courseId, "materials")
+    flag("materials") ?? join54(root, "courses", courseId, "materials")
   );
   return found.stale.map((entry2) => ({
     stale: entry2.storageKey,
@@ -81120,10 +81366,24 @@ Record it on the assessment, if it is not there yet:
   );
   return { code: 0, repo: result.plan.repo ?? null, url: result.url ?? null };
 };
-var deciding = decidesOrSends(positional, args);
+var deciding = decidesOrSends(args);
 var asker = deciding ? whoIsAsking(args) : null;
-if (deciding && refusal3(deciding, asker)) {
-  console.error(refusal3(deciding, asker));
+if (deciding && !asker.via) {
+  const action = actionForArgv(args);
+  if (action.chat) {
+    const granted = grantFor(args, process.env, root);
+    if (granted.via === "grant") {
+      if (mayRun(action, "grant").ok) asker = { via: "grant", grantedBy: granted.grant.message };
+    } else asker = { via: null, why: `${asker.why}, and ${granted.why}` };
+  }
+}
+if (deciding && asker.via) {
+  const used = { event: "used", via: asker.via, command: deciding, argv: args, message: asker.grantedBy ?? null };
+  noteWord(used);
+  if (asker.via === "grant") console.error(wordUsedLine(used));
+}
+if (deciding && refusal3(deciding, asker, actionForArgv(args))) {
+  console.error(refusal3(deciding, asker, actionForArgv(args)));
   if (args.includes("-")) console.error("No card: this command reads stdin. Pass the payload inline to have it confirmed from Telegram.");
   else console.error(wordRequestLine(args));
   process.exit(3);
@@ -81261,7 +81521,7 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
         }
         let raw;
         try {
-          raw = JSON.parse(readFileSync50(file, "utf-8"));
+          raw = JSON.parse(readFileSync51(file, "utf-8"));
         } catch (error2) {
           console.error(`${file} is not JSON: ${String(error2.message)}`);
           process.exit(2);
@@ -81469,8 +81729,15 @@ ${note2}`);
         break;
       }
       const LEVEL = { silent: "does it", report: "does it, says so", word: "your word", never: "never" };
+      const when2 = (trigger) => {
+        if (!trigger) return "";
+        const on = trigger.on;
+        const [kind] = Object.keys(on);
+        const span = on.days ? `, ${String(on.days)}d` : Array.isArray(on.hours) ? `, ${on.hours.join("h and ")}h` : "";
+        return `  \xB7 unasked, ${trigger.then === "prepares" ? "prepares it" : "does it"}: ${kind} ${String(on[kind])}${span}`;
+      };
       for (const action of ACTIONS) {
-        out(`${action.id.padEnd(26)} ${LEVEL[action.level].padEnd(17)} held by ${action.enforced.padEnd(8)} ${action.title}`);
+        out(`${action.id.padEnd(26)} ${LEVEL[action.level].padEnd(17)} held by ${action.enforced.padEnd(8)} ${action.title}${when2(action.trigger)}`);
       }
       break;
     }
@@ -81513,7 +81780,7 @@ ${produced.length} evidence record(s) derived${again}.`
       const bundle = asked ? forRun(asked) : onlyCourse();
       const resolvedRun = asked ?? soleRun(bundle);
       const run3 = runById(bundle).get(resolvedRun);
-      const courseDir = join53(root, "courses", bundle.course.course_id);
+      const courseDir = join54(root, "courses", bundle.course.course_id);
       const now = decidedAt(run3.timezone);
       const produced = rollUpCapabilities(approvedView(bundle), resolvedRun, now);
       if (produced.length === 0) {
@@ -81648,11 +81915,11 @@ ${produced.length} capability state(s) derived.`);
         break;
       }
       const [style, template] = loadStyle(flag("template"), "course-dashboard", root);
-      const target = resolve25(
-        flag("out") ?? join53(root, "dist", bundle.course.course_id, `${runId}-progress.html`)
+      const target = resolve26(
+        flag("out") ?? join54(root, "dist", bundle.course.course_id, `${runId}-progress.html`)
       );
-      mkdirSync28(dirname27(target), { recursive: true });
-      writeFileSync27(target, renderHtml(bundle, runId, { style }), { encoding: "utf-8" });
+      mkdirSync29(dirname27(target), { recursive: true });
+      writeFileSync28(target, renderHtml(bundle, runId, { style }), { encoding: "utf-8" });
       out(`wrote ${within(root, target)}`);
       if (template) {
         out(`  styled with the ${template} template \u2014 appearance only, nothing added`);
@@ -81694,7 +81961,7 @@ ${produced.length} capability state(s) derived.`);
           title: flag("title") ?? null,
           moduleId: flag("module") ?? null,
           vocabulary,
-          courseDir: join53(root, "courses", bundle.course.course_id),
+          courseDir: join54(root, "courses", bundle.course.course_id),
           dryRun: args.includes("--dry-run")
         });
         for (const line of report4.lines) console.log(line);
@@ -81713,11 +81980,11 @@ ${produced.length} capability state(s) derived.`);
         root,
         store: workspace.store,
         courseVersionId: runId,
-        materialsDir: flag("materials") ?? join53(root, "courses", course, "materials"),
+        materialsDir: flag("materials") ?? join54(root, "courses", course, "materials"),
         only: flag("only") ?? null,
         pdf: !args.includes("--no-pdf"),
         dryRun: args.includes("--dry-run"),
-        courseDir: join53(root, "courses", course),
+        courseDir: join54(root, "courses", course),
         bundle
       });
       for (const line of report3.lines) console.log(line);
@@ -81806,7 +82073,7 @@ ${produced.length} capability state(s) derived.`);
       const runId = named2 ?? soleRun(bundle);
       const run3 = runById(bundle).get(runId);
       const courseId = bundle.course.course_id;
-      const courseDir = join53(root, "courses", courseId);
+      const courseDir = join54(root, "courses", courseId);
       const left = target === "page" || target === "update" ? unpublishedDrafts(bundle, runId) : [];
       const actions = [];
       const refusals = [];
@@ -81878,7 +82145,7 @@ ${produced.length} capability state(s) derived.`);
       }
       if (target === "page") {
         const plan = pagePlan(bundle, runId, root, stale);
-        const site = resolve25(flag("out") ?? join53(root, "dist", "pages", runId));
+        const site = resolve26(flag("out") ?? join54(root, "dist", "pages", runId));
         actions.push(`write ${within(root, site)} \u2014 static HTML, no script`);
         for (const material of plan.publishing) {
           actions.push(`copy ${material.filename} \u2014 ${material.title}`);
@@ -81980,7 +82247,7 @@ ${produced.length} capability state(s) derived.`);
       }
       let rebuilt2 = found;
       if (args.includes("--rebuild") && found.stale.length) {
-        const materialsDir = flag("materials") ?? join53(root, "courses", courseId, "materials");
+        const materialsDir = flag("materials") ?? join54(root, "courses", courseId, "materials");
         const jobs2 = rebuildable(found, courseId);
         for (const job of jobs2) {
           if (job.producer === null) {
@@ -82032,7 +82299,7 @@ ${produced.length} capability state(s) derived.`);
         if (job.target === "page") {
           const built = buildCoursePage(runId);
           for (const line of built.lines) out(line);
-          where = within(root, resolve25(flag("out") ?? join53(root, "dist", "pages", runId)));
+          where = within(root, resolve26(flag("out") ?? join54(root, "dist", "pages", runId)));
           sent = built.published;
         }
         if (job.target === "homework") {
@@ -82145,9 +82412,9 @@ ${failures} of ${jobs.length} destination(s) did not go out. The rest did, and t
         if (!target) {
           out(schemaSql());
         } else {
-          mkdirSync28(dirname27(resolve25(target)), { recursive: true });
-          writeFileSync27(resolve25(target), schemaSql(), { encoding: "utf-8" });
-          out(`wrote ${within(root, resolve25(target))}`);
+          mkdirSync29(dirname27(resolve26(target)), { recursive: true });
+          writeFileSync28(resolve26(target), schemaSql(), { encoding: "utf-8" });
+          out(`wrote ${within(root, resolve26(target))}`);
         }
         break;
       }
@@ -82158,7 +82425,7 @@ ${failures} of ${jobs.length} destination(s) did not go out. The rest did, and t
       if (doPrune && selected.length > 1) {
         throw new Error("--prune needs one course; name it");
       }
-      const outDir = resolve25(flag("out") ?? join53(root, "dist"));
+      const outDir = resolve26(flag("out") ?? join54(root, "dist"));
       let failed3 = false;
       for (const courseDir of selected) {
         const courseId = courseDir.split(/[\\/]/).pop();
@@ -82171,9 +82438,9 @@ ${failures} of ${jobs.length} destination(s) did not go out. The rest did, and t
           continue;
         }
         const script2 = buildScript(bundle, { prune: doPrune });
-        const path = join53(outDir, bundle.course.course_id, "import.sql");
-        mkdirSync28(dirname27(path), { recursive: true });
-        writeFileSync27(path, script2, { encoding: "utf-8" });
+        const path = join54(outDir, bundle.course.course_id, "import.sql");
+        mkdirSync29(dirname27(path), { recursive: true });
+        writeFileSync28(path, script2, { encoding: "utf-8" });
         const statements = script2.split(";\n").length - 1;
         out(`wrote ${within(root, path)}  (${statements} statements)`);
       }
@@ -82279,7 +82546,7 @@ Apply with:
       break;
     }
     case "export": {
-      const outDir = resolve25(flag("out") ?? join53(root, "dist"));
+      const outDir = resolve26(flag("out") ?? join54(root, "dist"));
       let failed3 = false;
       for (const courseDir of discoverCourses(root)) {
         const courseId = courseDir.split(/[\\/]/).pop();
@@ -82323,7 +82590,7 @@ Apply with:
       refuseInsideRepo(base, root);
       const place = scanPlace(base, runId, assessmentId);
       const board = gradeBoard({ bundle, runId, assessmentId, place });
-      const courseDir = join53(root, "courses", bundle.course.course_id);
+      const courseDir = join54(root, "courses", bundle.course.course_id);
       if (sub === "status") {
         if (args.includes("--json")) {
           out(board);
@@ -82355,7 +82622,7 @@ Apply with:
       if (sub === "decide") {
         const given = flag("decisions");
         if (!given) throw new Error("--decisions is a JSON list of {student, item, score, comment?}");
-        const text2 = given === "-" ? readFileSync50(0, "utf8") : given;
+        const text2 = given === "-" ? readFileSync51(0, "utf8") : given;
         if (given === "-" && !sameInput(asker, text2)) throw new Error("these marks are not the ones the pane's press was for");
         const decisions = JSON.parse(text2);
         if (!Array.isArray(decisions) || !decisions.length) throw new Error("--decisions is a JSON list of {student, item, score, comment?}");
@@ -82484,7 +82751,7 @@ Apply with:
       const place = reportPlace(base, runId, assessmentId);
       const written = await writeExamReports({ report: report3, dir: place.dir, students: students2, generatedAt: decidedAt(run3?.timezone) });
       if (written.classPdf) out(`wrote ${written.classPdf}`);
-      out(`wrote ${written.students.length} student report(s) in ${join53(place.dir, "students")}`);
+      out(`wrote ${written.students.length} student report(s) in ${join54(place.dir, "students")}`);
       const waiting = report3.students.filter((student) => student.total === null && (!students2.length || students2.includes(student.student)));
       if (waiting.length) out(`${waiting.length} of them are not fully marked yet, and say so`);
       break;
@@ -82630,7 +82897,7 @@ Apply with:
         root,
         bundle.course.course_id,
         COLLECTIONS.item_responses
-      ).filter((path) => existsSync40(path));
+      ).filter((path) => existsSync41(path));
       if (!files.length) {
         out(`no item-response files in courses/${bundle.course.course_id}/records/`);
         process.exit(1);
@@ -82639,7 +82906,7 @@ Apply with:
       const combined = emptyResult();
       const touched = [];
       for (const path of files) {
-        const text2 = readFileSync50(path, "utf-8");
+        const text2 = readFileSync51(path, "utf-8");
         const document2 = (0, import_yaml18.parse)(text2) ?? {};
         if (typeof document2 !== "object" || Array.isArray(document2)) continue;
         if (!("item_responses" in document2)) continue;
@@ -82658,7 +82925,7 @@ Apply with:
         }
         if (result.scored.length && !args.includes("--dry-run")) {
           const header2 = (/^(?:#[^\n]*\r?\n|\r?\n)*/.exec(text2)?.[0] ?? "").replace(/\r\n/g, "\n");
-          writeFileSync27(path, header2 + dump(document2, (p2) => floats.has(p2.join("."))), {
+          writeFileSync28(path, header2 + dump(document2, (p2) => floats.has(p2.join("."))), {
             encoding: "utf-8"
           });
           touched.push(path);
@@ -82796,10 +83063,10 @@ ${waiting.length} draft(s). Accept one by setting approval: approved in its file
             if (!reader) note2 = "no DeepSeek key, so the cover was not read \u2014 read it, then pass --title";
             else {
               try {
-                const read2 = await readCoverTitle(join53(unfiled, entry2.file), {
+                const read2 = await readCoverTitle(join54(unfiled, entry2.file), {
                   courseId,
                   reader,
-                  work: mkdtempSync4(join53(tmpdir4(), "ainar-identify-"))
+                  work: mkdtempSync4(join54(tmpdir4(), "ainar-identify-"))
                 });
                 usd += read2.usd;
                 coverTitle = read2.printed;
@@ -82860,7 +83127,7 @@ Covers read with the vision model: about $${usd.toFixed(4)}.`);
       const assessment = runAssessments.find((entry2) => entry2.assessment_id === assessmentId);
       if (!assessment) throw new Error(`${runId} has no assessment ${assessmentId} \u2014 /import-assessment records one`);
       const items = bundle.items.filter((item) => item.assessment_id === assessmentId);
-      const courseDir = join53(root, "courses", bundle.course.course_id);
+      const courseDir = join54(root, "courses", bundle.course.course_id);
       const place = scanPlace(base, runId, assessmentId);
       const enrolled = new Set(enrolledIn(bundle, runId).map((entry2) => entry2.student_id));
       const now = decidedAt(run3?.timezone);
@@ -82968,7 +83235,7 @@ No answers recorded for ${assessmentId} yet \u2014 \`scans record\` writes them.
         const count = (status) => results.filter((entry2) => entry2.status === status).length;
         out(
           `
-${count("named")} named, ${count("check")} to check, ${count("unparsed") + count("failed")} not read; about $${usd.toFixed(3)} at list price. Replies kept in ${join53(place.inbox, "names.json")}.`
+${count("named")} named, ${count("check")} to check, ${count("unparsed") + count("failed")} not read; about $${usd.toFixed(3)} at list price. Replies kept in ${join54(place.inbox, "names.json")}.`
         );
         const reordered = results.filter((entry2) => entry2.problems.some((problem) => problem.includes("reorder suggested"))).length;
         if (reordered)
@@ -83145,7 +83412,7 @@ wrote ${place.plan}`);
         }
         if (result2.transcripts.length) {
           out(`
-${result2.transcripts.length} transcript(s) to fill: ${join53(place.base, "<STUDENT>", "transcript.yaml")}`);
+${result2.transcripts.length} transcript(s) to fill: ${join54(place.base, "<STUDENT>", "transcript.yaml")}`);
         }
         if (result2.problems.length) out("The papers marked WAITING stay in the plan with their problem written beside them.");
         break;
@@ -83275,7 +83542,7 @@ Place any unplaced one with \`student:\` in ${planFile(inbox)}, then: defence ba
           const described = describeTranscription();
           const statement = batchStatement(consentStatement(described));
           const at = (/* @__PURE__ */ new Date()).toISOString();
-          mkdirSync28(join53(inbox, "done"), { recursive: true });
+          mkdirSync29(join54(inbox, "done"), { recursive: true });
           let filed = 0;
           for (const entry2 of plan.entries) {
             if (entry2.filed || entry2.skip || !entry2.student) continue;
@@ -83292,16 +83559,16 @@ Place any unplaced one with \`student:\` in ${planFile(inbox)}, then: defence ba
             }
             const pin2 = readPin(place2.pin);
             ensureWholeDefence(place2.questions, ids, { url: submission2.url ?? "", commit: pin2?.commit ?? "" });
-            const from2 = join53(inbox, entry2.file);
+            const from2 = join54(inbox, entry2.file);
             const { answer } = saveAnswer({
               place: place2,
               ids,
               questionId: WHOLE_DEFENCE,
-              bytes: readFileSync50(from2),
+              bytes: readFileSync51(from2),
               mime: RECORDING_TYPES[extname6(entry2.file).toLowerCase()],
               seconds: entry2.seconds
             });
-            renameSync7(from2, join53(inbox, "done", entry2.file));
+            renameSync7(from2, join54(inbox, "done", entry2.file));
             entry2.filed = `${entry2.student} ${WHOLE_DEFENCE} take ${answer.take}`;
             filed += 1;
             out(`  filed ${entry2.file} \u2192 ${entry2.filed}`);
@@ -83383,7 +83650,7 @@ Then, per student: /defend-submission ${batchAssessment} ${batchRun} STUDENT \u2
           throw new Error(`${forkStudent} is not enrolled in ${forkRun}`);
         }
         const courseId = bundle2.course.course_id;
-        const courseDir = join53(root, "courses", courseId);
+        const courseDir = join54(root, "courses", courseId);
         const submission2 = bundle2.submissions.filter((entry2) => entry2.assessment_id === forkAssessment && entry2.student_id === forkStudent).sort((a, b) => (b.attempt ?? 1) - (a.attempt ?? 1))[0];
         if (clear) {
           if (!submission2?.url) {
@@ -83459,7 +83726,7 @@ Then, per student: /defend-submission ${batchAssessment} ${batchRun} STUDENT \u2
             by: flag("by") ?? run3?.instructors?.[0] ?? "",
             at: decidedAt(run3?.timezone)
           });
-          const courseDir = join53(root, "courses", bundle2.course.course_id);
+          const courseDir = join54(root, "courses", bundle2.course.course_id);
           if (checked2.evaluations.length) {
             for (const path of workspace.store.write(basename17(courseDir), { evaluations: checked2.evaluations })) {
               out(`wrote ${relative13(root, path)}`);
@@ -83570,8 +83837,8 @@ Then, per student: /defend-submission ${batchAssessment} ${batchRun} STUDENT \u2
           );
         }
         const pin2 = readPin(place.pin);
-        const files2 = pin2 && existsSync40(place.repo) ? collectCode(place.repo).files : [];
-        const { proposed, notes: notes2 } = checkDefenceGrade(JSON.parse(readFileSync50(from2, "utf-8")), {
+        const files2 = pin2 && existsSync41(place.repo) ? collectCode(place.repo).files : [];
+        const { proposed, notes: notes2 } = checkDefenceGrade(JSON.parse(readFileSync51(from2, "utf-8")), {
           criteria: criteria2,
           session,
           files: files2,
@@ -83597,7 +83864,7 @@ Then, per student: /defend-submission ${batchAssessment} ${batchRun} STUDENT \u2
           out("nothing to write: every criterion proposed is already decided");
           break;
         }
-        const courseDir = join53(root, "courses", bundle.course.course_id);
+        const courseDir = join54(root, "courses", bundle.course.course_id);
         const [written] = workspace.store.write(basename17(courseDir), { evaluations });
         out(`wrote ${evaluations.length} suggested evaluation(s), status: suggested: ${relative13(root, written)}`);
         for (const row of evaluations) {
@@ -83685,7 +83952,7 @@ ${question.id}${question.follows ? ` (follows ${question.follows})` : ""}: ${que
         break;
       }
       const pin = readPin(place.pin);
-      if (!pin || !existsSync40(place.repo)) {
+      if (!pin || !existsSync41(place.repo)) {
         throw new Error(`not cloned yet: defence prepare ${runId} --assessment ${assessmentId} --student ${studentId}`);
       }
       const criteria = (allRubrics(bundle).get(assessment.rubric_id ?? "") ?? assessment.rubric)?.criteria ?? [];
@@ -83724,7 +83991,7 @@ ${question.id}${question.follows ? ` (follows ${question.follows})` : ""}: ${que
       }
       const kept = append ? existing.questions : [];
       const { questions: added, notes } = checkQuestions(
-        JSON.parse(readFileSync50(from, "utf-8")),
+        JSON.parse(readFileSync51(from, "utf-8")),
         criteria,
         files,
         kept
@@ -83789,7 +84056,7 @@ ${question.id}${question.follows ? ` (follows ${question.follows})` : ""}: ${que
       const bundle = forRun(runId);
       const run3 = runById(bundle).get(runId);
       const courseId = bundle.course.course_id;
-      const courseDir = join53(root, "courses", courseId);
+      const courseDir = join54(root, "courses", courseId);
       const now = decidedAt(run3?.timezone);
       const dryRun = args.includes("--dry-run");
       const existing = bundle.assessments.find((entry2) => entry2.assessment_id === assessmentId);
@@ -83800,12 +84067,12 @@ ${question.id}${question.follows ? ` (follows ${question.follows})` : ""}: ${que
         throw new Error(`${runId} has no assessment ${assessmentId}; to record a new one, give it a --title as printed on the paper`);
       }
       const papers = given.map((path) => {
-        const from = resolve25(path);
+        const from = resolve26(path);
         return { paper: parsePaper(readText(from), path), from };
       });
       const keyPath = flag("key");
-      const keyFrom = keyPath ? resolve25(keyPath) : join53(courseDir, paperFiles(assessmentId, null).key);
-      const key3 = existsSync40(keyFrom) ? parseKey(readFileSync50(keyFrom, "utf-8")) : null;
+      const keyFrom = keyPath ? resolve26(keyPath) : join54(courseDir, paperFiles(assessmentId, null).key);
+      const key3 = existsSync41(keyFrom) ? parseKey(readFileSync51(keyFrom, "utf-8")) : null;
       if (keyPath && !key3) throw new Error(`${keyPath} does not exist`);
       const result = importPaper({ assessmentId, papers: papers.map((entry2) => entry2.paper), key: key3, now });
       const before = new Map(
@@ -83855,18 +84122,18 @@ ${question.id}${question.follows ? ` (follows ${question.follows})` : ""}: ${que
         ...papers.map(({ paper, from }) => [from, paperFiles(assessmentId, paper.variant).paper])
       ];
       for (const [from, relativeTo] of moves) {
-        const to = join53(courseDir, relativeTo);
-        if (resolve25(to) !== from && existsSync40(to) && readFileSync50(to, "utf-8") !== readFileSync50(from, "utf-8")) {
+        const to = join54(courseDir, relativeTo);
+        if (resolve26(to) !== from && existsSync41(to) && readFileSync51(to, "utf-8") !== readFileSync51(from, "utf-8")) {
           throw new Error(
             `${relative13(root, to)} already exists and differs from ${relative13(root, from) || from} \u2014 edit the one in the assessment's folder and import it from there`
           );
         }
       }
       const place = (from, relativeTo) => {
-        const to = join53(courseDir, relativeTo);
-        if (resolve25(to) === from) return to;
-        mkdirSync28(dirname27(to), { recursive: true });
-        writeFileSync27(to, readFileSync50(from));
+        const to = join54(courseDir, relativeTo);
+        if (resolve26(to) === from) return to;
+        mkdirSync29(dirname27(to), { recursive: true });
+        writeFileSync28(to, readFileSync51(from));
         out(`wrote ${relative13(root, to)}`);
         return to;
       };
@@ -83936,10 +84203,10 @@ Next: \`ainar validate ${courseId}\`, then the scans \u2014 \`scans plan ${runId
       const directory = rosterDir(flag("roster-dir"));
       if (sub === "status") {
         const store = RosterStore.load(directory);
-        const inside2 = (resolve25(directory) + sep12).startsWith(resolve25(root) + sep12);
+        const inside2 = (resolve26(directory) + sep12).startsWith(resolve26(root) + sep12);
         out(`roster directory   ${directory}`);
         out(`inside the repo    ${inside2 ? "YES \u2014 MOVE IT" : "no"}`);
-        out(`salt               ${existsSync40(join53(directory, "salt")) ? "present" : "not created yet"}`);
+        out(`salt               ${existsSync41(join54(directory, "salt")) ? "present" : "not created yet"}`);
         out(`people known       ${Object.keys(store.people).length}`);
         const runs3 = [
           ...new Set(Object.values(store.people).flatMap((person) => person.runs ?? []))
@@ -84055,9 +84322,9 @@ Next: \`ainar validate ${courseId}\`, then the scans \u2014 \`scans plan ${runId
         );
         const text2 = lines.join("\n");
         if (target) {
-          mkdirSync28(dirname27(resolve25(target)), { recursive: true });
-          writeFileSync27(resolve25(target), text2 + "\n", { encoding: "utf-8" });
-          out(`wrote ${resolve25(target)}`);
+          mkdirSync29(dirname27(resolve26(target)), { recursive: true });
+          writeFileSync28(resolve26(target), text2 + "\n", { encoding: "utf-8" });
+          out(`wrote ${resolve26(target)}`);
         } else {
           out(text2);
         }
@@ -84075,8 +84342,8 @@ Next: \`ainar validate ${courseId}\`, then the scans \u2014 \`scans plan ${runId
           process.exit(1);
         }
         const courseId = bundle.course.course_id;
-        const courseDir = join53(root, "courses", courseId);
-        const path = join53(courseDir, "enrollments.yaml");
+        const courseDir = join54(root, "courses", courseId);
+        const path = join54(courseDir, "enrollments.yaml");
         const onDisk = readEnrollments(path);
         const mine = onDisk.filter((entry2) => entry2.course_version_id === resolvedRun);
         const others = onDisk.filter((entry2) => entry2.course_version_id !== resolvedRun);
@@ -84107,8 +84374,8 @@ Next: \`ainar validate ${courseId}\`, then the scans \u2014 \`scans plan ${runId
           return;
         }
         const written = [...others, ...merged2.enrollments];
-        mkdirSync28(dirname27(path), { recursive: true });
-        writeFileSync27(path, ENROLLMENTS_HEADER + dump({ enrollments: written }), {
+        mkdirSync29(dirname27(path), { recursive: true });
+        writeFileSync28(path, ENROLLMENTS_HEADER + dump({ enrollments: written }), {
           encoding: "utf-8"
         });
         const saved = store.save();
@@ -84138,7 +84405,7 @@ wrote ${relative13(root, path).split(/[\\/]/).join("/")}  (${merged2.enrollments
         const resolvedRun = courseVersionId ?? soleRun(bundle);
         const salt = loadSalt(directory);
         const store = RosterStore.load(directory);
-        const rows = readRows(resolve25(file), flag("delimiter"));
+        const rows = readRows(resolve26(file), flag("delimiter"));
         const result = buildRoster(rows, {
           courseVersionId: resolvedRun,
           store,
@@ -84237,12 +84504,12 @@ wrote ${relative13(root, path).split(/[\\/]/).join("/")}  (${merged2.enrollments
         for (const name of names) {
           const document2 = jsonSchemaFor(name);
           if (document2 === null) throw new Error(`${name} is not an entity`);
-          const path = join53(resolve25(outDir), `${name}.schema.json`);
-          mkdirSync28(dirname27(path), { recursive: true });
-          writeFileSync27(path, JSON.stringify(document2, null, 2) + "\n", { encoding: "utf-8" });
+          const path = join54(resolve26(outDir), `${name}.schema.json`);
+          mkdirSync29(dirname27(path), { recursive: true });
+          writeFileSync28(path, JSON.stringify(document2, null, 2) + "\n", { encoding: "utf-8" });
           count += 1;
         }
-        out(`wrote ${count} schema file(s) to ${resolve25(outDir)}`);
+        out(`wrote ${count} schema file(s) to ${resolve26(outDir)}`);
         break;
       }
       if (!wanted) {
@@ -84276,7 +84543,7 @@ wrote ${relative13(root, path).split(/[\\/]/).join("/")}  (${merged2.enrollments
           credits: flag("credits") ? Number(flag("credits")) : void 0,
           department: flag("department")
         });
-        out(`Scaffolding ${courseId} in ${join53(root, "courses", courseId)}`);
+        out(`Scaffolding ${courseId} in ${join54(root, "courses", courseId)}`);
         for (const entry2 of written) {
           out(`  ${entry2.created ? "created" : "skipped (exists)"} ${relative13(root, entry2.path).split(/[\\/]/).join("/")}`);
         }
@@ -84474,7 +84741,7 @@ No offering yet, so this will not validate until you add one:
      */
     case "migrate-layout": {
       const dryRun = args.includes("--dry-run");
-      const courseDirs = rest.length ? rest.map((id2) => join53(root, "courses", id2)) : discoverCourses(root);
+      const courseDirs = rest.length ? rest.map((id2) => join54(root, "courses", id2)) : discoverCourses(root);
       if (!courseDirs.length) throw new Error("no courses found under courses/");
       for (const courseDir of courseDirs) {
         const name = relative13(root, courseDir).split(/[\\/]/).join("/");
@@ -84509,7 +84776,7 @@ No offering yet, so this will not validate until you add one:
     case "organize-materials": {
       const dryRun = args.includes("--dry-run");
       const ids = rest.filter((a) => !a.startsWith("--"));
-      const courseDirs = ids.length ? ids.map((id2) => join53(root, "courses", id2)) : discoverCourses(root);
+      const courseDirs = ids.length ? ids.map((id2) => join54(root, "courses", id2)) : discoverCourses(root);
       if (!courseDirs.length) throw new Error("no courses found under courses/");
       for (const courseDir of courseDirs) {
         const name = relative13(root, courseDir).split(/[\\/]/).join("/");
@@ -84551,7 +84818,7 @@ No offering yet, so this will not validate until you add one:
           `${run3.course_version_id} is ${run3.status ?? "not marked completed"}. Set \`status: completed\` in version.yaml when the term is over, or pass --force.`
         );
       }
-      const courseDir = join53(root, "courses", bundle.course.course_id);
+      const courseDir = join54(root, "courses", bundle.course.course_id);
       const result = archiveRun({ root, courseDir, term: run3.term, dryRun });
       out(`${dryRun ? "Would archive" : "Archived"} ${run3.course_version_id}`);
       out(`  to ${relative13(root, result.archiveDir).split(/[\\/]/).join("/")}`);
@@ -84604,9 +84871,9 @@ No offering yet, so this will not validate until you add one:
       } else {
         const file = rest[1];
         if (!file) throw new Error(usage);
-        const deckPath = resolve25(file);
+        const deckPath = resolve26(file);
         if (!rootFlag) deckRoot = workspaceOf(deckPath) ?? root;
-        const inCourses = relative13(join53(deckRoot, "courses"), deckPath).split(/[\\/]/);
+        const inCourses = relative13(join54(deckRoot, "courses"), deckPath).split(/[\\/]/);
         let found = null;
         if (inCourses.length > 1 && inCourses[0] !== ".." && !/^[A-Za-z]:/.test(inCourses[0])) {
           try {
@@ -84655,7 +84922,7 @@ This replaced the rendering recorded beside ${deck.documentId}, so its record's 
       let reason = "";
       let rows = [];
       if (canRender()) {
-        const scratch = mkdtempSync4(join53(tmpdir4(), "ainar-deck-fit-"));
+        const scratch = mkdtempSync4(join54(tmpdir4(), "ainar-deck-fit-"));
         try {
           const result = await renderDeck(deck.deckPath, { root: deckRoot, outDir: scratch, assetsDir: scratch, ...recordOptions });
           measuredBy = "renderer";
@@ -84676,7 +84943,7 @@ This replaced the rendering recorded beside ${deck.documentId}, so its record's 
       } else {
         reason = "pptxgenjs and sharp are not installed";
       }
-      if (measuredBy === "estimate") rows = measureDeck(readFileSync50(deck.deckPath, "utf-8"));
+      if (measuredBy === "estimate") rows = measureDeck(readFileSync51(deck.deckPath, "utf-8"));
       out(
         `${rows.length} slide(s), ${PAGE.floor}" of usable page \u2014 ` + (measuredBy === "renderer" ? "laid out by the renderer" : `ESTIMATED, not laid out (${reason}); the renderer's own numbers can differ`) + "\n"
       );

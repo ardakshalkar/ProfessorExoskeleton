@@ -77,6 +77,11 @@ test("no terminal is the professor's word, whoever sits at it (POL-16)", () => {
   assert.equal(whoIsAsking(DECIDE, plain({ CLAUDECODE: "1" })).via, null);
   assert.match(refusal("grade decide", bare)!, /pressed in the pane/);
   assert.doesNotMatch(refusal("grade decide", bare)!, /terminal/);
+  // Chat is offered only where the policy lets chat order it (POL-3, POL-5).
+  assert.doesNotMatch(refusal("grade decide", bare)!, /in chat/);
+  assert.doesNotMatch(refusal("grade accept-rubric", bare)!, /in chat/);
+  assert.match(refusal("publish --confirm", bare)!, /asked for in chat by name/);
+  assert.doesNotMatch(refusal("publish --confirm", bare)!, /grade/);
 });
 
 test("the press and ledger folders move only within ~/.ainar (POL-2)", async () => {

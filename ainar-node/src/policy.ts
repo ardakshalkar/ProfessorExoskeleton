@@ -189,12 +189,12 @@ export const ACTIONS: readonly Action[] = [
     chat: { verbs: ["синхронизируй", "синхронизируйте", "засинхронизируй", "sync"] },
   },
 
-  // ------------------------------------------------------------ the word, from chat until POL-5
-  { id: "rubric.accept", level: "word", enforced: "prompt", title: "Accept a rubric", cli: { command: ["grade", "accept-rubric"] } },
+  // ------------------------------------------------------------ the word: a press, a card, or (POL-5) chat; held by the CLI since POL-3
+  { id: "rubric.accept", level: "word", enforced: "press", title: "Accept a rubric", cli: { command: ["grade", "accept-rubric"] } },
   {
     id: "publish",
     level: "word",
-    enforced: "prompt",
+    enforced: "press",
     title: "Publish to students (page, Telegram, homework, Canvas)",
     cli: { command: ["publish"], flags: ["--confirm"] },
     chat: {
@@ -212,7 +212,7 @@ export const ACTIONS: readonly Action[] = [
   {
     id: "homework.publish",
     level: "word",
-    enforced: "prompt",
+    enforced: "press",
     title: "Create and push a homework repository",
     cli: { command: ["homework", "publish"], flags: ["--confirm"] },
     chat: { verbs: PUBLISH, nouns: [["репозитори", "repo"]] },
@@ -221,7 +221,7 @@ export const ACTIONS: readonly Action[] = [
   {
     id: "lms.assignment_push",
     level: "word",
-    enforced: "prompt",
+    enforced: "press",
     title: "Create or update an assignment in Canvas",
     cli: { command: ["lms", "assignment-push"], flags: ["--confirm"] },
     chat: {
@@ -234,7 +234,7 @@ export const ACTIONS: readonly Action[] = [
   {
     id: "defence.batch_transcribe",
     level: "word",
-    enforced: "prompt",
+    enforced: "press",
     title: "Send defence recordings to be transcribed",
     cli: { command: ["defence", "batch"], flags: ["--confirm"] },
     chat: { verbs: SEND, nouns: [["запис", "recording"], ["расшифров", "transcri"]] },

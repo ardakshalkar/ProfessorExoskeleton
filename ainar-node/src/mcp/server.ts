@@ -73,7 +73,8 @@ export const createAinarMcpServer = (
     const args = (request.params.arguments ?? {}) as Record<string, unknown>;
     // POL-1: every call asks the policy first. A tool it does not name is
     // refused, so a tool added later is placed in policy.ts before it runs.
-    // No MCP call carries the professor's press.
+    // No MCP call carries the professor's press or a chat grant, so what is
+    // the professor's word (publish_telegram with confirm, POL-3) is refused.
     const action = actionForMcp(request.params.name, args);
     const verdict = action
       ? mayRun(action, null)

@@ -66,6 +66,9 @@ test("every MCP tool is in the policy, and Telegram's confirm is the send", () =
   assert.equal(actionForMcp("publish_telegram", { confirm: true })?.id, "publish");
   assert.equal(actionForMcp("publish_telegram", { confirm: false })?.id, "telegram.preview");
   assert.equal(actionForMcp("publish_telegram", { confirm: "true" })?.id, "telegram.preview");
+  // POL-3: an MCP call carries no word, so the send is refused and the preview is not.
+  assert.equal(mayRun(actionForMcp("publish_telegram", { confirm: true })!, null).ok, false);
+  assert.equal(mayRun(actionForMcp("publish_telegram", { confirm: false })!, null).ok, true);
   assert.equal(actionForMcp("no_such_tool", {}), null);
 });
 
@@ -96,7 +99,17 @@ test("mayRun refuses what code holds today, and only that", () => {
   for (const action of ACTIONS.filter(({ level }) => level === "never")) {
     assert.equal(mayRun(action, "press").ok, false, action.id);
   }
-  // Held by prompt until POL-5 and POL-3: the check passes, as it did before.
-  assert.equal(mayRun(actionById("publish")!, null).ok, true);
+  // POL-3: publishing is the professor's word too, from a press or a grant.
+  assert.equal(mayRun(actionById("publish")!, null).ok, false);
+  assert.equal(mayRun(actionById("publish")!, "grant").ok, true);
+  // A rubric is accepted on a press only: chat names no rubric.
+  assert.equal(mayRun(actionById("rubric.accept")!, "grant").ok, false);
+  assert.equal(mayRun(actionById("rubric.accept")!, "press").ok, true);
   assert.equal(mayRun(actionById("course.read")!, null).ok, true);
+});
+
+test("POL-3: every word-level action with a command is held by the CLI, not by prompt", () => {
+  for (const action of ACTIONS.filter(({ level, cli }) => level === "word" && cli)) {
+    assert.notEqual(action.enforced, "prompt", action.id);
+  }
 });

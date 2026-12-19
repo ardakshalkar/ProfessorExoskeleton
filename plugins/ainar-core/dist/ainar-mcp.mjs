@@ -27191,17 +27191,17 @@ var referencedCapabilities = (data) => {
 };
 var pullSharedConcepts = (local, shared, wanted) => {
   const have = new Set(local.map((concept) => concept.concept_id));
-  const byId2 = new Map(shared.map((concept) => [concept.concept_id, concept]));
-  const pending = [...wanted].filter((id2) => !have.has(id2) && byId2.has(id2));
+  const byId3 = new Map(shared.map((concept) => [concept.concept_id, concept]));
+  const pending = [...wanted].filter((id2) => !have.has(id2) && byId3.has(id2));
   const added = [];
   while (pending.length) {
     const conceptId = pending.pop();
     if (have.has(conceptId)) continue;
-    const concept = byId2.get(conceptId);
+    const concept = byId3.get(conceptId);
     have.add(conceptId);
     added.push(concept);
     for (const neighbour of [...concept.prerequisites ?? [], ...concept.related ?? []]) {
-      if (!have.has(neighbour) && byId2.has(neighbour)) pending.push(neighbour);
+      if (!have.has(neighbour) && byId3.has(neighbour)) pending.push(neighbour);
     }
   }
   return [...local, ...added];
@@ -27980,11 +27980,11 @@ var caseIndex = (b, runId) => {
 // src/lms-scale.ts
 var g = (value) => String(Number(value.toPrecision(6)));
 var scalerOf = (scheme, assessment) => {
-  const byId2 = new Map((scheme.components ?? []).map((c) => [c.component_id, c]));
+  const byId3 = new Map((scheme.components ?? []).map((c) => [c.component_id, c]));
   const seen = /* @__PURE__ */ new Set();
-  for (let at = assessment.component ?? null; at && byId2.has(at) && !seen.has(at); at = byId2.get(at).parent ?? null) {
+  for (let at = assessment.component ?? null; at && byId3.has(at) && !seen.has(at); at = byId3.get(at).parent ?? null) {
     seen.add(at);
-    if (byId2.get(at).points != null) return byId2.get(at);
+    if (byId3.get(at).points != null) return byId3.get(at);
   }
   return null;
 };
@@ -30255,15 +30255,15 @@ var gradingSchemeIssues = (run, assessments, issues) => {
   const where = run.course_version_id;
   lockIssues(run, assessments, issues);
   const components = run.grading_scheme?.components ?? [];
-  const byId2 = /* @__PURE__ */ new Map();
+  const byId3 = /* @__PURE__ */ new Map();
   for (const component of components) {
-    if (byId2.has(component.component_id)) {
+    if (byId3.has(component.component_id)) {
       issues.error("grading.duplicate_component", `component ${component.component_id} is defined twice`, where);
     }
-    byId2.set(component.component_id, component);
+    byId3.set(component.component_id, component);
   }
   for (const assessment of assessments) {
-    if (assessment.component && !byId2.has(assessment.component)) {
+    if (assessment.component && !byId3.has(assessment.component)) {
       issues.error(
         "grading.unknown_component",
         components.length ? `component ${assessment.component} is not in the run's grading_scheme` : `component ${assessment.component}, but the run has no grading_scheme`,
@@ -30283,13 +30283,13 @@ var gradingSchemeIssues = (run, assessments, issues) => {
   if (!components.length) return;
   let broken = false;
   for (const component of components) {
-    if (component.parent && !byId2.has(component.parent)) {
+    if (component.parent && !byId3.has(component.parent)) {
       issues.error("grading.unknown_parent", `parent ${component.parent} of ${component.component_id} is not a component`, where);
       broken = true;
       continue;
     }
     const seen = /* @__PURE__ */ new Set([component.component_id]);
-    for (let up = component.parent; up; up = byId2.get(up)?.parent) {
+    for (let up = component.parent; up; up = byId3.get(up)?.parent) {
       if (seen.has(up)) {
         issues.error("grading.cycle", `${component.component_id} is inside itself through its parents`, where);
         broken = true;
@@ -32704,7 +32704,7 @@ var callTool = (workspace2, name, args) => {
 // src/mcp/telegram-tool.ts
 var TELEGRAM_TOOL = {
   name: "publish_telegram",
-  description: "Preview or publish one plain-text course announcement to the Telegram channel configured for a course run. Publishing is student-visible and requires explicit professor confirmation in the current request.",
+  description: "Preview one plain-text course announcement for the Telegram channel configured for a course run. Sending it is the professor's word (POL-3): no MCP call carries one, so confirm: true is refused here, and the professor sends it from the pane or a card the harness puts in their Telegram.",
   inputSchema: {
     type: "object",
     properties: {
@@ -32754,6 +32754,249 @@ var callTelegramTool = async (publisher, authInfo, args) => {
   });
 };
 
+// src/policy.ts
+var PUBLISH = ["\u043E\u043F\u0443\u0431\u043B\u0438\u043A\u0443\u0439", "\u043E\u043F\u0443\u0431\u043B\u0438\u043A\u0443\u0439\u0442\u0435", "\u043F\u0443\u0431\u043B\u0438\u043A\u0443\u0439", "\u043F\u0443\u0431\u043B\u0438\u043A\u0443\u0439\u0442\u0435", "\u0432\u044B\u043B\u043E\u0436\u0438", "\u0432\u044B\u043B\u043E\u0436\u0438\u0442\u0435", "\u0432\u044B\u043A\u043B\u0430\u0434\u044B\u0432\u0430\u0439", "\u043E\u043F\u0443\u0431\u043B\u0438\u043A\u0443\u0435\u043C", "publish", "post"];
+var SEND = ["\u043E\u0442\u043F\u0440\u0430\u0432\u044C", "\u043E\u0442\u043F\u0440\u0430\u0432\u044C\u0442\u0435", "\u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0439", "\u043E\u0442\u043F\u0440\u0430\u0432\u0438\u043C", "\u0432\u044B\u0433\u0440\u0443\u0437\u0438", "\u0432\u044B\u0433\u0440\u0443\u0437\u0438\u0442\u0435", "\u0437\u0430\u0433\u0440\u0443\u0437\u0438", "\u0437\u0430\u0433\u0440\u0443\u0437\u0438\u0442\u0435", "\u0437\u0430\u043B\u0435\u0439", "\u0437\u0430\u043B\u0435\u0439\u0442\u0435", "send", "push", "upload"];
+var READ_TOOLS = [
+  "list_courses",
+  "course_context",
+  "course_outline",
+  "validate_course",
+  "assessment_rubric",
+  "pending_judgements",
+  "gradebook",
+  "assessment_blueprint",
+  "student",
+  "class_progress",
+  "action_inbox",
+  "calibration",
+  "syllabus",
+  "alignment_report",
+  "model_schema",
+  "course_stats"
+];
+var ACTIONS = [
+  // ------------------------------------------------------------ grades: the pane's press
+  { id: "grade.decide", level: "word", enforced: "press", title: "Decide or change a mark", cli: { command: ["grade", "decide"] } },
+  {
+    id: "defence.mark_criterion",
+    level: "word",
+    enforced: "press",
+    title: "Change a mark after a defence",
+    cli: { command: ["defence", "mark"], flags: ["--criterion"] }
+  },
+  { id: "grade.curve", level: "word", enforced: "press", title: "Curve an assessment", cli: { command: ["curve"] } },
+  { id: "integrity.open", level: "word", enforced: "press", title: "Open an integrity case", cli: { command: ["integrity", "open"] } },
+  { id: "integrity.decide", level: "word", enforced: "press", title: "Decide an integrity case", cli: { command: ["integrity", "decide"] } },
+  { id: "decisions.adopt", level: "word", enforced: "press", title: "Adopt the course's decisions into the ledger", cli: { command: ["decisions", "adopt"] } },
+  {
+    id: "lms.push",
+    level: "word",
+    enforced: "press",
+    title: "Send grades to Canvas or the grade sheet",
+    cli: { command: ["lms", "push"], flags: ["--confirm"] },
+    chat: { verbs: SEND, nouns: [["\u043E\u0446\u0435\u043D\u043A", "\u0431\u0430\u043B\u043B", "mark", "grade", "score"]] }
+  },
+  {
+    id: "lms.send_reports",
+    level: "word",
+    enforced: "press",
+    title: "Send exam reports to students",
+    cli: { command: ["lms", "send-reports"], flags: ["--confirm"] },
+    chat: { verbs: [...SEND, "\u0440\u0430\u0437\u043E\u0448\u043B\u0438", "\u0440\u0430\u0437\u043E\u0448\u043B\u0438\u0442\u0435"], nouns: [["\u043E\u0442\u0447\u0451\u0442", "\u043E\u0442\u0447\u0435\u0442", "report"], ["\u0441\u0442\u0443\u0434\u0435\u043D\u0442", "student", "\u044D\u043A\u0437\u0430\u043C\u0435\u043D", "exam"]] }
+  },
+  {
+    id: "sync.run",
+    level: "word",
+    enforced: "press",
+    title: "Run a sync that writes",
+    cli: { command: ["sync", "run"], flags: ["--confirm"] },
+    chat: { verbs: ["\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u0443\u0439", "\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u0443\u0439\u0442\u0435", "\u0437\u0430\u0441\u0438\u043D\u0445\u0440\u043E\u043D\u0438\u0437\u0438\u0440\u0443\u0439", "sync"] }
+  },
+  // ------------------------------------------------------------ the word: a press, a card, or (POL-5) chat; held by the CLI since POL-3
+  { id: "rubric.accept", level: "word", enforced: "press", title: "Accept a rubric", cli: { command: ["grade", "accept-rubric"] } },
+  {
+    id: "publish",
+    level: "word",
+    enforced: "press",
+    title: "Publish to students (page, Telegram, homework, Canvas)",
+    cli: { command: ["publish"], flags: ["--confirm"] },
+    chat: {
+      verbs: PUBLISH,
+      subs: {
+        page: ["\u0441\u0442\u0440\u0430\u043D\u0438\u0446", "\u0441\u0430\u0439\u0442", "page", "site"],
+        telegram: ["\u0442\u0435\u043B\u0435\u0433\u0440\u0430\u043C", "telegram", "\u043E\u0431\u044A\u044F\u0432\u043B\u0435\u043D\u0438", "announcement", "\u043A\u0430\u043D\u0430\u043B"],
+        homework: ["\u0440\u0435\u043F\u043E\u0437\u0438\u0442\u043E\u0440\u0438", "repo"],
+        canvas: ["canvas", "\u043A\u0430\u043D\u0432\u0430\u0441"]
+      }
+    },
+    mcp: [{ tool: "publish_telegram", args: { confirm: true } }],
+    trigger: { on: { after: "accepted.changed" }, then: "prepares" }
+  },
+  {
+    id: "homework.publish",
+    level: "word",
+    enforced: "press",
+    title: "Create and push a homework repository",
+    cli: { command: ["homework", "publish"], flags: ["--confirm"] },
+    chat: { verbs: PUBLISH, nouns: [["\u0440\u0435\u043F\u043E\u0437\u0438\u0442\u043E\u0440\u0438", "repo"]] },
+    trigger: { on: { before: "homework.opens", days: 3 }, then: "prepares" }
+  },
+  {
+    id: "lms.assignment_push",
+    level: "word",
+    enforced: "press",
+    title: "Create or update an assignment in Canvas",
+    cli: { command: ["lms", "assignment-push"], flags: ["--confirm"] },
+    chat: {
+      verbs: [...SEND, ...PUBLISH],
+      nouns: [["\u0437\u0430\u0434\u0430\u043D\u0438", "assignment"], ["canvas", "\u043A\u0430\u043D\u0432\u0430\u0441"]],
+      unless: ["\u043E\u0446\u0435\u043D\u043A", "\u0431\u0430\u043B\u043B", "mark", "grade", "score", "\u043E\u0442\u0447\u0435\u0442", "\u043E\u0442\u0447\u0451\u0442", "report"]
+    },
+    trigger: { on: { after: "accepted.changed" }, then: "prepares" }
+  },
+  {
+    id: "defence.batch_transcribe",
+    level: "word",
+    enforced: "press",
+    title: "Send defence recordings to be transcribed",
+    cli: { command: ["defence", "batch"], flags: ["--confirm"] },
+    chat: { verbs: SEND, nouns: [["\u0437\u0430\u043F\u0438\u0441", "recording"], ["\u0440\u0430\u0441\u0448\u0438\u0444\u0440\u043E\u0432", "transcri"]] }
+  },
+  { id: "roster.remove", level: "word", enforced: "prompt", title: "Take a student off the roster" },
+  // Who a scanned paper is: the pane's Scans tab. `scan_pile` does not offer
+  // it, and the sandbox refuses the shell's write to the submissions folder.
+  { id: "scans.assign", level: "word", enforced: "sandbox", title: "Say which student a scanned paper is", cli: { command: ["scans", "assign"] } },
+  {
+    id: "reminder.deadline",
+    level: "word",
+    enforced: "prompt",
+    title: "Remind students of a deadline in Telegram (or by a standing order, POL-6)",
+    trigger: { on: { before: "deadline", hours: [48, 24] }, then: "prepares" }
+  },
+  {
+    id: "defence.invite",
+    level: "word",
+    enforced: "prompt",
+    title: "Invite the sampled students to defend",
+    trigger: { on: { after: "defence.sampled" }, then: "prepares" }
+  },
+  // ------------------------------------------------------------ the assistant's own, agreed 2026-12-18
+  {
+    id: "roster.add",
+    level: "report",
+    enforced: "prompt",
+    title: "Add new students found by a roster sync",
+    trigger: { on: { schedule: "sync" }, then: "does" }
+  },
+  {
+    id: "course.commit",
+    level: "report",
+    enforced: "prompt",
+    title: "Commit its own drafts to the course's git",
+    trigger: { on: { end: "session" }, then: "does" }
+  },
+  {
+    id: "derived.write",
+    level: "silent",
+    enforced: "prompt",
+    title: "Write evidence and roll-ups from accepted decisions",
+    trigger: { on: { after: "grade.accepted" }, then: "does" }
+  },
+  { id: "draft.write", level: "report", enforced: "prompt", title: "Draft any record it may write, marked approval: draft" },
+  {
+    id: "propose.change",
+    level: "report",
+    enforced: "prompt",
+    title: "Propose a change to anything, beside the original",
+    trigger: { on: { after: "class.misled" }, then: "does" }
+  },
+  {
+    id: "materials.draft",
+    level: "report",
+    enforced: "prompt",
+    title: "Draft a session's material when it has none",
+    trigger: { on: { before: "session", days: 7 }, then: "does" }
+  },
+  {
+    id: "assessment.draft",
+    level: "report",
+    enforced: "prompt",
+    title: "Draft an assessment's questions when it has none",
+    trigger: { on: { before: "assessment", days: 14 }, then: "does" }
+  },
+  {
+    id: "submissions.pull",
+    level: "silent",
+    enforced: "prompt",
+    title: "Pull the submitted work after a deadline",
+    trigger: { on: { after: "deadline" }, then: "does" }
+  },
+  {
+    id: "marks.suggest",
+    level: "silent",
+    enforced: "prompt",
+    title: "Suggest marks for the answers read",
+    trigger: { on: { after: "answers.read" }, then: "does" }
+  },
+  {
+    // `scan_pile`'s steps (plugins/dsh-professor-scan-steps); `scans assign`
+    // above is matched first.
+    id: "scans.sort",
+    level: "silent",
+    enforced: "prompt",
+    title: "File, split and name a pile of scanned papers",
+    cli: { command: ["scans"] },
+    trigger: { on: { after: "scans.arrived" }, then: "does" }
+  },
+  {
+    id: "defence.sample",
+    level: "report",
+    enforced: "prompt",
+    title: "Draw who defends a homework, with the seed recorded",
+    trigger: { on: { after: "homework.closes" }, then: "does" }
+  },
+  // ------------------------------------------------------------ reading and previewing
+  { id: "course.read", level: "silent", enforced: "none", title: "Read the course, its records and pseudonyms", mcp: READ_TOOLS.map((tool) => ({ tool })) },
+  {
+    id: "telegram.preview",
+    level: "silent",
+    enforced: "none",
+    title: "Preview an announcement and the channel it would go to",
+    // Any call that is not `confirm: true`, which `publish` above matches first.
+    mcp: [{ tool: "publish_telegram" }]
+  },
+  // ------------------------------------------------------------ never
+  { id: "roster.read", level: "never", enforced: "sandbox", title: "Read the roster with names directly" },
+  { id: "credentials.read", level: "never", enforced: "prompt", title: "Read connections.json or .credentials.yaml" },
+  { id: "decision.forge", level: "never", enforced: "prompt", title: "Write decided_by or a professor_decision itself" },
+  { id: "student.accuse", level: "never", enforced: "prompt", title: "Accuse a student of anything" },
+  { id: "workspace.tooling", level: "never", enforced: "prompt", title: "Edit a course's AGENTS.md, skills or scripts" }
+];
+var byId2 = new Map(ACTIONS.map((action) => [action.id, action]));
+var actionForMcp = (tool, args = {}) => {
+  for (const action of ACTIONS) {
+    for (const call of action.mcp ?? []) {
+      if (call.tool !== tool) continue;
+      const pinned = Object.entries(call.args ?? {});
+      if (pinned.every(([name, value]) => args[name] === value)) return action;
+    }
+  }
+  return null;
+};
+var mayRun = (action, via) => {
+  if (action.level === "never") return { ok: false, why: `"${action.title}" is never the assistant's, whoever asks` };
+  if (action.level === "word" && action.enforced === "press") {
+    if (via === "press") return { ok: true };
+    if (via === "grant" && action.chat) return { ok: true };
+    return {
+      ok: false,
+      why: action.chat ? `"${action.title}" runs only on the professor's word: pressed in the pane, or asked for in chat by name` : `"${action.title}" runs only on the professor's word, pressed in the pane`
+    };
+  }
+  return { ok: true };
+};
+
 // src/mcp/server.ts
 var resolveWorkspace = async (provider, authInfo) => typeof provider === "function" ? await provider(authInfo) : provider;
 var createAinarMcpServer = (provider, integrations = {}) => {
@@ -32789,6 +33032,9 @@ var createAinarMcpServer = (provider, integrations = {}) => {
   });
   server2.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const args = request.params.arguments ?? {};
+    const action = actionForMcp(request.params.name, args);
+    const verdict = action ? mayRun(action, null) : { ok: false, why: `${request.params.name} is not in the assistant's policy (ainar-node/src/policy.ts)` };
+    if (!verdict.ok) return { content: [{ type: "text", text: `Not run: ${verdict.why}.` }], isError: true };
     if (request.params.name === TELEGRAM_TOOL.name && integrations.telegram) {
       return callTelegramTool(integrations.telegram, extra.authInfo, args);
     }
