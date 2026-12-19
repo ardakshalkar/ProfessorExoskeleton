@@ -3191,7 +3191,7 @@ is worth building.
         from August and September, so the mirror keeps sending.
       - The `ainar-records` skill says so. Its copy in `~/.claude/skills`
         already differed from the repository and was not synced.
-- [ ] **POL-5** The word from chat, checked. The harness reads the
+- [x] **POL-5** The word from chat, checked. The harness reads the
       professor's own message (DSH's user turn; Claude Code's
       `UserPromptSubmit` hook) and grants the agent exactly the actions and
       records that message names, for that turn only. The CLI checks the
@@ -3199,6 +3199,48 @@ is worth building.
       ledger. Research first: how each host exposes the user's message to
       a hook, and how a request is matched to ids without a model deciding
       it. `L` · depends: POL-1
+      Done 2026-12-19, for DSH. Research:
+      - DSH: the pane's harness sees every `user/message` on the session
+        feed, with `source.kind`. `user` is not enough by itself: a
+        subagent's prompt (dsh-subagent) is `user` too, so only root
+        sessions grant, and the harness's own notices to a session now go
+        as a `plugin` source. The agent's shell carries `DSH_SESSION_ID`.
+      - Claude Code: `UserPromptSubmit` sees the prompt, but the hook has no
+        harness key and Claude Code no sandbox, so a grant it wrote could be
+        written by the assistant as well. The CLI takes signed grants only;
+        **Claude Code has no word from chat until POL-13.**
+      Decided by the professor 2026-12-19: free text in Telegram is not the
+      word (a card's tap is); chat grants publishing and sending (`publish`,
+      `homework publish`, `lms assignment-push`, `lms push`,
+      `lms send-reports`, `sync run`, `defence batch`), never a mark, a
+      curve or an integrity case.
+      - `src/word.ts`: `readWord` reads a message with no model, and misses
+        rather than overreaches. An order is an imperative verb from the
+        action's `chat` words in policy.ts, its nouns, and for `publish`
+        which target. Nothing in a clause that asks, is conditional or
+        negates. Records are ids written out, or assessments by kind and
+        number ("HW3", "квиз 1") or whole title, and only when exactly one
+        answers.
+      - The harness (`server/words.js`, wired in `index.js`) keeps a grant
+        per session, signed with its press key, in
+        `~/.ainar/words/grants/`, until the turn ends (30 min at most).
+      - The CLI takes a grant where a press is missing for an action with
+        `chat`: its action, its target and every record id on the command
+        line (run ids aside) must be named; never a command reading stdin.
+        `mayRun(action, "grant")`. Grants given and words used, by press or
+        grant, go to `~/.ainar/words/ledger.jsonl`. DSH's sandbox lets the
+        assistant's shell read `~/.ainar` but not write it, so a command run
+        on a grant also prints `ainar-word-used:`, and the harness notes that.
+      - A message grants nothing at all if it asks anything, quotes, or runs
+        past a paragraph or 400 characters: a pasted email is no order.
+      - An ordered `sync run` does not cover the `lms push` a grades sync
+        hands its work to (a press does): from the shell that child is the
+        command the assistant could type itself. That step's refusal comes to
+        the professor as a card.
+      - Today this changes `lms push`, `lms send-reports` and `sync run`:
+        the prompt-held ones pass without a grant until POL-3.
+      - Not stopped: the shell can name another session of the same course
+        in `DSH_SESSION_ID` and use its grant for the turn it lasts.
 - [ ] **POL-6** Standing orders: "remind about deadlines yourself", "fix typos
       in accepted slides yourself". Each is kept in `~/.ainar` with its date,
       its scope (action id and which records) and who gave it, listed in the
@@ -3360,8 +3402,8 @@ SMP-4 (what a defence changes).
    falsifiable.
 5. **MCP-1.** A half-day spike that may end the skills hand-sync.
 
-**The proactive assistant (E46):** POL-1, POL-2, POL-4 and POL-10 are done, and POL-16 is decided (2026-12-18): the pane and
-the chat only. Next is POL-5 → POL-3, the order in which the holes close.
+**The proactive assistant (E46):** POL-1, POL-2, POL-4, POL-5 and POL-10 are done, and POL-16 is decided (2026-12-18): the pane and
+the chat only. POL-5 is done for DSH (Claude Code waits on POL-13). Next is POL-3, which moves the prompt-held ones to press-or-grant.
 POL-7 comes before any trigger in POL-9.
 
 **Then:** SMP-1 → SMP-3 before the next homework with a defence; KT-1 as a

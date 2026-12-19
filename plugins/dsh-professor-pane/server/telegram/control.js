@@ -75,6 +75,7 @@ const short = (id) => String(id).slice(0, 8);
  * @param deps.agents        () => live root agents the professor can talk to
  * @param deps.placeOf       (sessionId) => the workspace folder's name, or null
  * @param deps.userMessage   (text) => a dsh user message (createUserMessage)
+ * @param deps.noticeMessage (text) => the harness's own notice to a session (a plugin source)
  * @param deps.say           log line, never with a token or a student's words
  */
 export const createControl = (deps) => {
@@ -83,7 +84,8 @@ export const createControl = (deps) => {
   /** Send a session a message as its next turn: the outcome of a card. */
   const tell = async (sessionId, text) => {
     const agent = agents().find((candidate) => candidate.id === sessionId);
-    if (agent) agent.followup(userMessage(text));
+    // A notice from the harness, not the professor's message (POL-5).
+    if (agent) agent.followup((deps.noticeMessage ?? userMessage)(text));
   };
   const cards = deps.run && deps.rootOf ? createCards({ api, run: deps.run, rootOf: deps.rootOf, tell, now: deps.now }) : null;
   /**

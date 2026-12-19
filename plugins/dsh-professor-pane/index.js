@@ -86,6 +86,7 @@ import { BASE } from "./server/http.js";
 // first request is answered synchronously like every other.
 import * as firstRouter from "./server/router.js";
 import { startTelegram } from "./server/telegram/poller.js";
+import { createWords, rootFromRegistry } from "./server/words.js";
 
 export const name = "professor-pane";
 
@@ -291,40 +292,68 @@ export function apply(ctx) {
   const services = { registry: ctx.workspaceRegistry, credentials, harness };
 
   /*
+   * Both read the session feed, and both need `agents` to tell a root
+   * session from a subagent's, by the same nested-fiber idiom, so a
+   * composition without one keeps the pane and loses only these.
+   *
+   * The professor's word from chat (POL-5, server/words.js): a message of
+   * theirs that orders something by name becomes a grant for that turn.
+   * `harnessMade` is the messages this harness puts into a session itself,
+   * which are `kind: "user"` to the model and are not the professor's word.
+   *
    * The professor's chat over Telegram (TGC, E47). One reader of the bot's
    * updates per process, so it lives here, not in `server/`, which reloads:
-   * an edit to server/telegram/*.js takes a harness restart. It needs
-   * `agents` to reach a session, by the same nested-fiber idiom, so a
-   * composition without one keeps the pane and loses only this.
-   * `PROFESSOR_PANE_TELEGRAM=0` turns it off.
+   * an edit to server/telegram/*.js or server/words.js takes a harness
+   * restart. `PROFESSOR_PANE_TELEGRAM=0` turns Telegram off.
    */
-  if (process.env.PROFESSOR_PANE_TELEGRAM !== "0") {
-    ctx.inject(["agents"], (scoped) => {
-      let userMessage = null;
-      import("@deepseek-ai/dsh-llm").then(
-        (llm) => (userMessage = (text) => llm.createUserMessage({ content: [{ type: "text", text }], source: { kind: "user" } })),
-        (error) => console.error(`professor-pane: Telegram cannot send to a session: ${error?.message ?? error}`),
-      );
-      const placeOf = (sessionId) => {
-        for (const workspace of ctx.workspaceRegistry.list()) {
-          if (workspace.sessionIds.includes(sessionId)) return basename(workspace.path);
-        }
-        return null;
-      };
-      const telegram = startTelegram({
-        registry: ctx.workspaceRegistry,
-        agents: () => scoped.agents.roots().filter((agent) => placeOf(agent.id) !== null),
-        placeOf,
-        userMessage: (text) => {
-          if (!userMessage) throw new Error("the session's message maker has not loaded");
-          return userMessage(text);
-        },
-        say: (line) => scoped.logger?.info?.(line),
-      });
-      scoped.on("session/event", (session, event) => telegram.onSessionEvent(session, event));
-      scoped.on("dispose", () => telegram.stop());
+  ctx.inject(["agents"], (scoped) => {
+    const harnessMade = new Set();
+    const isRoot = (sessionId) => scoped.agents.roots().some((agent) => agent.id === sessionId);
+    const words = createWords({
+      rootOf: rootFromRegistry(ctx.workspaceRegistry),
+      isRoot,
+      skip: harnessMade,
+      say: (line) => scoped.logger?.info?.(line),
     });
-  }
+    scoped.on("session/event", (session, event) => words.onSessionEvent(session, event));
+
+    if (process.env.PROFESSOR_PANE_TELEGRAM === "0") return;
+    let made = null;
+    import("@deepseek-ai/dsh-llm").then(
+      (llm) => (made = llm),
+      (error) => console.error(`professor-pane: Telegram cannot send to a session: ${error?.message ?? error}`),
+    );
+    const maker = () => {
+      if (!made) throw new Error("the session's message maker has not loaded");
+      return made;
+    };
+    const placeOf = (sessionId) => {
+      for (const workspace of ctx.workspaceRegistry.list()) {
+        if (workspace.sessionIds.includes(sessionId)) return basename(workspace.path);
+      }
+      return null;
+    };
+    const telegram = startTelegram({
+      registry: ctx.workspaceRegistry,
+      agents: () => scoped.agents.roots().filter((agent) => placeOf(agent.id) !== null),
+      placeOf,
+      // The professor's text from Telegram: a user message, but not the word.
+      userMessage: (text) => {
+        const message = maker().createUserMessage({ content: [{ type: "text", text }], source: { kind: "user" } });
+        harnessMade.add(message.id);
+        return message;
+      },
+      // What the harness itself tells a session (a card's outcome): a notice, never the professor's.
+      noticeMessage: (text) =>
+        maker().createUserMessage({
+          content: [{ type: "text", text }],
+          source: { kind: "plugin", plugin: "professor-pane", form: "notice", summary: text.split("\n")[0].slice(0, 120) },
+        }),
+      say: (line) => scoped.logger?.info?.(line),
+    });
+    scoped.on("session/event", (session, event) => telegram.onSessionEvent(session, event));
+    scoped.on("dispose", () => telegram.stop());
+  });
 
   /*
    * The first page's reads, made as soon as a generation of the routes is

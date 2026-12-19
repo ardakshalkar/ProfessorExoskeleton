@@ -267,7 +267,8 @@ import { DATABASE_WORKSPACE_ENV, databaseFor, openCourseStore } from "../src/sto
 import { decidesOrSends, refusal, sameInput, whoIsAsking, wordRequestLine } from "../src/press.ts";
 import { auditDecisions, decisionsDir, recordDecisions } from "../src/decision-ledger.ts";
 import { acceptancePayload, seenDrafts } from "../src/acceptance.ts";
-import { ACTIONS } from "../src/policy.ts";
+import { ACTIONS, actionForArgv, mayRun } from "../src/policy.ts";
+import { grantFor, noteWord, wordUsedLine } from "../src/word.ts";
 import { BOOLEAN_FLAGS, positionalOf } from "../src/argv.ts";
 
 
@@ -569,8 +570,10 @@ const HELP = `ainar — the AINAR course model CLI
 
   Deciding, holding, curving or sending a grade (grade decide, defence mark
   --criterion, curve, integrity open|decide, lms push|send-reports --confirm,
-  sync run --confirm, decisions adopt) runs only on a press in the pane — not
-  from a terminal, yours or an assistant's (src/policy.ts lists them).
+  sync run --confirm, decisions adopt) runs only on the professor's word: a
+  press in the pane or a Telegram card's tap — not a terminal, yours or an
+  assistant's. Sending (lms push|send-reports, sync run) may also be ordered
+  by name in a DSH chat, for that turn (src/policy.ts, src/word.ts).
 
   policy [--json]                          what the assistant may do alone and
                                            what waits on your word, and what
@@ -1198,9 +1201,26 @@ const publishHomework = async (
 };
 
 // GRD-3: a grade decided, held, curved or sent is the professor's word —
-// pressed in the pane (POL-2, POL-16). Which commands: src/policy.ts.
+// pressed in the pane (POL-2, POL-16), or, for what the policy lets chat
+// order, asked for in chat by name (POL-5, src/word.ts). Which commands:
+// src/policy.ts.
 const deciding = decidesOrSends(args);
-const asker = deciding ? whoIsAsking(args) : null;
+let asker = deciding ? whoIsAsking(args) : null;
+if (deciding && !asker!.via) {
+  const action = actionForArgv(args)!;
+  if (action.chat) {
+    const granted = grantFor(args, process.env, root);
+    if (granted.via === "grant") {
+      if (mayRun(action, "grant").ok) asker = { via: "grant", grantedBy: granted.grant.message };
+    } else asker = { via: null, why: `${asker!.why}, and ${granted.why}` };
+  }
+}
+if (deciding && asker!.via) {
+  const used = { event: "used", via: asker!.via, command: deciding, argv: args, message: asker!.grantedBy ?? null };
+  noteWord(used);
+  // Under DSH's sandbox the line above is lost; the harness notes this one.
+  if (asker!.via === "grant") console.error(wordUsedLine(used));
+}
 if (deciding && refusal(deciding, asker!)) {
   console.error(refusal(deciding, asker!));
   // TGC-4: the harness reads this and offers the command to the professor.

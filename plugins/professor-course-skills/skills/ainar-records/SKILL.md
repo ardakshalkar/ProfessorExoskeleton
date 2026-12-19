@@ -258,3 +258,10 @@ command and its plan. Their tap on **Confirm** runs it as a pane press would;
   command reading stdin cannot become a card.
 - Until the message comes, carry on with other work or wait. If the professor
   has not linked Telegram, the same command is a press in the pane.
+- In DSH, the professor's own message can be the word for publishing and
+  sending (POL-5): «опубликуй страницу курса», «отправь оценки по HW3 в Canvas».
+  The harness reads it without a model, for that turn, and the CLI then runs
+  exactly what it named — the action, the target and each assessment. A
+  question, a condition, a "не", a quote or a long message grants nothing, and
+  neither does Telegram free text. Deciding a mark, a curve or an integrity
+  case is never granted from chat: that stays a press or a card.

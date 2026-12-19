@@ -103,7 +103,32 @@ export interface Action {
    * ever prepares.
    */
   trigger?: { on: Trigger; then: "does" | "prepares" };
+  /**
+   * How the professor says it in chat, for the word from chat (POL-5,
+   * word.ts). Only an action with this can be granted from chat; since
+   * 2026-12-19 that is publishing and sending, never deciding a mark.
+   *
+   *   verbs  whole words, an order and nothing else: "опубликуй", "publish"
+   *   nouns  groups of word beginnings; each group must be in the clause
+   *   subs   for a command whose second word chooses what (`publish page`):
+   *          the word beginnings that name each one. An unnamed sub is not
+   *          granted.
+   *   unless word beginnings that make a clause about something else:
+   *          "отправь оценки за задание 3" sends marks, not the assignment
+   */
+  chat?: ChatWords;
 }
+
+export interface ChatWords {
+  verbs: readonly string[];
+  nouns?: readonly (readonly string[])[];
+  subs?: Readonly<Record<string, readonly string[]>>;
+  unless?: readonly string[];
+}
+
+/** Orders, not infinitives: "опубликовать HW3?" asks, "опубликуй HW3" says. */
+const PUBLISH = ["опубликуй", "опубликуйте", "публикуй", "публикуйте", "выложи", "выложите", "выкладывай", "опубликуем", "publish", "post"];
+const SEND = ["отправь", "отправьте", "отправляй", "отправим", "выгрузи", "выгрузите", "загрузи", "загрузите", "залей", "залейте", "send", "push", "upload"];
 
 /** The course model's read tools (tools/index.ts): reading is the assistant's own. */
 const READ_TOOLS = [
@@ -139,15 +164,30 @@ export const ACTIONS: readonly Action[] = [
   { id: "integrity.open", level: "word", enforced: "press", title: "Open an integrity case", cli: { command: ["integrity", "open"] } },
   { id: "integrity.decide", level: "word", enforced: "press", title: "Decide an integrity case", cli: { command: ["integrity", "decide"] } },
   { id: "decisions.adopt", level: "word", enforced: "press", title: "Adopt the course's decisions into the ledger", cli: { command: ["decisions", "adopt"] } },
-  { id: "lms.push", level: "word", enforced: "press", title: "Send grades to Canvas or the grade sheet", cli: { command: ["lms", "push"], flags: ["--confirm"] } },
+  {
+    id: "lms.push",
+    level: "word",
+    enforced: "press",
+    title: "Send grades to Canvas or the grade sheet",
+    cli: { command: ["lms", "push"], flags: ["--confirm"] },
+    chat: { verbs: SEND, nouns: [["оценк", "балл", "mark", "grade", "score"]] },
+  },
   {
     id: "lms.send_reports",
     level: "word",
     enforced: "press",
     title: "Send exam reports to students",
     cli: { command: ["lms", "send-reports"], flags: ["--confirm"] },
+    chat: { verbs: [...SEND, "разошли", "разошлите"], nouns: [["отчёт", "отчет", "report"], ["студент", "student", "экзамен", "exam"]] },
   },
-  { id: "sync.run", level: "word", enforced: "press", title: "Run a sync that writes", cli: { command: ["sync", "run"], flags: ["--confirm"] } },
+  {
+    id: "sync.run",
+    level: "word",
+    enforced: "press",
+    title: "Run a sync that writes",
+    cli: { command: ["sync", "run"], flags: ["--confirm"] },
+    chat: { verbs: ["синхронизируй", "синхронизируйте", "засинхронизируй", "sync"] },
+  },
 
   // ------------------------------------------------------------ the word, from chat until POL-5
   { id: "rubric.accept", level: "word", enforced: "prompt", title: "Accept a rubric", cli: { command: ["grade", "accept-rubric"] } },
@@ -157,6 +197,15 @@ export const ACTIONS: readonly Action[] = [
     enforced: "prompt",
     title: "Publish to students (page, Telegram, homework, Canvas)",
     cli: { command: ["publish"], flags: ["--confirm"] },
+    chat: {
+      verbs: PUBLISH,
+      subs: {
+        page: ["страниц", "сайт", "page", "site"],
+        telegram: ["телеграм", "telegram", "объявлени", "announcement", "канал"],
+        homework: ["репозитори", "repo"],
+        canvas: ["canvas", "канвас"],
+      },
+    },
     mcp: [{ tool: "publish_telegram", args: { confirm: true } }],
     trigger: { on: { after: "accepted.changed" }, then: "prepares" },
   },
@@ -166,6 +215,7 @@ export const ACTIONS: readonly Action[] = [
     enforced: "prompt",
     title: "Create and push a homework repository",
     cli: { command: ["homework", "publish"], flags: ["--confirm"] },
+    chat: { verbs: PUBLISH, nouns: [["репозитори", "repo"]] },
     trigger: { on: { before: "homework.opens", days: 3 }, then: "prepares" },
   },
   {
@@ -174,6 +224,11 @@ export const ACTIONS: readonly Action[] = [
     enforced: "prompt",
     title: "Create or update an assignment in Canvas",
     cli: { command: ["lms", "assignment-push"], flags: ["--confirm"] },
+    chat: {
+      verbs: [...SEND, ...PUBLISH],
+      nouns: [["задани", "assignment"], ["canvas", "канвас"]],
+      unless: ["оценк", "балл", "mark", "grade", "score", "отчет", "отчёт", "report"],
+    },
     trigger: { on: { after: "accepted.changed" }, then: "prepares" },
   },
   {
@@ -182,6 +237,7 @@ export const ACTIONS: readonly Action[] = [
     enforced: "prompt",
     title: "Send defence recordings to be transcribed",
     cli: { command: ["defence", "batch"], flags: ["--confirm"] },
+    chat: { verbs: SEND, nouns: [["запис", "recording"], ["расшифров", "transcri"]] },
   },
   { id: "roster.remove", level: "word", enforced: "prompt", title: "Take a student off the roster" },
   // Who a scanned paper is: the pane's Scans tab. `scan_pile` does not offer
@@ -340,20 +396,33 @@ export const cliLabel = (action: Action): string =>
 export type Verdict = { ok: true } | { ok: false; why: string };
 
 /**
- * Whether an action may run, asked by whoever is about to run it. `via` is
- * how the professor's word reached it: `press` for a press signed by the
- * pane (or a Telegram card's tap, which the harness signs the same way),
- * null when nothing carries it.
+ * How the professor's word reached a command: `press`, signed by the pane (or
+ * a Telegram card's tap, which the harness signs the same way); `grant`, a
+ * request in chat the harness read and signed (POL-5, word.ts) and that names
+ * this command; null when nothing carries it.
+ */
+export type Via = "press" | "grant" | null;
+
+/**
+ * Whether an action may run, asked by whoever is about to run it.
  *
  * What this refuses is exactly what is held by code today: `never`, and a
- * `word` action `enforced: "press"` without a press. A `word` action held
- * only by prompt passes, as it does now; POL-5 and POL-3 tighten that here,
- * in one place, for every surface at once.
+ * `word` action `enforced: "press"` that carries neither a press nor, for an
+ * action the professor may give in chat (`chat`), a grant. A `word` action
+ * held only by prompt passes, as it does now; POL-3 moves those to `press`,
+ * here, for every surface at once.
  */
-export const mayRun = (action: Action, via: "press" | null): Verdict => {
+export const mayRun = (action: Action, via: Via): Verdict => {
   if (action.level === "never") return { ok: false, why: `"${action.title}" is never the assistant's, whoever asks` };
-  if (action.level === "word" && action.enforced === "press" && via !== "press") {
-    return { ok: false, why: `"${action.title}" runs only on the professor's word, pressed in the pane` };
+  if (action.level === "word" && action.enforced === "press") {
+    if (via === "press") return { ok: true };
+    if (via === "grant" && action.chat) return { ok: true };
+    return {
+      ok: false,
+      why: action.chat
+        ? `"${action.title}" runs only on the professor's word: pressed in the pane, or asked for in chat by name`
+        : `"${action.title}" runs only on the professor's word, pressed in the pane`,
+    };
   }
   return { ok: true };
 };

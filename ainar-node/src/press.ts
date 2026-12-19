@@ -88,7 +88,7 @@ export const pressDir = (): string => ainarFolder("AINAR_PRESS_DIR", "press");
  */
 export const decidesOrSends = (argv: readonly string[]): string | null => {
   const action = actionForArgv(argv);
-  // Asked as if nothing carried the word: what it would refuse is what needs a press.
+  // Asked as if nothing carried the word: what it would refuse needs a press or a grant.
   return action && action.level === "word" && !mayRun(action, null).ok ? cliLabel(action) : null;
 };
 
@@ -158,6 +158,27 @@ export const signPress = (argv: string[], input: string | null = null, at = Date
   return Buffer.from(JSON.stringify({ ...press, key: key.id, sig })).toString("base64url");
 };
 
+/**
+ * Sign any record with this harness's press key: what the professor said in
+ * chat (POL-5, word.ts) carries the same guarantee as a press. The signature
+ * covers the record's JSON exactly as given.
+ */
+export const signRecord = (record: object): { key: string; sig: string } => {
+  const key = pressKey();
+  return { key: key.id, sig: sign(null, Buffer.from(JSON.stringify(record)), key.privateKey).toString("base64") };
+};
+
+/** Whether `sig` is a running harness's signature of `record`. */
+export const signedByHarness = (record: object, key: string, sig: string): boolean => {
+  const known = knownKeys().get(key);
+  if (!known || typeof sig !== "string") return false;
+  try {
+    return verify(null, Buffer.from(JSON.stringify(record)), known, Buffer.from(sig, "base64"));
+  } catch {
+    return false;
+  }
+};
+
 // --------------------------------------------------------------------------
 // The CLI's half
 // --------------------------------------------------------------------------
@@ -181,8 +202,13 @@ const knownKeys = (): Map<string, KeyObject> => {
 };
 
 export interface Asker {
-  /** `press`, or null when the professor's word is not on the command. */
-  via: "press" | null;
+  /**
+   * `press`; `grant`, the professor's word from chat (word.ts); or null when
+   * the professor's word is not on the command.
+   */
+  via: "press" | "grant" | null;
+  /** For a grant: the id of the professor's message it was read from. */
+  grantedBy?: string;
   /** For a press: the hash of the stdin it was signed with. */
   input?: string;
   /** Why not, in a sentence, when `via` is null. */
@@ -282,4 +308,5 @@ export const refusal = (what: string, asker: Asker): string | null =>
   asker.via
     ? null
     : `ainar ${what} decides or sends a grade, so it runs only on the professor's word: ` +
-      `pressed in the pane, or confirmed on the card the harness sends to their Telegram. Not run: ${asker.why}.`;
+      `pressed in the pane, confirmed on the card the harness sends to their Telegram, ` +
+      `or, for publishing and sending, asked for in chat by name. Not run: ${asker.why}.`;

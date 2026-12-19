@@ -36,10 +36,10 @@ writes: record
 
 > **Needs the Course pane to send grades.** Publishing the course page, a
 > Telegram announcement and a starter repository does not. Sending marks to
-> Canvas is the professor's red button in the pane (§ "Grades: preview here,
-> send from the pane"). With no pane, do the preview and stop: say that the
-> send needs the pane, and never run `lms push --target canvas-api` as a
-> substitute.
+> Canvas is the professor's word: the red button in the pane, or, in DSH, an
+> order in chat that names it (§ "Grades: preview here, send on their word").
+> With no pane and no such order, do the preview and stop: say what the send
+> needs, and never run `lms push --target canvas-api` as a substitute.
 
 # Publish
 
@@ -149,7 +149,7 @@ other.
 - A **Canvas** definition is live for the class, and a field somebody edited
   there was reported and left alone unless `--overwrite-drift` was asked for.
 
-## Grades: preview here, send from the pane
+## Grades: preview here, send on their word
 
 Asked to publish, send or release an assessment's grades, you do everything but
 the send. A posted grade is in front of the student within seconds and cannot be
@@ -176,14 +176,22 @@ same rule as above, and the reason it is the one red button the pane has.
    publishes it first) and *posts automatically* (students see each grade at
    once; to release later, set the column's Grade Posting Policy to Manually in
    Canvas first).
-3. **Hand over the press:** in the pane, **Tasks → Unpublished** (or **Scans**),
-   **Send…** beside the assessment, **Preview the Canvas send**, then the red
-   **Send N marks to Canvas**. Afterwards the Scans bar's Canvas step and Tasks
-   · Unpublished say how many landed.
+3. **End the turn on the read-back.** The send is theirs, two ways:
+   - **The press:** in the pane, **Tasks → Unpublished** (or **Scans**),
+     **Send…** beside the assessment, **Preview the Canvas send**, then the red
+     **Send N marks to Canvas**. Afterwards the Scans bar's Canvas step and
+     Tasks · Unpublished say how many landed.
+   - **Their order in chat** (DSH only, POL-5): when their *next* message, after
+     the read-back, says so by name — «отправь оценки по HW3 в Canvas» — the
+     harness reads it as their word for that turn, and
+     `bin/ainar lms push RUN --assessment A --target canvas-api --group G --confirm`
+     runs. Run it once per course the plan showed, nothing else. "Да" or "ок"
+     names nothing and is not the word; if the CLI refuses, its refusal becomes
+     a card for them, and you stop.
 
-Never run `lms push --target canvas-api` yourself, whatever the wording of the
-request: the pane's Preview is a fresh read of Canvas, and the professor reads
-it before pressing.
+Never run `lms push --confirm` in the turn that asked for the send, whatever
+its wording: the read-back is what they decide on, and they have not seen it
+yet.
 
 ## When it refuses
 
