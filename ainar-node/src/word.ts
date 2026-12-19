@@ -344,6 +344,8 @@ export const covers = (grant: Grant, argv: readonly string[], root: string): { o
   if (!action) return { ok: false, why: "the command is none the policy names" };
   if (!sameRoot(grant.root, root)) return { ok: false, why: "the grant is for another course workspace" };
   if (argv.includes("-")) return { ok: false, why: "it reads its payload from stdin, which the professor has not seen" };
+  // Ordering a post is not ordering one taken down (POL-7's Undo is a press).
+  if (argv.includes("--delete")) return { ok: false, why: "a deletion is not what the professor ordered" };
   const ordered = grant.actions.filter((entry) => entry.id === action.id);
   const sub = action.chat?.subs ? positionalOf(argv)[action.cli?.command.length ?? 1] : null;
   const ids = argv.filter((word) => ID_ARG.test(word) && !grant.runs.includes(word));

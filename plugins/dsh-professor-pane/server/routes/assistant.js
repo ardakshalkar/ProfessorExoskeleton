@@ -1,0 +1,59 @@
+/**
+ * Today's assistant half: proposals from the course's dates (POL-9), "What I
+ * did" with Undo (POL-7), standing orders (POL-6). See server/assistant.js.
+ *
+ * Every write is a press from the pane's own page (`notFromThePane`): a
+ * standing order is given only here (decided 2026-12-19), and an Undo or a
+ * reminder sent from here runs signed as the professor's press.
+ */
+
+import {
+  assistantDocument,
+  dismissProposal,
+  giveReminderOrder,
+  revokeStandingOrder,
+  sendReminder,
+  undoDid,
+} from "../assistant.js";
+import { readBody, sendJson } from "../http.js";
+import { notFromThePane } from "../jobs.js";
+
+/** A POST from the pane's page, its JSON body handed to `act`. */
+const pressed = (what, act) => (c) => {
+  const { req, res, runId } = c;
+  if (req.method !== "POST") return sendJson(res, 405, { error: `${what} is POST only` });
+  const why = notFromThePane(req);
+  if (why) return sendJson(res, 200, { error: why, token: true });
+  if (!runId) return sendJson(res, 200, { error: "No run chosen." });
+  return readBody(req)
+    .then(async (raw) => {
+      let body;
+      try {
+        body = JSON.parse(raw || "{}") ?? {};
+      } catch {
+        return sendJson(res, 200, { error: "The request body is not JSON." });
+      }
+      return sendJson(res, 200, await act(c, body));
+    })
+    .catch((error) => sendJson(res, 200, { error: String(error?.message ?? error) }));
+};
+
+export const routes = [
+  {
+    paths: ["/api/today/assistant"],
+    handle(c) {
+      const { res, runId, workspace } = c;
+      if (!runId) return sendJson(res, 200, { error: "No run chosen." });
+      try {
+        return sendJson(res, 200, assistantDocument(workspace, runId));
+      } catch (error) {
+        return sendJson(res, 200, { error: String(error?.message ?? error) });
+      }
+    },
+  },
+  { paths: ["/api/today/send-reminder"], handle: pressed("sending a reminder", (c, body) => sendReminder(c.workspace, c.root, c.runId, String(body.key || ""))) },
+  { paths: ["/api/today/dismiss"], handle: pressed("dismissing a proposal", (c, body) => dismissProposal(c.runId, String(body.key || ""))) },
+  { paths: ["/api/orders/give"], handle: pressed("a standing order", (c, body) => giveReminderOrder(c.runId, c.workspace, body)) },
+  { paths: ["/api/orders/revoke"], handle: pressed("revoking an order", (c, body) => revokeStandingOrder(c.runId, String(body.id || ""))) },
+  { paths: ["/api/did/undo"], handle: pressed("an undo", (c, body) => undoDid(c.root, c.runId, String(body.id || ""))) },
+];

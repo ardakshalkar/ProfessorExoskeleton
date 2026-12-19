@@ -2,12 +2,14 @@
  * Today: course mode's landing — Now, Waiting and Pulse, from `/api/today`
  * (server/today.js). docs/PROFESSOR-JOURNEY.md §10 is why it looks like this.
  *
- * Nothing here acts. Every row is a link into the place that resolves it,
+ * Nothing here acts but the assistant's bands (client/assistant-today.js:
+ * Send, Prepare, Undo, standing orders). Every other row is a link into the place that resolves it,
  * through `props.onOpen`, which takes the same requests the navigator sends
  * plus `{ grade }` and `{ scans }`. The figures are the payload's; this file
  * prints them.
  */
 
+import { AssistantBands } from "./assistant-today.js";
 import { Message } from "./common.js";
 import { h, React } from "./react.js";
 import { BASE, scoped } from "./tabs.js";
@@ -503,6 +505,7 @@ export function Today(props) {
     { className: "pp-today" },
     h(Now, { now: doc.now, run: doc.run, onOpen: props.onOpen, onFill: props.onFill || (() => {}) }),
     h(Waiting, { items: doc.waiting, snoozed: doc.snoozed || [], onOpen: props.onOpen, onOpenWaiting: () => props.onOpen({ view: "tasks", sub: "waiting" }) }),
+    h(AssistantBands, { runId: props.runId, sessionId: props.sessionId, revision: props.revision, onFill: props.onFill || (() => {}) }),
     h(Pulse, { pulse: doc.pulse, onOpen: props.onOpen }),
   );
 }

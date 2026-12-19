@@ -40,6 +40,7 @@ import { resolveWorkspace, VIEWS } from "./workspace.js";
 
 // The first page's reads, done ahead by `index.js`; see server/prewarm.js.
 export { prewarm } from "./prewarm.js";
+import { routes as assistant } from "./routes/assistant.js";
 import { routes as canvas } from "./routes/canvas.js";
 import { routes as core } from "./routes/core.js";
 import { routes as course } from "./routes/course.js";
@@ -64,6 +65,7 @@ import { routes as views } from "./routes/views.js";
 export const ROUTES = [
   ...publicRoutes,
   ...core,
+  ...assistant,
   ...course,
   ...defence,
   ...files,

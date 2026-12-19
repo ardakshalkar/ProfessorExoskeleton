@@ -85,8 +85,11 @@ import { BASE } from "./server/http.js";
 // Generation 0, imported as everything was before reloading existed, so the
 // first request is answered synchronously like every other.
 import * as firstRouter from "./server/router.js";
+import { createScheduler, TICK_MS } from "./server/scheduler.js";
 import { startTelegram } from "./server/telegram/poller.js";
 import { createWords, rootFromRegistry } from "./server/words.js";
+import { workspaceRootFor } from "@ainar/core/src/workspace.ts";
+import { runScans } from "./server/actions.js";
 
 export const name = "professor-pane";
 
@@ -317,7 +320,40 @@ export function apply(ctx) {
     });
     scoped.on("session/event", (session, event) => words.onSessionEvent(session, event));
 
-    if (process.env.PROFESSOR_PANE_TELEGRAM === "0") return;
+    let telegram = null;
+    /*
+     * The course's dates, acted on while the harness runs (POL-9,
+     * server/scheduler.js): reminders under a standing order sent, the rest
+     * proposed. Started after Telegram, which it tells; it works without it.
+     * `PROFESSOR_PANE_SCHEDULE=0` turns it off.
+     */
+    const schedule = () => {
+      if (process.env.PROFESSOR_PANE_SCHEDULE === "0") return;
+      const roots = () => {
+        const found = new Set();
+        try {
+          for (const workspace of ctx.workspaceRegistry.list()) {
+            const root = workspaceRootFor(workspace.path);
+            if (root) found.add(root);
+          }
+        } catch {
+          // A registry that cannot list yet: the next tick asks again.
+        }
+        return [...found];
+      };
+      const scheduler = createScheduler({ roots, run: (argv, root) => runScans(argv, root), telegram, say: (line) => scoped.logger?.info?.(line) });
+      // The first tick after the sidebar has listed its workspaces.
+      const first = setTimeout(() => scheduler.tick(), 30_000);
+      const timer = setInterval(() => scheduler.tick(), TICK_MS);
+      first.unref?.();
+      timer.unref?.();
+      scoped.on("dispose", () => {
+        clearTimeout(first);
+        clearInterval(timer);
+      });
+    };
+
+    if (process.env.PROFESSOR_PANE_TELEGRAM === "0") return schedule();
     let made = null;
     import("@deepseek-ai/dsh-llm").then(
       (llm) => (made = llm),
@@ -333,7 +369,7 @@ export function apply(ctx) {
       }
       return null;
     };
-    const telegram = startTelegram({
+    telegram = startTelegram({
       registry: ctx.workspaceRegistry,
       agents: () => scoped.agents.roots().filter((agent) => placeOf(agent.id) !== null),
       placeOf,
@@ -353,6 +389,7 @@ export function apply(ctx) {
     });
     scoped.on("session/event", (session, event) => telegram.onSessionEvent(session, event));
     scoped.on("dispose", () => telegram.stop());
+    schedule();
   });
 
   /*

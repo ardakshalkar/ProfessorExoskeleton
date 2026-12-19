@@ -27,6 +27,8 @@
  * `deps`, so the tests drive it with fakes.
  */
 
+import { randomBytes } from "node:crypto";
+
 import { createCards } from "./cards.js";
 
 /** The commands the bot keeps for itself. Any other `/word` is a skill, and goes to the session. */
@@ -215,6 +217,12 @@ export const createControl = (deps) => {
         await cards.onTap(query.message?.chat?.id ?? query.from.id, data, query.message?.message_id);
         return;
       }
+      if (data.startsWith("go:")) {
+        await api.answer(query.id);
+        if (query.message) await api.clearButtons(query.message.chat.id, query.message.message_id);
+        await prepare(query.message?.chat?.id ?? query.from.id, data.slice(3));
+        return;
+      }
       if (data.startsWith("use:")) {
         const id = picks.get(data.slice(4));
         await api.answer(query.id);
@@ -321,5 +329,55 @@ export const createControl = (deps) => {
     }
   };
 
-  return { handleUpdate, onSessionEvent, current, help: HELP };
+  // ---------------------------------------------------------------- the schedule (POL-9)
+
+  /** Proposals offered with "Prepare": nonce -> { root, prompt, title, expires }. */
+  const offers = new Map();
+  const OFFER_TTL_MS = 7 * 86_400_000;
+  const nowMs = deps.now ?? Date.now;
+
+  /** Tell the professor something, if Telegram is linked. */
+  const notify = async (text) => {
+    const id = ownerId();
+    if (id) await reply(id, text);
+  };
+
+  /** A command the professor's word sends (a reminder), as a card with Confirm. */
+  const offerCommand = async ({ argv, root, title, onDone, stillWanted }) => {
+    const id = ownerId();
+    if (!id || !cards) return;
+    const card = await cards.make(id, { argv, root, sessionId: null, label: "расписание курса", title, onDone, stillWanted });
+    await cards.send(id, card, `⏰ ${title}?`);
+  };
+
+  /**
+   * The assistant's work a date proposes: "Prepare" puts the prompt into the
+   * course's open session. Decided 2026-12-19: nothing starts a session by
+   * itself. The prompt goes in as a harness-made message (`userMessage`), so
+   * POL-5 never reads it as the professor's order.
+   */
+  const offerPrompt = async ({ root, run, title, detail, prompt }) => {
+    const id = ownerId();
+    if (!id) return;
+    const nonce = randomBytes(9).toString("base64url");
+    offers.set(nonce, { root, prompt, title, expires: nowMs() + OFFER_TTL_MS });
+    await reply(
+      id,
+      `💡 ${title}\n${detail}\n\nКурс ${run}. «Подготовить» отправит в открытую сессию этого курса:\n${prompt}`,
+      [[{ text: "Подготовить", data: `go:${nonce}` }]],
+    );
+  };
+
+  const prepare = async (chatId, nonce) => {
+    const offer = offers.get(nonce);
+    offers.delete(nonce);
+    if (!offer || nowMs() > offer.expires) return reply(chatId, "Это предложение уже не действует. Оно есть в панели, Today.");
+    const here = live().filter((agent) => deps.rootOf?.(agent.id) === offer.root);
+    const agent = here.find((candidate) => candidate.id === chosen) ?? here[0];
+    if (!agent) return reply(chatId, "Нет открытой сессии этого курса. Откройте её в DSH и нажмите Prepare в панели (Today).");
+    chosen = agent.id;
+    return relay(chatId, offer.prompt);
+  };
+
+  return { handleUpdate, onSessionEvent, current, help: HELP, notify, offerCommand, offerPrompt };
 };

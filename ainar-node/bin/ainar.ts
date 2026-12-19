@@ -241,6 +241,7 @@ import {
   checkAnnouncement,
   describePublication,
   destinations,
+  deleteAnnouncement,
   editAnnouncement,
   isUpdate,
   materialChecksums,
@@ -627,6 +628,7 @@ const HELP = `ainar — the AINAR course model CLI
 
   publish page RUN [--out DIR] [--template T] [--structure S]
   publish telegram RUN --message TEXT | --message-file PATH [--chat-id C] [--edit]
+  publish telegram RUN --delete MESSAGE_ID     take one of the bot's posts back
   publish homework ASSESSMENT --run RUN [--repo owner/name] [--private]
   publish canvas ASSESSMENT --run RUN [--group G] [--overwrite-drift]
   publish update RUN                       everywhere it has already gone
@@ -2026,6 +2028,31 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
       const run = runById(bundle).get(runId) as any;
       const courseId = (bundle.course as { course_id: string }).course_id;
       const courseDir = join(root, "courses", courseId);
+
+      // `telegram --delete ID`: take one of the bot's messages back out of the
+      // channel — "What I did"'s Undo for a reminder (POL-7). Its own branch:
+      // nothing is published, stamped or recorded.
+      if (target === "telegram" && flag("delete") !== undefined) {
+        const messageId = String(flag("delete") ?? "");
+        if (!/^\d+$/.test(messageId)) {
+          console.error(`--delete takes a message id, a number; ${messageId || "nothing"} is not one`);
+          process.exit(1);
+        }
+        const registry = loadRegistry(flag("connections"));
+        const connection = findConnection(registry, { name: flag("connection"), type: "telegram" });
+        const channel = flag("chat-id") ?? (run?.extensions?.telegram?.chat_id as string) ?? connection?.chatId ?? "";
+        if (!connection || !tokenPresent(connection) || !channel) {
+          console.error(!connection ? explainMissing(registry, "telegram") : !channel ? "no channel for this run" : `${connection.tokenEnv} holds nothing`);
+          process.exit(1);
+        }
+        if (!confirm) {
+          out(`Would delete message ${messageId} from ${channel}. Nothing was deleted. Run it again with --confirm.`);
+          break;
+        }
+        await deleteAnnouncement(tokenFor(connection), channel, messageId, new FetchTransport());
+        out(`deleted message ${messageId} from ${channel}`);
+        break;
+      }
 
       // What a page or an update would leave out because nobody has accepted
       // it. An announcement is typed, and an assessment's own draft status is a

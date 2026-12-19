@@ -32868,9 +32868,11 @@ var ACTIONS = [
   // it, and the sandbox refuses the shell's write to the submissions folder.
   { id: "scans.assign", level: "word", enforced: "sandbox", title: "Say which student a scanned paper is", cli: { command: ["scans", "assign"] } },
   {
+    // Sent as `publish telegram … --confirm`, which the CLI holds (POL-3): by
+    // the harness under a standing order (POL-6, orders.ts), else on a card.
     id: "reminder.deadline",
     level: "word",
-    enforced: "prompt",
+    enforced: "press",
     title: "Remind students of a deadline in Telegram (or by a standing order, POL-6)",
     trigger: { on: { before: "deadline", hours: [48, 24] }, then: "prepares" }
   },
@@ -32916,21 +32918,22 @@ var ACTIONS = [
     level: "report",
     enforced: "prompt",
     title: "Draft a session's material when it has none",
-    trigger: { on: { before: "session", days: 7 }, then: "does" }
+    // Decided 2026-12-19: a trigger proposes; the professor starts the work.
+    trigger: { on: { before: "session", days: 7 }, then: "prepares" }
   },
   {
     id: "assessment.draft",
     level: "report",
     enforced: "prompt",
     title: "Draft an assessment's questions when it has none",
-    trigger: { on: { before: "assessment", days: 14 }, then: "does" }
+    trigger: { on: { before: "assessment", days: 14 }, then: "prepares" }
   },
   {
     id: "submissions.pull",
     level: "silent",
     enforced: "prompt",
     title: "Pull the submitted work after a deadline",
-    trigger: { on: { after: "deadline" }, then: "does" }
+    trigger: { on: { after: "deadline" }, then: "prepares" }
   },
   {
     id: "marks.suggest",
@@ -32954,7 +32957,7 @@ var ACTIONS = [
     level: "report",
     enforced: "prompt",
     title: "Draw who defends a homework, with the seed recorded",
-    trigger: { on: { after: "homework.closes" }, then: "does" }
+    trigger: { on: { after: "homework.closes" }, then: "prepares" }
   },
   // ------------------------------------------------------------ reading and previewing
   { id: "course.read", level: "silent", enforced: "none", title: "Read the course, its records and pseudonyms", mcp: READ_TOOLS.map((tool) => ({ tool })) },

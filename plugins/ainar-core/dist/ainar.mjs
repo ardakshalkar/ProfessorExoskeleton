@@ -79293,6 +79293,17 @@ var editAnnouncement = async (token, chatId, messageId, text2, transport) => {
     `Telegram would not edit message ${messageId}: ${description}. It may be too old, or deleted. Sending a correction as a new message is the way back.`
   );
 };
+var deleteAnnouncement = async (token, chatId, messageId, transport) => {
+  const body = new TextEncoder().encode(JSON.stringify({ chat_id: chatId, message_id: Number(messageId) }));
+  const response = await transport.request("POST", `https://api.telegram.org/bot${token}/deleteMessage`, {
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body
+  });
+  const payload = json2(response) ?? {};
+  if (payload.ok !== true) {
+    throw new TransportError(`Telegram would not delete message ${messageId}: ${payload.description ?? response.status}`);
+  }
+};
 var sendAnnouncement = async (token, chatId, text2, transport) => {
   const body = new TextEncoder().encode(
     JSON.stringify({ chat_id: chatId, text: text2, disable_web_page_preview: true })
@@ -80277,9 +80288,11 @@ var ACTIONS = [
   // it, and the sandbox refuses the shell's write to the submissions folder.
   { id: "scans.assign", level: "word", enforced: "sandbox", title: "Say which student a scanned paper is", cli: { command: ["scans", "assign"] } },
   {
+    // Sent as `publish telegram … --confirm`, which the CLI holds (POL-3): by
+    // the harness under a standing order (POL-6, orders.ts), else on a card.
     id: "reminder.deadline",
     level: "word",
-    enforced: "prompt",
+    enforced: "press",
     title: "Remind students of a deadline in Telegram (or by a standing order, POL-6)",
     trigger: { on: { before: "deadline", hours: [48, 24] }, then: "prepares" }
   },
@@ -80325,21 +80338,22 @@ var ACTIONS = [
     level: "report",
     enforced: "prompt",
     title: "Draft a session's material when it has none",
-    trigger: { on: { before: "session", days: 7 }, then: "does" }
+    // Decided 2026-12-19: a trigger proposes; the professor starts the work.
+    trigger: { on: { before: "session", days: 7 }, then: "prepares" }
   },
   {
     id: "assessment.draft",
     level: "report",
     enforced: "prompt",
     title: "Draft an assessment's questions when it has none",
-    trigger: { on: { before: "assessment", days: 14 }, then: "does" }
+    trigger: { on: { before: "assessment", days: 14 }, then: "prepares" }
   },
   {
     id: "submissions.pull",
     level: "silent",
     enforced: "prompt",
     title: "Pull the submitted work after a deadline",
-    trigger: { on: { after: "deadline" }, then: "does" }
+    trigger: { on: { after: "deadline" }, then: "prepares" }
   },
   {
     id: "marks.suggest",
@@ -80363,7 +80377,7 @@ var ACTIONS = [
     level: "report",
     enforced: "prompt",
     title: "Draw who defends a homework, with the seed recorded",
-    trigger: { on: { after: "homework.closes" }, then: "does" }
+    trigger: { on: { after: "homework.closes" }, then: "prepares" }
   },
   // ------------------------------------------------------------ reading and previewing
   { id: "course.read", level: "silent", enforced: "none", title: "Read the course, its records and pseudonyms", mcp: READ_TOOLS.map((tool) => ({ tool })) },
@@ -80597,6 +80611,7 @@ var covers2 = (grant, argv, root2) => {
   if (!action) return { ok: false, why: "the command is none the policy names" };
   if (!sameRoot2(grant.root, root2)) return { ok: false, why: "the grant is for another course workspace" };
   if (argv.includes("-")) return { ok: false, why: "it reads its payload from stdin, which the professor has not seen" };
+  if (argv.includes("--delete")) return { ok: false, why: "a deletion is not what the professor ordered" };
   const ordered = grant.actions.filter((entry2) => entry2.id === action.id);
   const sub = action.chat?.subs ? positionalOf(argv)[action.cli?.command.length ?? 1] : null;
   const ids = argv.filter((word) => ID_ARG.test(word) && !grant.runs.includes(word));
@@ -80927,6 +80942,7 @@ var HELP = `ainar \u2014 the AINAR course model CLI
 
   publish page RUN [--out DIR] [--template T] [--structure S]
   publish telegram RUN --message TEXT | --message-file PATH [--chat-id C] [--edit]
+  publish telegram RUN --delete MESSAGE_ID     take one of the bot's posts back
   publish homework ASSESSMENT --run RUN [--repo owner/name] [--private]
   publish canvas ASSESSMENT --run RUN [--group G] [--overwrite-drift]
   publish update RUN                       everywhere it has already gone
@@ -82074,6 +82090,27 @@ ${produced.length} capability state(s) derived.`);
       const run3 = runById(bundle).get(runId);
       const courseId = bundle.course.course_id;
       const courseDir = join54(root, "courses", courseId);
+      if (target === "telegram" && flag("delete") !== void 0) {
+        const messageId = String(flag("delete") ?? "");
+        if (!/^\d+$/.test(messageId)) {
+          console.error(`--delete takes a message id, a number; ${messageId || "nothing"} is not one`);
+          process.exit(1);
+        }
+        const registry = loadRegistry(flag("connections"));
+        const connection = findConnection(registry, { name: flag("connection"), type: "telegram" });
+        const channel = flag("chat-id") ?? run3?.extensions?.telegram?.chat_id ?? connection?.chatId ?? "";
+        if (!connection || !tokenPresent(connection) || !channel) {
+          console.error(!connection ? explainMissing(registry, "telegram") : !channel ? "no channel for this run" : `${connection.tokenEnv} holds nothing`);
+          process.exit(1);
+        }
+        if (!confirm) {
+          out(`Would delete message ${messageId} from ${channel}. Nothing was deleted. Run it again with --confirm.`);
+          break;
+        }
+        await deleteAnnouncement(tokenFor(connection), channel, messageId, new FetchTransport());
+        out(`deleted message ${messageId} from ${channel}`);
+        break;
+      }
       const left = target === "page" || target === "update" ? unpublishedDrafts(bundle, runId) : [];
       const actions = [];
       const refusals = [];

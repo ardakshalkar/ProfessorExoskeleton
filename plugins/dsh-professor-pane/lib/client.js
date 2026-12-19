@@ -853,6 +853,15 @@ a.pp-nav-row,a.pp-nav-icon{text-decoration:none;color:inherit;cursor:pointer}
 .pp-wdate{font:inherit;font-size:11px;padding:2px 4px;border-radius:6px;color:inherit;
   background:var(--dsw-alias-bg-l1,#fff);border:1px solid var(--dsw-alias-border-l2,#e3e3e6)}
 .pp-wlater .pp-wmain{opacity:.7}
+/* Today's assistant bands: Proposed, What I did, Standing orders (E46). */
+.pp-arow{padding:8px 10px 8px 12px}
+.pp-atext b{white-space:normal}
+.pp-atext span{white-space:pre-wrap;overflow-wrap:anywhere}
+.pp-aundone .pp-atext{opacity:.6}
+.pp-aorder{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2,#e3e3e6)}
+.pp-atemplate{font:inherit;font-size:12.5px;padding:6px 8px;border-radius:8px;resize:vertical;color:inherit;
+  background:var(--dsw-alias-bg-l1,#fff);border:1px solid var(--dsw-alias-border-l2,#e3e3e6)}
+.pp-acheck{display:inline-flex;align-items:center;gap:4px}
 .pp-wiring-waiting{color:#a5561f;font-weight:600}
 .pp-stiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px}
 .pp-stile{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;
@@ -13882,6 +13891,177 @@ function SyncView(props) {
   );
 }
 
+// client/assistant-today.js
+var when3 = (iso) => {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? "" : at.toLocaleString(void 0, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+};
+function Band(props) {
+  return h(
+    "section",
+    { className: "pp-tband" },
+    h("h3", null, props.title, props.count ? h("span", { className: "pp-tcount" }, props.count) : null),
+    props.children
+  );
+}
+function OrderForm(props) {
+  const reminder = props.reminder;
+  const [template, setTemplate] = React.useState(reminder.default_template);
+  const [hours, setHours] = React.useState(reminder.hours.slice());
+  const [until, setUntil] = React.useState(reminder.run_ends || "");
+  const toggle = (hour) => setHours(hours.includes(hour) ? hours.filter((h0) => h0 !== hour) : hours.concat([hour]));
+  return h(
+    "div",
+    { className: "pp-aorder" },
+    h(
+      "p",
+      { className: "pp-as" },
+      "While this stands, the harness sends each reminder itself, from this text, with no model writing it. Fields: " + reminder.fields.map((field) => "{" + field + "}").join(", ") + ". Each one sent is listed under What I did, with Undo."
+    ),
+    h("textarea", { className: "pp-atemplate", rows: 3, value: template, onChange: (event) => setTemplate(event.target.value) }),
+    h(
+      "div",
+      { className: "pp-dacts" },
+      reminder.hours.map(
+        (hour) => h(
+          "label",
+          { key: hour, className: "pp-acheck" },
+          h("input", { type: "checkbox", checked: hours.includes(hour), onChange: () => toggle(hour) }),
+          hour + " h before"
+        )
+      ),
+      h("label", { className: "pp-acheck" }, "until ", h("input", { type: "date", className: "pp-wdate", value: until, onChange: (event) => setUntil(event.target.value) }))
+    ),
+    h(
+      "div",
+      { className: "pp-dacts" },
+      h("button", { type: "button", className: "pp-primary", disabled: props.busy || !template.trim() || !hours.length, onClick: () => props.onGive({ template, hours, until }) }, "Give the order"),
+      h("button", { type: "button", className: "pp-segbtn", onClick: props.onCancel }, "Cancel")
+    )
+  );
+}
+function AssistantBands(props) {
+  const [doc, setDoc] = React.useState(null);
+  const [tick, setTick] = React.useState(0);
+  const [busy, setBusy] = React.useState(null);
+  const [said, setSaid] = React.useState(null);
+  const [ordering, setOrdering] = React.useState(false);
+  const run2 = "?run=" + encodeURIComponent(props.runId || "");
+  React.useEffect(() => {
+    let live = true;
+    fetch(scoped(BASE + "/api/today/assistant" + run2 + "&r=" + props.revision + "." + tick, props.sessionId), { headers: { accept: "application/json" } }).then((response) => response.json()).then((value) => live && setDoc(value)).catch((error) => live && setDoc({ error: String(error) }));
+    return () => {
+      live = false;
+    };
+  }, [props.runId, props.sessionId, props.revision, tick]);
+  if (!doc) return null;
+  if (doc.error) return h("p", { className: "pp-saveerr" }, doc.error);
+  const press3 = (path, body, key) => {
+    setBusy(key);
+    return pressWork(
+      scoped(BASE + path + run2, props.sessionId),
+      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+      props.sessionId
+    ).catch((error) => ({ error: String(error) })).then((answer) => {
+      setBusy(null);
+      setSaid(answer.error ? { error: true, text: answer.error } : answer.output ? { text: answer.output.split("\n").slice(-3).join(" ") } : null);
+      setTick((value) => value + 1);
+      return answer;
+    });
+  };
+  const order = doc.orders[0] || null;
+  return h(
+    React.Fragment,
+    null,
+    said ? h("p", { className: said.error ? "pp-saveerr" : "pp-as" }, said.text) : null,
+    doc.proposals.length ? h(
+      Band,
+      { title: "Proposed", count: doc.proposals.length },
+      h(
+        "div",
+        { className: "pp-trows" },
+        doc.proposals.map(
+          (item) => h(
+            "div",
+            { key: item.key, className: "pp-wrow pp-arow" },
+            h(
+              "div",
+              { className: "pp-trowtext pp-atext" },
+              h("b", null, item.title),
+              h("span", null, item.kind === "reminder" ? "«" + item.text + "»" : item.detail)
+            ),
+            item.kind === "reminder" ? item.by_order ? h("span", { className: "pp-ttag", title: "Your standing order sends it within minutes." }, "by your order") : h("button", { type: "button", className: "pp-segbtn", disabled: busy === item.key, onClick: () => press3("/api/today/send-reminder", { key: item.key }, item.key) }, busy === item.key ? "Sending…" : "Send") : h(
+              "button",
+              {
+                type: "button",
+                className: "pp-segbtn",
+                title: "Put the request into the chat field, to send or change.",
+                onClick: () => {
+                  props.onFill(item.prompt);
+                  press3("/api/today/dismiss", { key: item.key }, item.key);
+                }
+              },
+              "Prepare"
+            ),
+            h("button", { type: "button", className: "pp-close", "aria-label": "Dismiss", title: "Dismiss", onClick: () => press3("/api/today/dismiss", { key: item.key }, item.key) }, "×")
+          )
+        )
+      )
+    ) : null,
+    doc.did.length ? h(
+      Band,
+      { title: "What I did" },
+      h(
+        "div",
+        { className: "pp-trows" },
+        doc.did.map(
+          (line) => h(
+            "div",
+            { key: line.id, className: "pp-wrow pp-arow" + (line.undone && line.undone.ok ? " pp-aundone" : "") },
+            h(
+              "div",
+              { className: "pp-trowtext pp-atext" },
+              h("b", null, line.title),
+              h("span", null, when3(line.at) + (line.by && line.by.order ? " · by your standing order" : "") + (line.detail ? " · " + line.detail : "")),
+              line.undone ? h("span", { className: line.undone.ok ? "" : "pp-saveerr" }, (line.undone.ok ? "Undone " : "Undo failed ") + when3(line.undone.at) + ": " + line.undone.output) : null
+            ),
+            line.undo && !(line.undone && line.undone.ok) ? h("button", { type: "button", className: "pp-segbtn", disabled: busy === line.id, onClick: () => press3("/api/did/undo", { id: line.id }, line.id) }, busy === line.id ? "…" : line.undo.label) : !line.undo ? h("span", { className: "pp-ttag", title: line.no_undo || "" }, "no undo") : null
+          )
+        )
+      )
+    ) : null,
+    h(
+      Band,
+      { title: "Standing orders" },
+      order ? h(
+        "div",
+        { className: "pp-trows" },
+        h(
+          "div",
+          { className: "pp-wrow pp-arow" },
+          h(
+            "div",
+            { className: "pp-trowtext pp-atext" },
+            h("b", null, "Remind students of deadlines, " + order.hours.map((hour) => hour + " h").join(" and ") + " before"),
+            h("span", null, "«" + order.template + "» · until " + order.until + " · given " + when3(order.given_at))
+          ),
+          h("button", { type: "button", className: "pp-segbtn", disabled: busy === order.id, onClick: () => press3("/api/orders/revoke", { id: order.id }, order.id) }, "Revoke")
+        )
+      ) : ordering ? h(OrderForm, {
+        reminder: doc.reminder,
+        busy: busy === "order",
+        onCancel: () => setOrdering(false),
+        onGive: (body) => press3("/api/orders/give", body, "order").then((answer) => !answer.error && setOrdering(false))
+      }) : h(
+        "div",
+        { className: "pp-dacts" },
+        h("span", { className: "pp-as" }, "No standing order. Each reminder comes to you to send."),
+        h("button", { type: "button", className: "pp-segbtn", onClick: () => setOrdering(true) }, "Remind students of deadlines yourself…")
+      )
+    )
+  );
+}
+
 // client/today.js
 var plural8 = (n, one, many) => n + " " + (n === 1 ? one : many);
 var MONTHS2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -13910,7 +14090,7 @@ function useToday(runId, sessionId, revision, phase) {
   }, [runId, sessionId, revision, phase]);
   return state;
 }
-function Band(props) {
+function Band2(props) {
   return h(
     "section",
     { className: "pp-tband" },
@@ -13937,7 +14117,7 @@ function PhaseList(props) {
     else if (item.do.open) props.onOpen(item.do.open);
   };
   return h(
-    Band,
+    Band2,
     { title: "Now" },
     h(
       "div",
@@ -13979,7 +14159,7 @@ function Now(props) {
   if (now.checklist && now.checklist.length) return h(PhaseList, props);
   const week = now.week;
   return h(
-    Band,
+    Band2,
     { title: "Now" },
     h(
       "div",
@@ -14028,7 +14208,7 @@ function Now(props) {
 function Waiting(props) {
   const items = props.items;
   return h(
-    Band,
+    Band2,
     { title: "Waiting on you", count: items.length || null },
     items.length ? h(
       "div",
@@ -14181,7 +14361,7 @@ function WaitingPlace(props) {
     ) : null,
     failed ? h("p", { className: "pp-saveerr" }, failed) : null,
     h(
-      Band,
+      Band2,
       { title: "Waiting on you", count: items.length || null },
       items.length ? h(
         "div",
@@ -14190,7 +14370,7 @@ function WaitingPlace(props) {
       ) : h("p", { className: "pp-as" }, kind ? "Nothing of this kind is waiting." : "Nothing is waiting on you.")
     ),
     later.length ? h(
-      Band,
+      Band2,
       { title: "Snoozed" },
       h(
         "div",
@@ -14217,7 +14397,7 @@ function Pulse(props) {
     sub ? h("span", { className: "pp-as" }, sub) : null
   );
   return h(
-    Band,
+    Band2,
     { title: "Pulse" },
     h(
       "div",
@@ -14283,6 +14463,8 @@ function Today(props) {
     h(Now, { now: doc.now, run: doc.run, onOpen: props.onOpen, onFill: props.onFill || (() => {
     }) }),
     h(Waiting, { items: doc.waiting, snoozed: doc.snoozed || [], onOpen: props.onOpen, onOpenWaiting: () => props.onOpen({ view: "tasks", sub: "waiting" }) }),
+    h(AssistantBands, { runId: props.runId, sessionId: props.sessionId, revision: props.revision, onFill: props.onFill || (() => {
+    }) }),
     h(Pulse, { pulse: doc.pulse, onOpen: props.onOpen })
   );
 }

@@ -818,6 +818,15 @@ a.pp-nav-row,a.pp-nav-icon{text-decoration:none;color:inherit;cursor:pointer}
 .pp-wdate{font:inherit;font-size:11px;padding:2px 4px;border-radius:6px;color:inherit;
   background:var(--dsw-alias-bg-l1,#fff);border:1px solid var(--dsw-alias-border-l2,#e3e3e6)}
 .pp-wlater .pp-wmain{opacity:.7}
+/* Today's assistant bands: Proposed, What I did, Standing orders (E46). */
+.pp-arow{padding:8px 10px 8px 12px}
+.pp-atext b{white-space:normal}
+.pp-atext span{white-space:pre-wrap;overflow-wrap:anywhere}
+.pp-aundone .pp-atext{opacity:.6}
+.pp-aorder{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2,#e3e3e6)}
+.pp-atemplate{font:inherit;font-size:12.5px;padding:6px 8px;border-radius:8px;resize:vertical;color:inherit;
+  background:var(--dsw-alias-bg-l1,#fff);border:1px solid var(--dsw-alias-border-l2,#e3e3e6)}
+.pp-acheck{display:inline-flex;align-items:center;gap:4px}
 .pp-wiring-waiting{color:#a5561f;font-weight:600}
 .pp-stiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr));gap:8px}
 .pp-stile{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;

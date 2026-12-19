@@ -3265,13 +3265,46 @@ is worth building.
         POL-3 brought the prompt-held ones in.
       - Not stopped: the shell can name another session of the same course
         in `DSH_SESSION_ID` and use its grant for the turn it lasts.
-- [ ] **POL-6** Standing orders: "remind about deadlines yourself", "fix typos
+- [x] **POL-6** Standing orders: "remind about deadlines yourself", "fix typos
       in accepted slides yourself". Each is kept in `~/.ainar` with its date,
       its scope (action id and which records) and who gave it, listed in the
       pane, revoked in a word, and checked like a grant. `M` · depends: POL-5
-- [ ] **POL-7** "What I did" on Today. Every level-1 action is a line with
+      Done 2026-12-19, for reminders (`ainar-node/src/orders.ts`):
+      - Decided: an order is given only by a press in the pane (Today ·
+        Standing orders), never by a phrase in chat. It carries the
+        professor's template ({title}, {due}, {hours}, {course}), which offsets
+        (48 h, 24 h) it covers, and its last day (the run's end by default).
+        One order stands per run; a new one replaces the old. Revoked there.
+      - Kept in `~/.ainar/orders/orders.json`, written only by the harness.
+        Not signed: the press key dies with its process, and an order must
+        outlive a restart. The CLI never reads it. The harness checks the
+        order, then spawns `publish telegram … --confirm` with a press of its
+        own.
+      - Not stopped: in Claude Code the assistant's shell can write
+        `~/.ainar`, and a DSH harness on the same machine would honour an
+        order it wrote. POL-13's.
+      - Not done: "fix typos in accepted slides yourself" (needs POL-8's
+        proposals), or any other orderable action. `ORDERABLE` lists one.
+- [x] **POL-7** "What I did" on Today. Every level-1 action is a line with
       Undo: a git revert of the course commit, or the ledger's inverse. Without
       it, level 1 is silent. `M` · depends: POL-1
+      Done 2026-12-19 for what the harness does itself (`ainar-node/src/did.ts`,
+      `~/.ainar/did/<run>.jsonl`, Today · What I did):
+      - A reminder sent under a standing order is a line with Undo:
+        `publish telegram RUN --delete ID --confirm` (new), run as a press.
+        Telegram's own answer is kept; an Undo that failed leaves the line
+        undoable and says why. A chat grant never covers `--delete`.
+        Undo is rebuilt from the message id alone (`undoArgv`), never run
+        from the file's argv, which Claude Code's shell could forge. Telegram
+        deletes a bot's message only within 48 hours of sending; later, Undo
+        fails and says so.
+      - Undo is offered only where a real inverse exists; otherwise the line
+        says why not.
+      - Not yet lines: the assistant's own level-1 actions. Its drafts are
+        already in Waiting as drafts; committing them (POL-11) and adding
+        students on a roster sync (POL-12) are not built, and each should
+        write a line here when it is (the harness can note one from an
+        `ainar-did:` line, as it notes `ainar-word-used:`).
 - [ ] **POL-8** Proposals beside the accepted. A proposed revision of an
       accepted record (an assignment, a question, a slide's text, a deadline,
       a weight) is kept as a draft version beside it, with why and what
@@ -3289,6 +3322,31 @@ is worth building.
         order);
       - a proposed change when a question misleads the class.
       One item per trigger when started. `L` · depends: POL-1, POL-7, POL-8, E32
+      Done 2026-12-19, five of the six (`ainar-node/src/triggers.ts`,
+      `plugins/dsh-professor-pane/server/scheduler.js`):
+      - Decided: a trigger that needs the assistant only proposes — a line in
+        Today (Proposed: Prepare puts the prompt in the chat field, × dismisses)
+        and a Telegram message whose "Подготовить" puts it into the course's
+        open session as a harness-made message (never read as the professor's
+        word, POL-5). Nothing opens a session by itself.
+      - Reminders at 48 h and 24 h, of accepted assessments only: sent under a
+        standing order (POL-6), otherwise a Telegram card and Today's Send.
+      - After hand-ins close (`closes_at`, else `due_at`): pull and suggest
+        marks (`/grade-batch`). For homework, also the defence sample. A
+        quiz/exam/homework with no questions 14 days before it opens
+        (`/design-assessment`). A week with meetings and no slides 7 days
+        before it starts (`/make-materials`).
+      - Each trigger stands in a window, so a harness that was off catches
+        up without sending anything stale: the 48 h reminder's window ends
+        where the 24 h one's begins, and nothing is sent after the deadline.
+        Times in the run's timezone.
+      - Dependencies relaxed: the scheduler is the harness itself, a timer
+        every 5 minutes while it runs (BGS-1 still undecided, E32 not built),
+        and the "question misleads the class" trigger, which needs POL-8,
+        was not chosen. Not a job kind on E34's queue: what it spawns is a
+        send, which SEND_KINDS keeps off the queue anyway.
+      - `PROFESSOR_PANE_SCHEDULE=0` turns it off. An edit to scheduler.js or
+        index.js takes a harness restart.
 - [x] **POL-10** Derived records (evidence, concept and capability states) are
       written accepted, at level 0. They follow from accepted decisions, and
       today they collect as unreviewed "accepted". `S` · depends: —
@@ -3426,9 +3484,9 @@ SMP-4 (what a defence changes).
    falsifiable.
 5. **MCP-1.** A half-day spike that may end the skills hand-sync.
 
-**The proactive assistant (E46):** POL-1, POL-2, POL-3, POL-4, POL-5 and POL-10 are done, and POL-16 is decided (2026-12-18): the pane and
+**The proactive assistant (E46):** POL-1, POL-2, POL-3, POL-4, POL-5, POL-6, POL-7, POL-9 and POL-10 are done, and POL-16 is decided (2026-12-18): the pane and
 the chat only. POL-5 is done for DSH (Claude Code waits on POL-13). POL-3 is done (2026-12-19): every word-level command is held by the CLI.
-POL-7 comes before any trigger in POL-9.
+POL-6, POL-7 and POL-9 are done (2026-12-19). Next: POL-8 (proposals beside the accepted), then POL-11 and POL-12, which add lines to What I did.
 
 **Then:** SMP-1 → SMP-3 before the next homework with a defence; KT-1 as a
 research note in a quiet week; and the larger bet UI-2 → UI-3 → UI-7 → UI-8,

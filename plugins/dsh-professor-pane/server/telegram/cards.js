@@ -150,16 +150,22 @@ export const createCards = (deps) => {
     }
     const fresh = await plan(card.argv, card.root);
     if (sha(JSON.stringify([card.argv, fresh])) !== card.digest) {
-      const again = await make(chatId, { argv: card.argv, root: card.root, sessionId: card.sessionId, label: card.label, title: card.title });
+      const again = await make(chatId, { argv: card.argv, root: card.root, sessionId: card.sessionId, label: card.label, title: card.title, onDone: card.onDone, stillWanted: card.stillWanted });
       await send(chatId, again, "⚠ План изменился с тех пор, как я спросил. Ничего не выполнено. Новый план:");
       return true;
     }
+    if (card.stillWanted && !card.stillWanted()) {
+      await api.send(chatId, `Уже сделано другим путём (из панели). Ничего не выполнено: ${card.title}`);
+      return true;
+    }
     const result = await run(card.argv, card.root, { press: true });
+    // The schedule's card (a reminder) notes that it went (scheduler.js).
+    if (card.onDone) await Promise.resolve(card.onDone(result)).catch(() => {});
     const output = (result.output || "").slice(-1500);
     await api.send(chatId, `${result.ok ? "✅ Выполнено" : "❌ Не получилось"}: ${card.title}\n\n${output}`);
     await tell(card.sessionId, `[Профессор подтвердил в Telegram: ${line}]\n${result.ok ? "Выполнено." : "Не получилось."}\n${output}`);
     return true;
   };
 
-  return { fromResult, onTap, cards };
+  return { fromResult, onTap, cards, make, send };
 };

@@ -366,6 +366,29 @@ export const editAnnouncement = async (
   );
 };
 
+/**
+ * Delete a message the bot sent to the channel: "What I did"'s Undo for a
+ * reminder (POL-7). Telegram's answer is passed on as it is — a bot may not
+ * be able to delete an older post, and saying "deleted" when it was not
+ * would be the one lie Undo must never tell.
+ */
+export const deleteAnnouncement = async (
+  token: string,
+  chatId: string,
+  messageId: string,
+  transport: Transport,
+): Promise<void> => {
+  const body = new TextEncoder().encode(JSON.stringify({ chat_id: chatId, message_id: Number(messageId) }));
+  const response = await transport.request("POST", `https://api.telegram.org/bot${token}/deleteMessage`, {
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body,
+  });
+  const payload = json(response) ?? {};
+  if (payload.ok !== true) {
+    throw new TransportError(`Telegram would not delete message ${messageId}: ${payload.description ?? response.status}`);
+  }
+};
+
 /** Send one plain-text message. The only thing in this file that reaches a student. */
 export const sendAnnouncement = async (
   token: string,

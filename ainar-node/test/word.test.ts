@@ -115,6 +115,12 @@ test("a grant covers its action, its choice and its records — no more", () => 
   assert.equal(covers(grant, ["publish", "canvas", "ASSESSMENT-03", "--run", RUN, "--confirm"], resolve("/courses/other")).ok, false, "another workspace");
 });
 
+test("ordering an announcement does not cover taking one down (POL-7's Undo is a press)", () => {
+  const grant = { v: 1 as const, session: "s", root: ROOT, message: "m", text: "", at: 0, expires: Infinity, runs: [RUN], actions: readWord("Опубликуй объявление в телеграм.", INDEX) };
+  assert.equal(covers(grant, ["publish", "telegram", RUN, "--message", "Привет", "--confirm"], ROOT).ok, true);
+  assert.equal(covers(grant, ["publish", "telegram", RUN, "--delete", "42", "--confirm"], ROOT).ok, false);
+});
+
 test("a sync ordered in chat does not cover a push, which the shell could type itself", () => {
   const grant = { v: 1 as const, session: "s", root: ROOT, message: "m", text: "", at: 0, expires: Infinity, runs: [RUN], actions: readWord("синхронизируй", INDEX) };
   assert.equal(covers(grant, ["lms", "push", RUN, "--assessment", "ASSESSMENT-03", "--target", "canvas-api", "--confirm"], ROOT).ok, false);

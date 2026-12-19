@@ -138,5 +138,9 @@ export const startTelegram = (deps) => {
       if (!control || !owner.read()) return;
       control.onSessionEvent(session, event).catch((error) => say(`telegram: ${String(error?.message ?? error)}`));
     },
+    // The schedule's half (POL-9, server/scheduler.js): nothing, when no account is linked.
+    notify: (text) => (control && owner.read() ? control.notify(text) : Promise.resolve()),
+    offerCommand: (offer) => (control && owner.read() ? control.offerCommand(offer) : Promise.resolve()),
+    offerPrompt: (offer) => (control && owner.read() ? control.offerPrompt(offer) : Promise.resolve()),
   };
 };
