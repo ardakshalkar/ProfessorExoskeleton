@@ -34,12 +34,10 @@ const plain = (extra: Record<string, string> = {}): NodeJS.ProcessEnv => {
   return { ...env, ...extra };
 };
 
-const positional = (argv: string[]): string[] => argv.filter((word, at) => !word.startsWith("--") && !(argv[at - 1] ?? "").startsWith("--"));
-
 test("the commands that decide, hold, curve or send a grade are named; the rest are not", () => {
   const named = (line: string) => {
     const argv = line.split(" ");
-    return decidesOrSends(positional(argv), argv);
+    return decidesOrSends(argv);
   };
   assert.equal(named(`grade decide ${RUN} --assessment A`), "grade decide");
   assert.equal(named(`defence mark ${RUN} --assessment A --student S --criterion CRIT-1 --outcome partly`), "defence mark --criterion");

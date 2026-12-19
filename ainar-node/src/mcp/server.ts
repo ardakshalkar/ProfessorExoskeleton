@@ -10,6 +10,7 @@ import {
 import { TOOLS, callTool } from "../tools/index.ts";
 import type { TelegramPublisher } from "../integrations/telegram.ts";
 import { TELEGRAM_TOOL, callTelegramTool } from "./telegram-tool.ts";
+import { actionForMcp, mayRun } from "../policy.ts";
 import { BY_TOOL, BY_URI, WIDGETS } from "../tools/widgets.ts";
 import type { Workspace } from "../workspace.ts";
 import type { AuthInfo } from "@modelcontextprotocol/sdk/server/auth/types.js";
@@ -70,6 +71,14 @@ export const createAinarMcpServer = (
 
   server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
     const args = (request.params.arguments ?? {}) as Record<string, unknown>;
+    // POL-1: every call asks the policy first. A tool it does not name is
+    // refused, so a tool added later is placed in policy.ts before it runs.
+    // No MCP call carries the professor's press.
+    const action = actionForMcp(request.params.name, args);
+    const verdict = action
+      ? mayRun(action, null)
+      : { ok: false as const, why: `${request.params.name} is not in the assistant's policy (ainar-node/src/policy.ts)` };
+    if (!verdict.ok) return { content: [{ type: "text" as const, text: `Not run: ${verdict.why}.` }], isError: true };
     if (request.params.name === TELEGRAM_TOOL.name && integrations.telegram) {
       return callTelegramTool(integrations.telegram, extra.authInfo, args);
     }

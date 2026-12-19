@@ -34,7 +34,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync,
 import { userInfo } from "node:os";
 import { join, relative, resolve, isAbsolute } from "node:path";
 
-import { actionForCli, cliLabel } from "./policy.ts";
+import { actionForArgv, cliLabel, mayRun } from "./policy.ts";
 
 /**
  * Set by an assistant's shell on every command it runs. One name per harness;
@@ -86,9 +86,10 @@ export const pressDir = (): string => ainarFolder("AINAR_PRESS_DIR", "press");
  * where they are the `word` actions with `enforced: "press"`. The name it
  * returns is what the refusal says.
  */
-export const decidesOrSends = (positional: string[], args: string[]): string | null => {
-  const action = actionForCli(positional, args);
-  return action && action.level === "word" && action.enforced === "press" ? cliLabel(action) : null;
+export const decidesOrSends = (argv: readonly string[]): string | null => {
+  const action = actionForArgv(argv);
+  // Asked as if nothing carried the word: what it would refuse is what needs a press.
+  return action && action.level === "word" && !mayRun(action, null).ok ? cliLabel(action) : null;
 };
 
 const sha256 = (text: string): string => createHash("sha256").update(text).digest("hex");

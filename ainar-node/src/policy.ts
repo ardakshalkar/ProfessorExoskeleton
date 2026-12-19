@@ -4,6 +4,10 @@
  * professor; this is the part of it the harness checks, as data. Changing a
  * level is changing a line here.
  *
+ * It is TypeScript rather than the `policy.yaml` the matrix first named, on
+ * purpose: the CLI is what reads it, and a file an agent can edit should not
+ * be what decides what that agent may do.
+ *
  * Levels:
  *
  *   silent   the assistant does it and notes it
@@ -20,17 +24,64 @@
  *            POL-5 checks it, and POL-3 then moves these to `press`.
  *   sandbox  the operating system's sandbox (DSH) refuses; Claude Code has none
  *            until POL-13
+ *   none     nothing needs holding: reading, previewing
  *
  * Since POL-16 (2026-12-18) the professor's own terminal is not a way to give
  * the word. Only the pane and the chat are.
  *
- * Only the actions the harness can name are here. Most of the matrix's
- * level-0 and level-1 actions are what the skills already do, and need no
- * entry until something checks them.
+ * Every surface asks the same question, `mayRun`, of the action a request is:
+ *
+ *   the CLI            `actionForArgv` on its own command line (press.ts)
+ *   the MCP server     `actionForMcp` on each tool call; a tool the policy
+ *                      does not name is refused (mcp/server.ts)
+ *   the pane           `actionForArgv` on each `ainar` it spawns, which it
+ *                      signs as the professor's press (server/actions.js)
+ *   Telegram cards     `actionForArgv` on a refused command (telegram/cards.js)
+ *
+ * `trigger` is when the assistant takes an action up unasked: the matrix's
+ * "Сам, когда" column. POL-9 runs them as jobs; here they are only named.
+ * A trigger on a `word` action prepares (a draft, a card) and never does: the
+ * word is still the professor's.
  */
 
+import { positionalOf } from "./argv.ts";
+
 export type Level = "silent" | "report" | "word" | "never";
-export type Enforced = "press" | "prompt" | "sandbox";
+export type Enforced = "press" | "prompt" | "sandbox" | "none";
+
+/** What starts a trigger. A closed list, so POL-9 can schedule each one. */
+export type Trigger =
+  /** `days` or `hours` before a course event. */
+  | { before: "session" | "assessment" | "deadline" | "homework.opens"; days?: number; hours?: readonly number[] }
+  /** When something has happened. */
+  | {
+      after:
+        | "deadline"
+        | "homework.closes"
+        | "answers.read"
+        | "grade.accepted"
+        | "class.misled"
+        | "accepted.changed"
+        | "defence.sampled"
+        | "scans.arrived";
+    }
+  /** On the harness's schedule (E32). */
+  | { schedule: "sync" | "digest" }
+  /** At the end of the assistant's session. */
+  | { end: "session" };
+
+export const TRIGGER_EVENTS = {
+  before: ["session", "assessment", "deadline", "homework.opens"],
+  after: ["deadline", "homework.closes", "answers.read", "grade.accepted", "class.misled", "accepted.changed", "defence.sampled", "scans.arrived"],
+  schedule: ["sync", "digest"],
+  end: ["session"],
+} as const;
+
+/** One MCP tool call that is this action: the tool, and argument values that must all match. */
+export interface McpCall {
+  tool: string;
+  args?: Readonly<Record<string, unknown>>;
+}
 
 export interface Action {
   id: string;
@@ -44,7 +95,35 @@ export interface Action {
    * `--confirm` is not a send).
    */
   cli?: { command: readonly string[]; flags?: readonly string[] };
+  /** The MCP tool calls that are this action. */
+  mcp?: readonly McpCall[];
+  /**
+   * When the assistant takes it up unasked, and what it does then: `does` the
+   * action, or `prepares` it for the professor's word. A `word` action only
+   * ever prepares.
+   */
+  trigger?: { on: Trigger; then: "does" | "prepares" };
 }
+
+/** The course model's read tools (tools/index.ts): reading is the assistant's own. */
+const READ_TOOLS = [
+  "list_courses",
+  "course_context",
+  "course_outline",
+  "validate_course",
+  "assessment_rubric",
+  "pending_judgements",
+  "gradebook",
+  "assessment_blueprint",
+  "student",
+  "class_progress",
+  "action_inbox",
+  "calibration",
+  "syllabus",
+  "alignment_report",
+  "model_schema",
+  "course_stats",
+] as const;
 
 export const ACTIONS: readonly Action[] = [
   // ------------------------------------------------------------ grades: the pane's press
@@ -72,13 +151,22 @@ export const ACTIONS: readonly Action[] = [
 
   // ------------------------------------------------------------ the word, from chat until POL-5
   { id: "rubric.accept", level: "word", enforced: "prompt", title: "Accept a rubric", cli: { command: ["grade", "accept-rubric"] } },
-  { id: "publish", level: "word", enforced: "prompt", title: "Publish to students (page, Telegram, homework, Canvas)", cli: { command: ["publish"], flags: ["--confirm"] } },
+  {
+    id: "publish",
+    level: "word",
+    enforced: "prompt",
+    title: "Publish to students (page, Telegram, homework, Canvas)",
+    cli: { command: ["publish"], flags: ["--confirm"] },
+    mcp: [{ tool: "publish_telegram", args: { confirm: true } }],
+    trigger: { on: { after: "accepted.changed" }, then: "prepares" },
+  },
   {
     id: "homework.publish",
     level: "word",
     enforced: "prompt",
     title: "Create and push a homework repository",
     cli: { command: ["homework", "publish"], flags: ["--confirm"] },
+    trigger: { on: { before: "homework.opens", days: 3 }, then: "prepares" },
   },
   {
     id: "lms.assignment_push",
@@ -86,6 +174,7 @@ export const ACTIONS: readonly Action[] = [
     enforced: "prompt",
     title: "Create or update an assignment in Canvas",
     cli: { command: ["lms", "assignment-push"], flags: ["--confirm"] },
+    trigger: { on: { after: "accepted.changed" }, then: "prepares" },
   },
   {
     id: "defence.batch_transcribe",
@@ -95,13 +184,110 @@ export const ACTIONS: readonly Action[] = [
     cli: { command: ["defence", "batch"], flags: ["--confirm"] },
   },
   { id: "roster.remove", level: "word", enforced: "prompt", title: "Take a student off the roster" },
+  // Who a scanned paper is: the pane's Scans tab. `scan_pile` does not offer
+  // it, and the sandbox refuses the shell's write to the submissions folder.
+  { id: "scans.assign", level: "word", enforced: "sandbox", title: "Say which student a scanned paper is", cli: { command: ["scans", "assign"] } },
+  {
+    id: "reminder.deadline",
+    level: "word",
+    enforced: "prompt",
+    title: "Remind students of a deadline in Telegram (or by a standing order, POL-6)",
+    trigger: { on: { before: "deadline", hours: [48, 24] }, then: "prepares" },
+  },
+  {
+    id: "defence.invite",
+    level: "word",
+    enforced: "prompt",
+    title: "Invite the sampled students to defend",
+    trigger: { on: { after: "defence.sampled" }, then: "prepares" },
+  },
 
   // ------------------------------------------------------------ the assistant's own, agreed 2026-12-18
-  { id: "roster.add", level: "report", enforced: "prompt", title: "Add new students found by a roster sync" },
-  { id: "course.commit", level: "report", enforced: "prompt", title: "Commit its own drafts to the course's git" },
-  { id: "derived.write", level: "silent", enforced: "prompt", title: "Write evidence and roll-ups from accepted decisions" },
+  {
+    id: "roster.add",
+    level: "report",
+    enforced: "prompt",
+    title: "Add new students found by a roster sync",
+    trigger: { on: { schedule: "sync" }, then: "does" },
+  },
+  {
+    id: "course.commit",
+    level: "report",
+    enforced: "prompt",
+    title: "Commit its own drafts to the course's git",
+    trigger: { on: { end: "session" }, then: "does" },
+  },
+  {
+    id: "derived.write",
+    level: "silent",
+    enforced: "prompt",
+    title: "Write evidence and roll-ups from accepted decisions",
+    trigger: { on: { after: "grade.accepted" }, then: "does" },
+  },
   { id: "draft.write", level: "report", enforced: "prompt", title: "Draft any record it may write, marked approval: draft" },
-  { id: "propose.change", level: "report", enforced: "prompt", title: "Propose a change to anything, beside the original" },
+  {
+    id: "propose.change",
+    level: "report",
+    enforced: "prompt",
+    title: "Propose a change to anything, beside the original",
+    trigger: { on: { after: "class.misled" }, then: "does" },
+  },
+  {
+    id: "materials.draft",
+    level: "report",
+    enforced: "prompt",
+    title: "Draft a session's material when it has none",
+    trigger: { on: { before: "session", days: 7 }, then: "does" },
+  },
+  {
+    id: "assessment.draft",
+    level: "report",
+    enforced: "prompt",
+    title: "Draft an assessment's questions when it has none",
+    trigger: { on: { before: "assessment", days: 14 }, then: "does" },
+  },
+  {
+    id: "submissions.pull",
+    level: "silent",
+    enforced: "prompt",
+    title: "Pull the submitted work after a deadline",
+    trigger: { on: { after: "deadline" }, then: "does" },
+  },
+  {
+    id: "marks.suggest",
+    level: "silent",
+    enforced: "prompt",
+    title: "Suggest marks for the answers read",
+    trigger: { on: { after: "answers.read" }, then: "does" },
+  },
+  {
+    // `scan_pile`'s steps (plugins/dsh-professor-scan-steps); `scans assign`
+    // above is matched first.
+    id: "scans.sort",
+    level: "silent",
+    enforced: "prompt",
+    title: "File, split and name a pile of scanned papers",
+    cli: { command: ["scans"] },
+    trigger: { on: { after: "scans.arrived" }, then: "does" },
+  },
+  {
+    id: "defence.sample",
+    level: "report",
+    enforced: "prompt",
+    title: "Draw who defends a homework, with the seed recorded",
+    trigger: { on: { after: "homework.closes" }, then: "does" },
+  },
+
+  // ------------------------------------------------------------ reading and previewing
+  { id: "course.read", level: "silent", enforced: "none", title: "Read the course, its records and pseudonyms", mcp: READ_TOOLS.map((tool) => ({ tool })) },
+  {
+    id: "telegram.preview",
+    level: "silent",
+    enforced: "none",
+    title: "Preview an announcement and the channel it would go to",
+    // Any call that is not `confirm: true`, which `publish` above matches first.
+    mcp: [{ tool: "publish_telegram" }],
+  },
 
   // ------------------------------------------------------------ never
   { id: "roster.read", level: "never", enforced: "sandbox", title: "Read the roster with names directly" },
@@ -127,6 +313,47 @@ export const actionForCli = (positional: readonly string[], args: readonly strin
   return null;
 };
 
+/** The action an `ainar` argv (what follows the script) is, read as the CLI reads it. */
+export const actionForArgv = (argv: readonly string[]): Action | null => actionForCli(positionalOf(argv), argv);
+
+/**
+ * The action an MCP tool call is, or null when the policy names no such call.
+ * An entry that pins arguments (`confirm: true`) is the call only when every
+ * pinned value is exactly that; the first entry that fits wins, so a narrow
+ * entry comes before the tool's catch-all.
+ */
+export const actionForMcp = (tool: string, args: Readonly<Record<string, unknown>> = {}): Action | null => {
+  for (const action of ACTIONS) {
+    for (const call of action.mcp ?? []) {
+      if (call.tool !== tool) continue;
+      const pinned = Object.entries(call.args ?? {});
+      if (pinned.every(([name, value]) => args[name] === value)) return action;
+    }
+  }
+  return null;
+};
+
 /** The command, as the refusal names it: `grade decide`, `lms push --confirm`. */
 export const cliLabel = (action: Action): string =>
   [...(action.cli?.command ?? [action.id]), ...(action.cli?.flags ?? [])].join(" ");
+
+export type Verdict = { ok: true } | { ok: false; why: string };
+
+/**
+ * Whether an action may run, asked by whoever is about to run it. `via` is
+ * how the professor's word reached it: `press` for a press signed by the
+ * pane (or a Telegram card's tap, which the harness signs the same way),
+ * null when nothing carries it.
+ *
+ * What this refuses is exactly what is held by code today: `never`, and a
+ * `word` action `enforced: "press"` without a press. A `word` action held
+ * only by prompt passes, as it does now; POL-5 and POL-3 tighten that here,
+ * in one place, for every surface at once.
+ */
+export const mayRun = (action: Action, via: "press" | null): Verdict => {
+  if (action.level === "never") return { ok: false, why: `"${action.title}" is never the assistant's, whoever asks` };
+  if (action.level === "word" && action.enforced === "press" && via !== "press") {
+    return { ok: false, why: `"${action.title}" runs only on the professor's word, pressed in the pane` };
+  }
+  return { ok: true };
+};

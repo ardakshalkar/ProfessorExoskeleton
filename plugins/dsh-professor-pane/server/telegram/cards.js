@@ -26,7 +26,7 @@
 
 import { createHash, randomBytes } from "node:crypto";
 
-import { actionForCli } from "@ainar/core/src/policy.ts";
+import { actionForArgv } from "@ainar/core/src/policy.ts";
 import { readWordRequest } from "@ainar/core/src/press.ts";
 
 export const CARD_TTL_MS = 30 * 60_000;
@@ -42,16 +42,6 @@ export const resultText = (value) => {
     if (value.content !== undefined) return resultText(value.content);
   }
   return "";
-};
-
-/** The command's leading words, which the policy matches on. */
-const positionalOf = (argv) => {
-  const words = [];
-  for (const word of argv) {
-    if (word.startsWith("--")) break;
-    words.push(word);
-  }
-  return words;
 };
 
 const flagOf = (argv, name) => {
@@ -129,7 +119,7 @@ export const createCards = (deps) => {
     const key = `${session.id}:${event.data?.message?.content?.[0]?.toolCallId ?? event.seq}`;
     if (seen.has(key)) return;
     seen.add(key);
-    const action = actionForCli(positionalOf(argv), argv);
+    const action = actionForArgv(argv);
     if (!action || action.level !== "word") return;
     const root = rootOf(session.id);
     if (!root) {

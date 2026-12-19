@@ -3121,11 +3121,28 @@ is worth building.
 > The rule of this epic: the freedom can be wide, and every "no" and every
 > "your word" is checked by the harness.
 
-- [ ] **POL-1** The matrix as data: `policy.yaml` in the harness, never in a
+- [x] **POL-1** The matrix as data: `policy.yaml` in the harness, never in a
       course. Each action gets an id, a level and a trigger. The CLI, the MCP
       tools and the pane ask it before acting. Changing a level is changing a
       line. `M` · depends: —
-      Partly done 2026-12-18.
+      Done 2026-12-19.
+      - Triggers are typed data (`trigger: { on, then }`, a closed list of
+        events in `TRIGGER_EVENTS`): POL-9's six, plus the roster sync,
+        the end-of-session commit, derived writes and scan piles. A trigger
+        on a `word` action only `prepares`, and a test holds it. Nothing runs
+        them yet; that is POL-9.
+      - One matcher, `actionForArgv`, reads a command line as the CLI does
+        (`src/argv.ts`, which the CLI now parses with too), and one question,
+        `mayRun(action, via)`, is what every surface asks: the CLI's guard,
+        the MCP server (a tool the policy does not name is refused, so
+        `READ_TOOLS` and `publish_telegram` are placed in it), every `ainar`
+        the pane spawns (`pressEnv`, which now signs `publish` and
+        `assignment-push` too), the Telegram cards and DSH's `scan_pile`.
+      - What `mayRun` refuses is what code held before: `never`, and a press
+        action without a press. The prompt-held ones still pass, MCP
+        `publish_telegram` with `confirm` included. POL-5 and POL-3 tighten
+        that in `mayRun`, once, for every surface.
+      Earlier, 2026-12-18:
       - The policy is `ainar-node/src/policy.ts`, not `policy.yaml`. It is
         TypeScript data, because the CLI is what reads it, and a file an
         agent can edit should not be what decides what that agent may do.
@@ -3135,8 +3152,6 @@ is worth building.
         The prompt-held ones are POL-3's list.
       - The CLI's press guard (`decidesOrSends`) now reads its commands from
         it.
-      - Still to do: triggers (they arrive with POL-9), and asking it from the
-        MCP tools and from the pane. That happens as POL-3 and POL-7 need it.
 - [x] **POL-2** Close the holes in the press. The press-key and ledger folders
       can no longer be moved by the environment of an agent's process. A
       deciding command needs a press, or a grant from POL-5, rather than
@@ -3345,8 +3360,8 @@ SMP-4 (what a defence changes).
    falsifiable.
 5. **MCP-1.** A half-day spike that may end the skills hand-sync.
 
-**The proactive assistant (E46):** POL-4 and POL-10 are done, and POL-16 is decided (2026-12-18): the pane and
-the chat only. Next is POL-1 → POL-2 → POL-5 → POL-3, the order in which the holes close.
+**The proactive assistant (E46):** POL-1, POL-2, POL-4 and POL-10 are done, and POL-16 is decided (2026-12-18): the pane and
+the chat only. Next is POL-5 → POL-3, the order in which the holes close.
 POL-7 comes before any trigger in POL-9.
 
 **Then:** SMP-1 → SMP-3 before the next homework with a defence; KT-1 as a

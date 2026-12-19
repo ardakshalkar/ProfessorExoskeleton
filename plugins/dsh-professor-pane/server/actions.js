@@ -11,6 +11,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import { assessmentsOf, runById } from "@ainar/core/src/bundle.ts";
+import { actionForArgv, mayRun } from "@ainar/core/src/policy.ts";
 import { signPress } from "@ainar/core/src/press.ts";
 
 import { sendJson } from "./http.js";
@@ -42,6 +43,25 @@ export const AINAR_CLI = fileURLToPath(new URL("../../../ainar-node/bin/ainar.ts
 export const DOTS_BUNDLE = fileURLToPath(new URL("../vendor/dots-swarm.js", import.meta.url));
 
 /**
+ * The environment a press of the professor's spawns `ainar` with (POL-1):
+ * the policy is asked first, and the command line is signed as the press.
+ *
+ * Every route that spawns `ainar` here is a press — the professor's word —
+ * so every one is signed, whatever the policy says the CLI checks today. An
+ * action held only by prompt now (`publish … --confirm`, `lms
+ * assignment-push --confirm`) then keeps working on the day POL-3 holds it
+ * to a press. What the policy refuses even a press — `never` — is not run.
+ *
+ * Returns `{ env }`, or `{ error }` in the professor's words.
+ */
+export const pressEnv = (argv, input = null) => {
+  const action = actionForArgv(argv);
+  const verdict = action ? mayRun(action, "press") : { ok: true };
+  if (!verdict.ok) return { error: `Not run: ${verdict.why}.` };
+  return { env: { ...process.env, AINAR_PRESS: signPress(argv, input) } };
+};
+
+/**
  * `ainar scans …`, for the Scans tab's two writes. The output is the answer.
  *
  * `input`, when given, is written to the CLI's stdin: a payload too long for a
@@ -52,7 +72,7 @@ export const DOTS_BUNDLE = fileURLToPath(new URL("../vendor/dots-swarm.js", impo
  * running output (server/jobs.js); the answer still carries all of it.
  * `onChild` is handed the child process, so a job can be cancelled.
  *
- * Every spawn here carries the harness's signed press (GRD-3,
+ * Every spawn here carries the harness's signed press (`pressEnv`) (GRD-3,
  * @ainar/core/src/press.ts): the routes that reach this are the professor's
  * presses, checked by `notFromThePane`, so a command that decides or sends a
  * grade runs. The assistant's own road into the harness, `scan_pile`, spawns
@@ -65,10 +85,15 @@ export const runScans = (args, root, timeout = 300000, input = null, onOutput = 
       return;
     }
     const argv = [...args, "--root", root];
+    const pressed = pressEnv(argv, input);
+    if (pressed.error) {
+      resolveRun({ ok: false, error: pressed.error, command: `bin/ainar ${args.join(" ")}`, output: pressed.error });
+      return;
+    }
     const child = execFile(
       process.execPath,
       ["--experimental-strip-types", AINAR_CLI, ...argv],
-      { cwd: root, timeout, maxBuffer: 4 * 1024 * 1024, env: { ...process.env, AINAR_PRESS: signPress(argv, input) } },
+      { cwd: root, timeout, maxBuffer: 4 * 1024 * 1024, env: pressed.env },
       (error, stdout, stderr) => {
         const code = error && typeof error.code === "number" ? error.code : error ? 1 : 0;
         const output = [stdout, stderr]
@@ -168,10 +193,14 @@ export const runPublish = (res, root, runId, target, body) => {
   if (target === "telegram" && body.edit === true) args.push("--edit");
   if (confirm) args.push("--confirm");
 
+  // args[0..1] are node's flag and the script; the CLI's argv is the rest.
+  const pressed = pressEnv(args.slice(2));
+  if (pressed.error) return sendJson(res, 200, { error: pressed.error });
+
   execFile(
     process.execPath,
     args,
-    { cwd: root, timeout: 300000, maxBuffer: 4 * 1024 * 1024 },
+    { cwd: root, timeout: 300000, maxBuffer: 4 * 1024 * 1024, env: pressed.env },
     (error, stdout, stderr) => {
       const code = error && typeof error.code === "number" ? error.code : error ? 1 : 0;
       sendJson(res, 200, {
@@ -264,10 +293,13 @@ export const runAssignmentPush = (res, root, runId, body) => {
   if (confirm) args.push("--confirm");
   if (overwrite) args.push("--overwrite-drift");
 
+  const pressed = pressEnv(args.slice(2));
+  if (pressed.error) return sendJson(res, 200, { error: pressed.error });
+
   execFile(
     process.execPath,
     args,
-    { cwd: root, timeout: 120000, maxBuffer: 4 * 1024 * 1024 },
+    { cwd: root, timeout: 120000, maxBuffer: 4 * 1024 * 1024, env: pressed.env },
     (error, stdout, stderr) => {
       const code = error && typeof error.code === "number" ? error.code : error ? 1 : 0;
       sendJson(res, 200, {

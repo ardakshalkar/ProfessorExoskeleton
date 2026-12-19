@@ -28,6 +28,7 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineTool } from "@deepseek-ai/dsh-tools";
 import { workspaceRootFor } from "@ainar/core/src/workspace.ts";
+import { actionForArgv, mayRun } from "@ainar/core/src/policy.ts";
 
 export const name = "professor-scan-steps";
 export const inject = ["tools"];
@@ -134,6 +135,11 @@ export function apply(ctx) {
       async execute(args, exec) {
         const argv = stepArgs(args);
         if (argv instanceof Error) throw argv;
+        // POL-1: the assistant's own road asks the policy too, and carries no press.
+        const action = actionForArgv(argv);
+        if (!action) throw new Error(`ainar ${argv.join(" ")} is not in the assistant's policy, so it does not run`);
+        const verdict = mayRun(action, null);
+        if (!verdict.ok) throw new Error(`Not run: ${verdict.why}.`);
         const cwd = exec?.agent?.session?.header?.cwd;
         const root = workspaceRootFor(typeof cwd === "string" && cwd.trim() ? cwd : (process.env.AINAR_WORKSPACE ?? ""));
         if (!root) throw new Error("This session is not standing in a course workspace (a folder holding courses/).");
