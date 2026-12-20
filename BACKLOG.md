@@ -3300,9 +3300,9 @@ is worth building.
         fails and says so.
       - Undo is offered only where a real inverse exists; otherwise the line
         says why not.
-      - Not yet lines: the assistant's own level-1 actions. Its drafts are
-        already in Waiting as drafts; committing them (POL-11) and adding
-        students on a roster sync (POL-12) are not built, and each should
+      - The assistant's own level-1 actions: a turn's commit is a line with
+        Revert since POL-11. Adding students on a roster sync (POL-12) is
+        not built, and should
         write a line here when it is (the harness can note one from an
         `ainar-did:` line, as it notes `ainar-word-used:`).
 - [x] **POL-8** Proposals beside the accepted. A proposed revision of an
@@ -3384,9 +3384,34 @@ is worth building.
       always accepted, are never unmarked, and are left out of EVA-1's
       outcomes (10,553 evidence records in CSS-4007 no longer read as
       "accepted").
-- [ ] **POL-11** The agent commits what it drafted to the course's git at the
+- [x] **POL-11** The agent commits what it drafted to the course's git at the
       end of a session, at level 1. Only the files its writers touched, never
       `git add -A`, which once swept in 46 MB of backups. `S` · depends: POL-7
+      Done 2026-12-19 (`plugins/dsh-professor-pane/server/course-git.js`):
+      - Decided: at the end of each turn, and the professor's pane writes
+        are committed too, apart.
+      - The harness notes the uncommitted files under `courses/` and their
+        contents when a turn starts. When it ends, what changed in between is
+        one commit, authored "AINAR assistant", trailers `Ainar-Commit:
+        assistant` and `Ainar-Session`. It is a line in What I did with Undo:
+        `git revert`, only of a commit carrying that trailer.
+      - What the pane wrote (its store, and CLI commands spawned on a press)
+        is a "Professor (pane)" commit: made before the assistant's commit,
+        and every minute when no turn is running. Hand edits outside the pane
+        are left for the professor.
+      - `git add --all -- <paths>` then `git commit --only -- <paths>`: what
+        the professor staged stays staged. Never anything outside `courses/`,
+        backups, `___outdated`, temporary files, or a file over 25 MB. No
+        commit during a merge or rebase. Nothing is pushed.
+      - Only a workspace that is the top of its own repository: the sample
+        course inside this code's repository is left alone.
+      - Known: a file the professor had changed before a turn, that the turn
+        changed again, goes in whole with the assistant's commit; a hand edit
+        saved during a turn reads as the turn's; with two sessions in one
+        workspace the first to end takes both's files; the scan_pile tool
+        writes through the harness and reads as a press. Only DSH: in Claude
+        Code nothing commits.
+      - `PROFESSOR_PANE_GIT=0` turns it off. index.js changed: a restart.
 - [ ] **POL-12** A roster sync adds new students on its own, at level 1, and
       only proposes a removal. `S` · depends: E32
 - [ ] **POL-13** Claude Code gets what DSH's sandbox gives. A `PreToolUse`
@@ -3510,9 +3535,9 @@ SMP-4 (what a defence changes).
    falsifiable.
 5. **MCP-1.** A half-day spike that may end the skills hand-sync.
 
-**The proactive assistant (E46):** POL-1, POL-2, POL-3, POL-4, POL-5, POL-6, POL-7, POL-8, POL-9 and POL-10 are done, and POL-16 is decided (2026-12-18): the pane and
+**The proactive assistant (E46):** POL-1 to POL-11 are done, and POL-16 is decided (2026-12-18): the pane and
 the chat only. POL-5 is done for DSH (Claude Code waits on POL-13). POL-3 is done (2026-12-19): every word-level command is held by the CLI.
-POL-6, POL-7, POL-8 and POL-9 are done (2026-12-19). Next: proposals for a slide's text (the rest of POL-8), then POL-11 and POL-12, which add lines to What I did.
+POL-6, POL-7, POL-8, POL-9 and POL-11 are done (2026-12-19). Next: proposals for a slide's text (the rest of POL-8), then POL-12.
 
 **Then:** SMP-1 → SMP-3 before the next homework with a defence; KT-1 as a
 research note in a quiet week; and the larger bet UI-2 → UI-3 → UI-7 → UI-8,

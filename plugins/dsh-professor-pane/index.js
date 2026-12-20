@@ -90,6 +90,8 @@ import { startTelegram } from "./server/telegram/poller.js";
 import { createWords, rootFromRegistry } from "./server/words.js";
 import { workspaceRootFor } from "@ainar/core/src/workspace.ts";
 import { runScans } from "./server/actions.js";
+import { noteCommit } from "./server/assistant.js";
+import { createCourseGit } from "./server/course-git.js";
 
 export const name = "professor-pane";
 
@@ -319,6 +321,30 @@ export function apply(ctx) {
       say: (line) => scoped.logger?.info?.(line),
     });
     scoped.on("session/event", (session, event) => words.onSessionEvent(session, event));
+
+    /*
+     * The course's git (POL-11, server/course-git.js): each turn's changes under
+     * courses/ are one commit of the assistant's, a line in What I did with
+     * Undo; the professor's presses are committed apart, as theirs.
+     * `PROFESSOR_PANE_GIT=0` turns it off.
+     */
+    if (process.env.PROFESSOR_PANE_GIT !== "0") {
+      const titleOf = (sessionId) => {
+        const events = scoped.agents.roots().find((agent) => agent.id === sessionId)?.session?.events ?? [];
+        for (let at = events.length - 1; at >= 0; at -= 1) if (events[at]?.type === "session/title") return events[at].data?.title ?? null;
+        return null;
+      };
+      const courseGit = createCourseGit({
+        rootOf: rootFromRegistry(ctx.workspaceRegistry),
+        titleOf,
+        onCommit: (made) => noteCommit(made),
+        say: (line) => scoped.logger?.info?.(line),
+      });
+      scoped.on("session/event", (session, event) => courseGit.onSessionEvent(session, event));
+      const flush = setInterval(() => courseGit.tick(), 60_000);
+      flush.unref?.();
+      scoped.on("dispose", () => clearInterval(flush));
+    }
 
     let telegram = null;
     /*

@@ -18,6 +18,7 @@ import { dashboardPayload } from "@ainar/core/src/progress.ts";
 import { openCourseStore } from "@ainar/core/src/store/open.ts";
 import { callTool } from "@ainar/core/src/tools/index.ts";
 
+import { notePaneWrite } from "./course-git.js";
 import { jobAreas } from "./jobs.js";
 import {
   referenceDate,
@@ -93,8 +94,42 @@ export const storeFor = (root) => {
     observeDrafts: true,
     say: (line) => console.warn(`[database] ${line}`),
   });
-  STORES.set(root, made);
-  return made;
+  STORES.set(root, wrapped(root, made));
+  return STORES.get(root);
+};
+
+/**
+ * The store with each write noted as the pane's, for the course's git
+ * (POL-11): what the professor's presses wrote is committed as theirs. A
+ * removal says how many, not where, so its course folder is noted.
+ */
+const wrapped = (root, store) => {
+  const note = (paths) => notePaneWrite(root, paths);
+  const write = store.write.bind(store);
+  const edit = store.edit.bind(store);
+  const setFields = store.setFields.bind(store);
+  const remove = store.remove.bind(store);
+  store.write = (courseId, records, options) => {
+    const paths = write(courseId, records, options);
+    note(paths);
+    return paths;
+  };
+  store.edit = (courseId, collection, edits) => {
+    const result = edit(courseId, collection, edits);
+    note(result?.written);
+    return result;
+  };
+  store.setFields = (courseId, collection, edits) => {
+    const result = setFields(courseId, collection, edits);
+    note(result?.written);
+    return result;
+  };
+  store.remove = (courseId, collection, ids) => {
+    const count = remove(courseId, collection, ids);
+    if (count) note([join(root, "courses", courseId) + sep]);
+    return count;
+  };
+  return store;
 };
 
 /**

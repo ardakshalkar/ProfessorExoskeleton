@@ -14,7 +14,8 @@
  * - **undo** a line of "What I did", by running its inverse as a press.
  */
 
-import { didById, didOf, noteUndone } from "@ainar/core/src/did.ts";
+import { didById, didOf, noteDid, noteUndone } from "@ainar/core/src/did.ts";
+import { Workspace } from "@ainar/core/src/workspace.ts";
 import { giveOrder, listOrders, revokeOrder, standingOrder } from "@ainar/core/src/orders.ts";
 import { DEFAULT_REMINDER_TEMPLATE, REMINDER_HOURS, TEMPLATE_FIELDS, reminderText, standingTriggers } from "@ainar/core/src/triggers.ts";
 import { runById } from "@ainar/core/src/bundle.ts";
@@ -23,9 +24,10 @@ import { applyRecordProposal, dropRecordProposal, proposalsIn } from "@ainar/cor
 import { localDate } from "@ainar/core/src/dates.ts";
 
 import { runScans } from "./actions.js";
+import { revertCommit } from "./course-git.js";
 import { planLocks, taught } from "./plan-writes.js";
 import { markTrigger, reminderArgv, sentMessageId, triggerState } from "./scheduler.js";
-import { loadedRun } from "./workspace.js";
+import { loadedRun, storeFor } from "./workspace.js";
 
 /** The day it is in the run's timezone: an order's last day is the run's day, not UTC's. */
 const today = (now, run) => localDate(new Date(now).toISOString(), run?.timezone);
@@ -159,6 +161,13 @@ export const undoDid = async (root, runId, id) => {
   if (!did) return { error: "No such line." };
   if (!did.undo) return { error: did.no_undo ?? "This has no Undo." };
   if (did.undone?.ok) return { error: "Already undone." };
+  // POL-11: a turn's commit, reverted. Only a commit the harness made for the assistant (course-git.js).
+  const undo = did.undo.argv;
+  if (Array.isArray(undo) && undo.length === 3 && undo[0] === "git" && undo[1] === "revert") {
+    const result = await revertCommit(root, String(undo[2]));
+    noteUndone(runId, id, result.ok, result.output);
+    return result.ok ? { ok: true, output: result.output } : { error: result.output };
+  }
   const argv = undoArgv(runId, did);
   if (!argv) return { error: "This line's Undo is not one the pane knows, so it is not run." };
   const result = await runScans(argv, root);
@@ -236,5 +245,35 @@ export const rejectChange = (workspace, root, runId, body) => {
     return { rejected: found.line.proposal.id };
   } catch (error) {
     return { error: String(error?.message ?? error) };
+  }
+};
+
+// ---------------------------------------------------------------- POL-11
+
+/**
+ * A turn's commit, as a line in "What I did" for each course it touched —
+ * under the course's run that is on now, else its latest. Undo reverts it.
+ */
+export const noteCommit = ({ root, commit, paths, courses, sessionId, title }, now = Date.now()) => {
+  const workspace = new Workspace(storeFor(root), "session");
+  for (const courseId of courses) {
+    let runs = [];
+    try {
+      runs = [...runById(workspace.load(courseId).bundle).values()];
+    } catch {
+      continue;
+    }
+    const day = new Date(now).toISOString().slice(0, 10);
+    const run = runs.find((entry) => entry.start_date <= day && day <= entry.end_date) ?? runs.sort((a, b) => String(b.start_date).localeCompare(String(a.start_date)))[0];
+    if (!run) continue;
+    const mine = paths.filter((path) => path.includes(`/${courseId}/`));
+    noteDid({
+      run: run.course_version_id,
+      by: { session: sessionId },
+      action: "course.commit",
+      title: `Committed my work${title ? ` in «${title}»` : ""}: ${mine.length} file${mine.length === 1 ? "" : "s"}`,
+      detail: `${commit.slice(0, 7)} · ${mine.slice(0, 4).map((path) => path.split("/").slice(-2).join("/")).join(", ")}${mine.length > 4 ? ", …" : ""}`,
+      undo: { argv: ["git", "revert", commit], label: "Revert" },
+    });
   }
 };

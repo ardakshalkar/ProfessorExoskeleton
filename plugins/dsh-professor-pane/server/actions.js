@@ -14,6 +14,7 @@ import { assessmentsOf, runById } from "@ainar/core/src/bundle.ts";
 import { actionForArgv, mayRun } from "@ainar/core/src/policy.ts";
 import { signPress } from "@ainar/core/src/press.ts";
 
+import { aroundPress } from "./course-git.js";
 import { sendJson } from "./http.js";
 import {
   CANVAS_ASSIGNMENTS_KEY,
@@ -78,7 +79,14 @@ export const pressEnv = (argv, input = null) => {
  * grade runs. The assistant's own road into the harness, `scan_pile`, spawns
  * through plugins/dsh-professor-scan-steps and signs nothing.
  */
+/**
+ * A CLI command on a press. What it changes under `courses/` is noted as the
+ * professor's, for the course's git (POL-11, server/course-git.js).
+ */
 export const runScans = (args, root, timeout = 300000, input = null, onOutput = null, onChild = null) =>
+  aroundPress(root, () => spawnCli(args, root, timeout, input, onOutput, onChild));
+
+const spawnCli = (args, root, timeout, input, onOutput, onChild) =>
   new Promise((resolveRun) => {
     if (!existsSync(AINAR_CLI)) {
       resolveRun({ ok: false, error: `The TypeScript ainar CLI is not at ${AINAR_CLI}.` });

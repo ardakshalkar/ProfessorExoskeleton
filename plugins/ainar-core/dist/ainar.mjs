@@ -80517,9 +80517,11 @@ var ACTIONS = [
   {
     id: "course.commit",
     level: "report",
-    enforced: "prompt",
+    // POL-11: the harness commits, not the assistant (plugins/dsh-professor-pane/server/course-git.js).
+    enforced: "none",
     title: "Commit its own drafts to the course's git",
-    trigger: { on: { end: "session" }, then: "does" }
+    // Decided 2026-12-19: each turn, so an Undo takes back one step.
+    trigger: { on: { end: "turn" }, then: "does" }
   },
   {
     id: "derived.write",

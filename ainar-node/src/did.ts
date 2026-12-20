@@ -11,9 +11,9 @@
  * ID --confirm` for a reminder). A line without one says why there is none:
  * nothing is offered that would not actually take the action back.
  *
- * Not yet here (BACKLOG POL-7): the assistant's own level-1 actions — a
- * draft it wrote is already in Waiting as a draft; committing drafts
- * (POL-11) and adding students from a roster sync (POL-12) are not built.
+ * A turn's commit to the course's git (POL-11) is a line whose Undo is
+ * `git revert` of that commit, run by the pane (course-git.js). Adding
+ * students from a roster sync (POL-12) is not built.
  *
  * One file per run, `~/.ainar/did/<run>.jsonl`, append-only: a line is
  * `{ event: "did", … }` or `{ event: "undone", id, … }`.
@@ -36,7 +36,8 @@ export interface Did {
   at: string;
   run: string;
   /** Under whose word: a standing order (its id), and the trigger the harness acted on. */
-  by: { order?: string; trigger?: string };
+  /** A standing order, a date's trigger, or (POL-11) the session whose turn it was. */
+  by: { order?: string; trigger?: string; session?: string };
   action: string;
   title: string;
   detail: string;
