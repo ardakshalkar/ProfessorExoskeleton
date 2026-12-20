@@ -17,8 +17,9 @@ writes: courses/<COURSE>/enrollments.yaml, and ~/.ainar/roster (outside the work
 > - **Dry run first, every time**, and show the professor its summary before the
 >   real run. The real run writes the roster outside your sandbox, so it asks
 >   for approval — that is expected, not a failure to work around.
-> - **Nobody is marked dropped** unless the professor asks for `--drop-absent`
->   in this turn.
+> - **Nobody is marked dropped by you.** Taking a student off is the
+>   professor's press: "Mark dropped" on Today's Class list, one student at a
+>   time. `--drop-absent` and `roster drop` are refused from your shell.
 
 > **The pane is optional here.** The command runs from the CLI. Where the text
 > below says the professor saves a Canvas token in the pane, without the pane
@@ -68,7 +69,7 @@ an error there is worth reading out whole.
 | --- | --- |
 | `--group G` | Only one subgroup's Canvas course. Absence is then judged only within G. |
 | `--link CANVAS_ID=STUDENT-X` | The professor has said who a `left out` or `check` student is. Repeat it for several. The link is kept, so it is said once. |
-| `--drop-absent` | Only when the professor asks for it in this turn: marks `absent` students `status: dropped`, with a note saying since when they were missing from Canvas. Nothing is ever deleted. |
+| `--drop-absent` | Not yours: since 2026-12-20 the CLI holds it for the professor's press (it marks every `absent` student `status: dropped`). Point them to Today's Class list, where each student missing from Canvas has "Mark dropped". |
 | `--connection NAME` | A second Canvas. Normally the registry's default is right. |
 
 ## When it refuses
@@ -81,6 +82,16 @@ an error there is worth reading out whole.
   subgroup. That is a record edit, as a draft, through `/ainar-records`.
 - **A 401/403** — the token belongs to someone who cannot see the course's
   People page.
+
+## The harness's own sync
+
+Since 2026-12-20 the harness runs `roster sync --unattended` itself — daily in
+a run's first three weeks, weekly after. It adds who is new and nothing else,
+notes it in Today's "What I did" with Undo, and leaves the rest on Today's
+"Class list": a close spelling to confirm, students no longer in Canvas to
+drop or keep. So when the professor asks about the class list, look there
+first; a manual sync is still right when they ask for one. Do not run
+`roster drop` or `roster unadd` yourself: both are the professor's press.
 
 ## Then
 

@@ -12,8 +12,9 @@
  * nothing is offered that would not actually take the action back.
  *
  * A turn's commit to the course's git (POL-11) is a line whose Undo is
- * `git revert` of that commit, run by the pane (course-git.js). Adding
- * students from a roster sync (POL-12) is not built.
+ * `git revert` of that commit, run by the pane (course-git.js). Students
+ * the harness's own roster sync added (POL-12) are a line whose Undo is
+ * `roster unadd RUN --student …` (server/scheduler.js).
  *
  * One file per run, `~/.ainar/did/<run>.jsonl`, append-only: a line is
  * `{ event: "did", … }` or `{ event: "undone", id, … }`.

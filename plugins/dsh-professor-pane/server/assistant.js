@@ -26,8 +26,8 @@ import { localDate } from "@ainar/core/src/dates.ts";
 import { runScans } from "./actions.js";
 import { revertCommit } from "./course-git.js";
 import { planLocks, taught } from "./plan-writes.js";
-import { markTrigger, reminderArgv, sentMessageId, triggerState } from "./scheduler.js";
-import { loadedRun, storeFor } from "./workspace.js";
+import { markTrigger, noteRosterAdded, reminderArgv, rosterReport, rosterState, saveRosterState, sentMessageId, triggerState } from "./scheduler.js";
+import { loadedRun, rosterPeople, storeFor } from "./workspace.js";
 
 /** The day it is in the run's timezone: an order's last day is the run's day, not UTC's. */
 const today = (now, run) => localDate(new Date(now).toISOString(), run?.timezone);
@@ -38,8 +38,73 @@ const bundleOf = (workspace, runId) => {
   return { bundle: loaded.bundle, run, courseTitle: loaded.bundle.course?.title ?? "" };
 };
 
-/** `{ proposals, did, orders, reminder }` for one run. */
-export const assistantDocument = (workspace, runId, now = Date.now()) => {
+// ---------------------------------------------------------------- POL-12
+
+/**
+ * The class list's open questions: students the unattended sync found close
+ * to someone enrolled (held until the professor says it is them), and
+ * students no longer in Canvas (still active until the professor drops them
+ * or keeps them). Names only when the pane shows names.
+ */
+export const classListOf = (bundle, runId, { names = false } = {}) => {
+  const state = rosterState(runId);
+  const people = names ? rosterPeople() || {} : {};
+  const nameOf = (student) => (people[student] && people[student].name ? String(people[student].name) : null);
+  const enrolled = (bundle.enrollments ?? []).filter((entry) => entry.course_version_id === runId);
+  const active = new Set(enrolled.filter((entry) => entry.status === "active").map((entry) => entry.student_id));
+  return {
+    last: state.at ? { at: state.at, ok: state.ok, error: state.error } : null,
+    uncommitted: state.uncommitted,
+    held: state.held
+      .filter((entry) => active.has(entry.student))
+      .map((entry) => ({ canvas_id: String(entry.canvas_id), student: entry.student, group: entry.group ?? null, name: nameOf(entry.student) })),
+    missing: enrolled
+      .filter((entry) => entry.status === "active" && entry.lms && entry.lms.in_course === false)
+      .filter((entry) => state.kept[entry.student_id] !== entry.lms.since)
+      .map((entry) => ({ student: entry.student_id, since: entry.lms.since, group: entry.group ?? null, name: nameOf(entry.student_id) })),
+  };
+};
+
+const STUDENT = /^STUDENT-[A-Z0-9]+$/;
+
+/** "Yes, it's them": a held close match, linked and brought in by an unattended sync with --link, as a press. */
+export const rosterLink = async (root, runId, body) => {
+  const canvasId = String(body.canvas_id ?? "");
+  const student = String(body.student ?? "");
+  if (!/^\d+$/.test(canvasId) || !STUDENT.test(student)) return { error: "Which student?" };
+  if (!rosterState(runId).held.some((entry) => String(entry.canvas_id) === canvasId && entry.student === student)) {
+    return { error: "That match is not waiting any more. The next sync shows it again if it still stands." };
+  }
+  const result = await runScans(["roster", "sync", "--run", runId, "--unattended", "--link", `${canvasId}=${student}`], root);
+  const report = rosterReport(result.output);
+  if (result.ok && report) {
+    saveRosterState(runId, { held: report.held ?? [] });
+    // Newcomers Canvas showed meanwhile came in with it: noted, with Undo, like the schedule's.
+    noteRosterAdded(runId, (report.added ?? []).filter((id) => id !== student), { by: { trigger: "roster:link" } });
+  }
+  return result.ok ? { ok: true, output: `Linked Canvas user ${canvasId} to ${student}.` } : { error: String(result.output || result.error || "").split("\n").slice(-3).join(" ") };
+};
+
+/** "Mark dropped": the professor's word, one student (`roster drop`, held by the CLI). */
+export const rosterDrop = async (root, runId, body) => {
+  const student = String(body.student ?? "");
+  if (!STUDENT.test(student)) return { error: "Which student?" };
+  return runScans(["roster", "drop", runId, "--student", student], root);
+};
+
+/** "Keep": not asked again about this absence; a later one (another date) asks again. */
+export const rosterKeep = (workspace, runId, body) => {
+  const student = String(body.student ?? "");
+  if (!STUDENT.test(student)) return { error: "Which student?" };
+  const { bundle } = bundleOf(workspace, runId);
+  const entry = (bundle.enrollments ?? []).find((row) => row.course_version_id === runId && row.student_id === student);
+  if (!entry?.lms || entry.lms.in_course !== false) return { error: "That student is not missing from Canvas." };
+  saveRosterState(runId, { kept: { ...rosterState(runId).kept, [student]: entry.lms.since } });
+  return { ok: true };
+};
+
+/** `{ proposals, did, orders, reminder, roster }` for one run. */
+export const assistantDocument = (workspace, runId, now = Date.now(), { names = false } = {}) => {
   const { bundle, run, courseTitle } = bundleOf(workspace, runId);
   const state = triggerState(runId);
   const did = didOf(runId, 30);
@@ -71,6 +136,7 @@ export const assistantDocument = (workspace, runId, now = Date.now()) => {
       ...line.proposal,
     })),
     did,
+    roster: classListOf(bundle, runId, { names }),
     orders: listOrders(runId).filter((entry) => !entry.revoked_at),
     reminder: {
       default_template: DEFAULT_REMINDER_TEMPLATE,
@@ -148,6 +214,11 @@ export const revokeStandingOrder = (runId, id) => {
  */
 export const undoArgv = (runId, did) => {
   const argv = did?.undo?.argv;
+  // POL-12: students an unattended sync added, taken back. Pseudonyms only.
+  if (Array.isArray(argv) && argv.length === 5 && argv[0] === "roster" && argv[1] === "unadd" && argv[2] === runId && argv[3] === "--student") {
+    const students = String(argv[4]).split(",");
+    return students.length && students.every((student) => STUDENT.test(student)) ? ["roster", "unadd", runId, "--student", students.join(",")] : null;
+  }
   if (!Array.isArray(argv) || argv.length !== 6) return null;
   const [command, target, run, flag, messageId, confirm] = argv;
   if (command !== "publish" || target !== "telegram" || run !== runId || flag !== "--delete" || confirm !== "--confirm") return null;

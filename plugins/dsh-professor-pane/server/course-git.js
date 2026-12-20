@@ -198,6 +198,53 @@ export const flushPane = async (root, say = () => {}) => {
   return { ...result, paths };
 };
 
+// ---------------------------------------------------------------- the harness's own work
+
+/**
+ * Around a CLI command the harness runs on its own account — the unattended
+ * roster sync (POL-12): what it changed under `courses/` is one commit of the
+ * assistant's, with `trailer` saying what it was. A file that was already
+ * uncommitted before is left uncommitted — decided 2026-12-20: the
+ * professor's own changes are not swept into the harness's commit — and
+ * returned in `held` for them to commit.
+ *
+ * `{ result, commit, paths, held }`; commit is null when nothing was committed.
+ */
+export const aroundOwn = async (root, run, { message, trailer }) => {
+  const repo = root && process.env.PROFESSOR_PANE_GIT !== "0" ? await repoOf(root).catch(() => null) : null;
+  if (!repo) return { result: await run(), commit: null, paths: [], held: [] };
+  const before = await dirty(repo);
+  const result = await run();
+  const after = await dirty(repo);
+  const changed = [...after].filter(([path, hash]) => before.get(path) !== hash && committable(repo, path)).map(([path]) => path);
+  const held = changed.filter((path) => before.has(path));
+  const paths = changed.filter((path) => !before.has(path));
+  if (!paths.length) return { result, commit: null, paths, held };
+  const made = await commitPaths(repo, paths, `${message}: ${summary(repo, paths)}\n\n${body(paths, [`Ainar-Commit: ${trailer}`])}`, ASSISTANT);
+  return { result, commit: made.ok ? made.commit : null, error: made.ok ? null : made.error, paths, held };
+};
+
+/** Workspaces where an assistant's turn is running now; kept across a reload of server/. */
+const TURNS = (globalThis.__ainarTurnRoots ??= new Map());
+
+/** Whether an assistant's turn is running in this workspace (the harness's own work waits for it). */
+// A turn that never said it ended (a crash) stops counting after two hours.
+/**
+ * A session event listener that only keeps `turnRunningIn` true, for a
+ * harness whose git keeping is off (`PROFESSOR_PANE_GIT=0`): the schedule
+ * still must not write in the middle of a turn.
+ */
+export const trackTurns = (rootOf) => (session, event) => {
+  if (!session?.id || !event) return;
+  if (event.type === "turn/start") {
+    const root = rootOf(session.id);
+    if (root) TURNS.set(session.id, { root, at: Date.now() });
+  }
+  if (event.type === "turn/end") TURNS.delete(session.id);
+};
+
+export const turnRunningIn = (root, now = Date.now()) => [...TURNS.values()].some((turn) => turn.root === root && now - turn.at < 2 * 3_600_000);
+
 // ---------------------------------------------------------------- the assistant's turns
 
 /**
@@ -213,12 +260,14 @@ export const createCourseGit = (deps) => {
   const turnStart = async (sessionId) => {
     const root = deps.rootOf(sessionId);
     if (!root) return;
+    TURNS.set(sessionId, { root, at: Date.now() });
     const repo = await repoOf(root).catch(() => null);
     if (!repo) return;
     turns.set(sessionId, { root, repo, before: await dirty(repo) });
   };
 
   const turnEnd = async (sessionId) => {
+    TURNS.delete(sessionId);
     const turn = turns.get(sessionId);
     turns.delete(sessionId);
     if (!turn) return null;

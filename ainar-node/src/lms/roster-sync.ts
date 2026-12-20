@@ -59,6 +59,10 @@ export interface SyncMatch {
   /** The identifier `buildRoster` keys the row on. */
   institutionalId: string | null;
   problem?: string;
+  /** A close spelling an unattended sync did not act on: the pseudonym it would have been (POL-12). */
+  held?: string;
+  /** The professor took this student back off the run's roster (`roster unadd`). */
+  takenBack?: boolean;
   user: Record<string, any>;
 }
 
@@ -121,6 +125,13 @@ export const matchSections = (
     salt: Uint8Array;
     enrolled: ReadonlySet<string>;
     links?: Map<string, string>;
+    /** The run being synced: whom the professor took back off it stays off. */
+    run?: string;
+    /**
+     * POL-12, the unattended sync: a close spelling is not acted on but held
+     * for the professor (`held`), as the sync standard holds every unsure match.
+     */
+    holdClose?: boolean;
   },
 ): SyncMatch[] => {
   const { store, salt } = context;
@@ -132,6 +143,21 @@ export const matchSections = (
   const place = (group: string | null, user: Record<string, any>): SyncMatch => {
     const canvasId = clean(user.id);
     const found = (student: string, how: How): SyncMatch => {
+      const said = links.has(canvasId);
+      // Taken back by the professor: left out until they say who it is with --link.
+      const back = context.run ? (store.people[student]?.taken_back as Record<string, string> | undefined)?.[context.run] : undefined;
+      if (back && !said) {
+        return {
+          group, canvasId, student: null, how: null, institutionalId: null, user, takenBack: true,
+          problem: `is ${student}, whom you took back off the roster on ${back}; --link ${canvasId}=${student} adds them again`,
+        };
+      }
+      if (how === "close" && context.holdClose && !said) {
+        return {
+          group, canvasId, student: null, how: null, institutionalId: null, user, held: student,
+          problem: `is close in spelling to ${student}: held until you say it is them (--link ${canvasId}=${student})`,
+        };
+      }
       const holder = claimed.get(student);
       if (holder) {
         return {

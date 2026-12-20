@@ -505,7 +505,7 @@ export function Today(props) {
     { className: "pp-today" },
     h(Now, { now: doc.now, run: doc.run, onOpen: props.onOpen, onFill: props.onFill || (() => {}) }),
     h(Waiting, { items: doc.waiting, snoozed: doc.snoozed || [], onOpen: props.onOpen, onOpenWaiting: () => props.onOpen({ view: "tasks", sub: "waiting" }) }),
-    h(AssistantBands, { runId: props.runId, sessionId: props.sessionId, revision: props.revision, onFill: props.onFill || (() => {}) }),
+    h(AssistantBands, { runId: props.runId, sessionId: props.sessionId, revision: props.revision, names: props.names, onFill: props.onFill || (() => {}) }),
     h(Pulse, { pulse: doc.pulse, onOpen: props.onOpen }),
   );
 }

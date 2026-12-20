@@ -11188,15 +11188,15 @@ function ChangeLine(props) {
       )
     );
   }
-  const who2 = event.name || event.student;
+  const who3 = event.name || event.student;
   return h(
     "li",
     { className: "pp-gbline" },
-    h("span", { className: "pp-avatar", "aria-hidden": "true" }, initials(who2)),
+    h("span", { className: "pp-avatar", "aria-hidden": "true" }, initials(who3)),
     h(
       "div",
       { className: "pp-gbwhat" },
-      h("div", null, h("b", null, who2), " · " + event.title, stamp),
+      h("div", null, h("b", null, who3), " · " + event.title, stamp),
       h(
         "div",
         { className: "pp-as" },
@@ -12476,8 +12476,8 @@ var connectionsOf = (data, roads, checks) => {
     const readsLive = google.connected || sheetSyncs.some((sync) => sync.canReadLive);
     const changed = found2.filter((check) => check.state === "changed");
     const waiting2 = waitingOf("sheets");
-    const who2 = google.account ? " for " + google.account : "";
-    const state = expired ? { tone: "bad", state: "sign-in expired", line: "Google stopped accepting the sign-in" + who2 + ".", fix: "reconnect" } : !readsLive ? { tone: "warn", state: "no Google login", line: "The sheet comes in as a download until Google is connected.", fix: "connect" } : waiting2 ? { tone: "warn", state: plural5(waiting2, "name", "names") + " to confirm", line: "Confirm them on the Google Sheets card.", fix: null } : changed.length ? {
+    const who3 = google.account ? " for " + google.account : "";
+    const state = expired ? { tone: "bad", state: "sign-in expired", line: "Google stopped accepting the sign-in" + who3 + ".", fix: "reconnect" } : !readsLive ? { tone: "warn", state: "no Google login", line: "The sheet comes in as a download until Google is connected.", fix: "connect" } : waiting2 ? { tone: "warn", state: plural5(waiting2, "name", "names") + " to confirm", line: "Confirm them on the Google Sheets card.", fix: null } : changed.length ? {
       tone: "warn",
       state: "changed in Google",
       line: "The sheet changed" + (changed[0].modified ? " " + when(changed[0].modified) : "") + " since the last sync.",
@@ -14000,6 +14000,68 @@ function OrderForm(props) {
     )
   );
 }
+var who2 = (entry) => (entry.name ? entry.name + " · " : "") + entry.student + (entry.group ? " · " + entry.group : "");
+function ClassList(props) {
+  const roster = props.roster;
+  if (!roster) return null;
+  const failed = roster.last && roster.last.ok === false;
+  const count = roster.held.length + roster.missing.length;
+  if (!count && !failed && !roster.uncommitted.length) return null;
+  const busy = props.busy;
+  return h(
+    Band,
+    { title: "Class list", count },
+    h(
+      "div",
+      { className: "pp-trows" },
+      failed ? h("p", { className: "pp-saveerr" }, "The last look at Canvas (" + when3(roster.last.at) + ") failed: " + roster.last.error) : null,
+      roster.uncommitted.length ? h(
+        "p",
+        { className: "pp-as" },
+        "The class list sync of " + when3(roster.last ? roster.last.at : "") + " changed " + roster.uncommitted.join(", ") + ", which already had your uncommitted changes, so it committed nothing. Commit it yourself when you are ready."
+      ) : null,
+      roster.held.map(
+        (entry) => h(
+          "div",
+          { key: "held:" + entry.canvas_id, className: "pp-wrow pp-arow" },
+          h(
+            "div",
+            { className: "pp-trowtext pp-atext" },
+            h("b", null, "Is Canvas user " + entry.canvas_id + " " + who2(entry) + "?"),
+            h("span", null, "The name in Canvas is spelled a little differently, so I did not decide it alone.")
+          ),
+          h(
+            "button",
+            { type: "button", className: "pp-segbtn", disabled: busy === "held:" + entry.canvas_id, onClick: () => props.press("/api/roster/link", { canvas_id: entry.canvas_id, student: entry.student }, "held:" + entry.canvas_id) },
+            busy === "held:" + entry.canvas_id ? "…" : "Yes, it's them"
+          )
+        )
+      ),
+      roster.missing.map(
+        (entry) => h(
+          "div",
+          { key: "gone:" + entry.student, className: "pp-wrow pp-arow" },
+          h(
+            "div",
+            { className: "pp-trowtext pp-atext" },
+            h("b", null, who2(entry) + " is not in Canvas"),
+            h("span", null, "Missing since " + entry.since + ". Still active here until you drop them.")
+          ),
+          h(
+            "div",
+            { className: "pp-aacts" },
+            h(
+              "button",
+              { type: "button", className: "pp-segbtn", disabled: busy === "gone:" + entry.student, onClick: () => props.press("/api/roster/drop", { student: entry.student }, "gone:" + entry.student) },
+              busy === "gone:" + entry.student ? "…" : "Mark dropped"
+            ),
+            h("button", { type: "button", className: "pp-segbtn", title: "Keep them active; not asked again about this absence.", onClick: () => props.press("/api/roster/keep", { student: entry.student }, "keep:" + entry.student) }, "Keep")
+          )
+        )
+      )
+    )
+  );
+}
 function AssistantBands(props) {
   const [doc, setDoc] = React.useState(null);
   const [tick, setTick] = React.useState(0);
@@ -14009,11 +14071,11 @@ function AssistantBands(props) {
   const run2 = "?run=" + encodeURIComponent(props.runId || "");
   React.useEffect(() => {
     let live = true;
-    fetch(scoped(BASE + "/api/today/assistant" + run2 + "&r=" + props.revision + "." + tick, props.sessionId), { headers: { accept: "application/json" } }).then((response) => response.json()).then((value) => live && setDoc(value)).catch((error) => live && setDoc({ error: String(error) }));
+    fetch(scoped(BASE + "/api/today/assistant" + run2 + (props.names ? "&names=1" : "") + "&r=" + props.revision + "." + tick, props.sessionId), { headers: { accept: "application/json" } }).then((response) => response.json()).then((value) => live && setDoc(value)).catch((error) => live && setDoc({ error: String(error) }));
     return () => {
       live = false;
     };
-  }, [props.runId, props.sessionId, props.revision, tick]);
+  }, [props.runId, props.sessionId, props.revision, props.names, tick]);
   if (!doc) return null;
   if (doc.error) return h("p", { className: "pp-saveerr" }, doc.error);
   const press3 = (path, body, key) => {
@@ -14087,6 +14149,7 @@ function AssistantBands(props) {
         )
       )
     ) : null,
+    h(ClassList, { roster: doc.roster, busy, press: press3 }),
     doc.did.length ? h(
       Band,
       { title: "What I did" },
@@ -14542,7 +14605,7 @@ function Today(props) {
     h(Now, { now: doc.now, run: doc.run, onOpen: props.onOpen, onFill: props.onFill || (() => {
     }) }),
     h(Waiting, { items: doc.waiting, snoozed: doc.snoozed || [], onOpen: props.onOpen, onOpenWaiting: () => props.onOpen({ view: "tasks", sub: "waiting" }) }),
-    h(AssistantBands, { runId: props.runId, sessionId: props.sessionId, revision: props.revision, onFill: props.onFill || (() => {
+    h(AssistantBands, { runId: props.runId, sessionId: props.sessionId, revision: props.revision, names: props.names, onFill: props.onFill || (() => {
     }) }),
     h(Pulse, { pulse: doc.pulse, onOpen: props.onOpen })
   );
@@ -15113,6 +15176,8 @@ function CourseMode(props) {
           runId: props.runId,
           sessionId: props.sessionId,
           revision: everything + "." + syncsVersion + "." + filesVersion,
+          // The Class list band's names, when the pane shows names (POL-12).
+          names: props.names,
           onOpen: openFromToday,
           // A line of the phase's list that is the assistant's: its skill
           // goes into the field to be finished, as the command field does.
@@ -16988,7 +17053,7 @@ function GradeBoard(props) {
     );
   }
   const item = doc.items[Math.min(at, doc.items.length - 1)];
-  const who2 = (student) => doc.names && doc.people[student] ? doc.people[student] + " · " + student : student;
+  const who3 = (student) => doc.names && doc.people[student] ? doc.people[student] + " · " + student : student;
   const pageUrl = (answer) => url("/api/grade/page") + "&student=" + encodeURIComponent(answer.student) + "&page=" + encodeURIComponent(answer.page || 1) + (doc.names ? "&names=1" : "");
   const max = item.maximum_score;
   const scale = item.criterion && item.criterion.levels.length ? item.criterion.levels.map((level) => level.score).sort((a, b) => a - b) : (() => {
@@ -17174,7 +17239,7 @@ function GradeBoard(props) {
         proposed ? compare() : null,
         !proposed ? [
           h("div", { className: "pp-reviewsec", key: "sec" }, "The answers", h("span", null, item.counts.answers - item.counts.unread - item.counts.blank + " written · " + item.counts.blank + " blank · " + item.counts.unread + " not read yet")),
-          item.answers.filter((answer) => !answer.unread && !answer.blank).map((answer) => h("div", { className: "pp-gplain", key: answer.student }, h("div", { className: "pp-gwho" }, who2(answer.student)), answerText(answer)))
+          item.answers.filter((answer) => !answer.unread && !answer.blank).map((answer) => h("div", { className: "pp-gplain", key: answer.student }, h("div", { className: "pp-gwho" }, who3(answer.student)), answerText(answer)))
         ] : null
       )
     );
@@ -17342,7 +17407,7 @@ function GradeBoard(props) {
       h(
         "div",
         { className: "pp-gbody" },
-        h("div", { className: "pp-gwho" }, who2(answer.student), answer.page ? h("span", null, " · p." + answer.page) : null),
+        h("div", { className: "pp-gwho" }, who3(answer.student), answer.page ? h("span", null, " · p." + answer.page) : null),
         answerText(answer),
         answer.confidence && answer.confidence !== "high" || answer.note ? h(
           "div",
@@ -17579,7 +17644,7 @@ function GradeBoard(props) {
     { className: "pp-gside" },
     showRubric ? rubricPanel : null,
     shown2 && doc.pages ? [
-      h("div", { className: "pp-gwho", key: "who" }, who2(shown2.student) + " · page " + (shown2.page || 1) + " · press the page to enlarge"),
+      h("div", { className: "pp-gwho", key: "who" }, who3(shown2.student) + " · page " + (shown2.page || 1) + " · press the page to enlarge"),
       h("img", {
         key: "page",
         src: pageUrl(shown2),
@@ -17829,7 +17894,7 @@ function ScansTab(props) {
       "No scanned pile for " + props.runId + " yet. Upload the scans; the assistant works out which assessment they are and files them, and they appear here."
     );
   }
-  const who2 = (id, name) => name ? name + " · " + id : id;
+  const who3 = (id, name) => name ? name + " · " + id : id;
   const cropUrl = (paper) => query("/api/scans/crop").replace(/assessment=[^&]*/, "") + "&assessment=" + encodeURIComponent(assessmentId) + "&file=" + encodeURIComponent(paper.file) + "&pages=" + encodeURIComponent(paper.pages);
   doc.papers.forEach((paper) => {
     paper.also = paper.also || [];
@@ -17897,7 +17962,7 @@ function ScansTab(props) {
         type: "button",
         className: "pp-rankrow" + (entry.student === paper.resolved ? " pp-rankrow-now" : ""),
         disabled: off,
-        title: "Place pp. " + paper.pages + " on " + who2(entry.student, entry.name) + (index < 9 ? " — key " + (index + 1) : ""),
+        title: "Place pp. " + paper.pages + " on " + who3(entry.student, entry.name) + (index < 9 ? " — key " + (index + 1) : ""),
         onClick: () => place(paper, { student: entry.student })
       },
       h("span", { className: "pp-ranknum" }, index < 9 ? String(index + 1) : ""),
@@ -17935,7 +18000,7 @@ function ScansTab(props) {
       h(
         "div",
         { className: "pp-cardmeta" },
-        paper.lane === "check" ? (paper.match === "partial" ? "Placed on one word of the name: " : "Placed on a close spelling: ") + who2(paper.resolved, paper.resolved_name) : paper.problem || "Not placed yet"
+        paper.lane === "check" ? (paper.match === "partial" ? "Placed on one word of the name: " : "Placed on a close spelling: ") + who3(paper.resolved, paper.resolved_name) : paper.problem || "Not placed yet"
       ),
       names && doc.crops && paper.clash.length ? sideBySide(paper) : null,
       paper.lane === "check" ? h(
@@ -17983,7 +18048,7 @@ function ScansTab(props) {
                 key: entry.student,
                 className: "pp-segbtn",
                 disabled: off,
-                title: "Place pp. " + paper.pages + " on " + who2(entry.student, entry.name),
+                title: "Place pp. " + paper.pages + " on " + who3(entry.student, entry.name),
                 onClick: () => place(paper, { student: entry.student })
               },
               entry.name || entry.student
@@ -18343,7 +18408,7 @@ function ScansTab(props) {
             (paper) => h(
               "li",
               { key: paper.file + paper.pages },
-              "pp. " + paper.pages + " → " + who2(paper.resolved, paper.resolved_name) + (paper.pinned ? " (confirmed)" : paper.match === "words" ? " (by its words)" : paper.match === "partial" ? " (one word)" : "")
+              "pp. " + paper.pages + " → " + who3(paper.resolved, paper.resolved_name) + (paper.pinned ? " (confirmed)" : paper.match === "words" ? " (by its words)" : paper.match === "partial" ? " (one word)" : "")
             )
           ),
           skipped.map((paper) => h("li", { key: paper.file + paper.pages }, "pp. " + paper.pages + " — " + paper.skip))

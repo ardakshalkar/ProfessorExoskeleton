@@ -113,3 +113,16 @@ test("POL-3: every word-level action with a command is held by the CLI, not by p
     assert.notEqual(action.enforced, "prompt", action.id);
   }
 });
+
+test("POL-12: taking students off the class list is a press; reading it from Canvas is not", () => {
+  const RUN = "CSS-4008-2026-FALL";
+  assert.equal(actionForArgv(["roster", "drop", RUN, "--student", "STUDENT-A"])?.id, "roster.remove");
+  assert.equal(actionForArgv(["roster", "sync", "--run", RUN, "--drop-absent"])?.id, "roster.drop_absent");
+  assert.equal(actionForArgv(["roster", "unadd", RUN, "--student", "STUDENT-A"])?.id, "roster.unadd");
+  for (const id of ["roster.remove", "roster.drop_absent", "roster.unadd"]) {
+    assert.equal(mayRun(actionById(id)!, "agent").ok, false, `${id} without a press`);
+    assert.equal(mayRun(actionById(id)!, "press").ok, true, `${id} on a press`);
+  }
+  assert.equal(actionForArgv(["roster", "sync", "--run", RUN]), null);
+  assert.equal(actionForArgv(["roster", "sync", "--run", RUN, "--unattended"]), null);
+});

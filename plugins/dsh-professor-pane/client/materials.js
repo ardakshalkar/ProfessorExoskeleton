@@ -736,6 +736,8 @@ export function CourseMode(props) {
           runId: props.runId,
           sessionId: props.sessionId,
           revision: everything + "." + syncsVersion + "." + filesVersion,
+          // The Class list band's names, when the pane shows names (POL-12).
+          names: props.names,
           onOpen: openFromToday,
           // A line of the phase's list that is the assistant's: its skill
           // goes into the field to be finished, as the command field does.

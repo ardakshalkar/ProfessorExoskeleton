@@ -16,6 +16,9 @@ import {
   undoDid,
   acceptChange,
   rejectChange,
+  rosterDrop,
+  rosterKeep,
+  rosterLink,
 } from "../assistant.js";
 import { readBody, sendJson } from "../http.js";
 import { notFromThePane } from "../jobs.js";
@@ -47,7 +50,8 @@ export const routes = [
       const { res, runId, workspace } = c;
       if (!runId) return sendJson(res, 200, { error: "No run chosen." });
       try {
-        return sendJson(res, 200, assistantDocument(workspace, runId));
+        const names = new URL(c.req.url, "http://pane").searchParams.get("names") === "1";
+        return sendJson(res, 200, assistantDocument(workspace, runId, Date.now(), { names }));
       } catch (error) {
         return sendJson(res, 200, { error: String(error?.message ?? error) });
       }
@@ -60,5 +64,9 @@ export const routes = [
   // POL-8: a proposed change to an accepted record. Accepting is the professor's word (policy `proposal.accept`).
   { paths: ["/api/changes/accept"], handle: pressed("accepting a change", (c, body) => acceptChange(c.workspace, c.root, c.runId, body)) },
   { paths: ["/api/changes/reject"], handle: pressed("rejecting a change", (c, body) => rejectChange(c.workspace, c.root, c.runId, body)) },
+  // POL-12: the class list. Linking a held match and dropping a student are the professor's word.
+  { paths: ["/api/roster/link"], handle: pressed("linking a student", (c, body) => rosterLink(c.root, c.runId, body)) },
+  { paths: ["/api/roster/drop"], handle: pressed("dropping a student", (c, body) => rosterDrop(c.root, c.runId, body)) },
+  { paths: ["/api/roster/keep"], handle: pressed("keeping a student", (c, body) => rosterKeep(c.workspace, c.runId, body)) },
   { paths: ["/api/did/undo"], handle: pressed("an undo", (c, body) => undoDid(c.root, c.runId, String(body.id || ""))) },
 ];

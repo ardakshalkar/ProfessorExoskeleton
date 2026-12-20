@@ -242,7 +242,18 @@ export const ACTIONS: readonly Action[] = [
     cli: { command: ["defence", "batch"], flags: ["--confirm"] },
     chat: { verbs: SEND, nouns: [["запис", "recording"], ["расшифров", "transcri"]] },
   },
-  { id: "roster.remove", level: "word", enforced: "prompt", title: "Take a student off the roster" },
+  // POL-12: one student at a time, from Today's "Class list" card; and
+  // everyone absent from Canvas at once, which is the same removal.
+  { id: "roster.remove", level: "word", enforced: "press", title: "Take a student off the roster", cli: { command: ["roster", "drop"] } },
+  {
+    id: "roster.drop_absent",
+    level: "word",
+    enforced: "press",
+    title: "Mark everyone absent from Canvas dropped",
+    cli: { command: ["roster", "sync"], flags: ["--drop-absent"] },
+  },
+  // The Undo of an unattended sync's additions, from "What I did".
+  { id: "roster.unadd", level: "word", enforced: "press", title: "Take back students a roster sync added", cli: { command: ["roster", "unadd"] } },
   // Who a scanned paper is: the pane's Scans tab. `scan_pile` does not offer
   // it, and the sandbox refuses the shell's write to the submissions folder.
   { id: "scans.assign", level: "word", enforced: "sandbox", title: "Say which student a scanned paper is", cli: { command: ["scans", "assign"] } },
@@ -267,7 +278,10 @@ export const ACTIONS: readonly Action[] = [
   {
     id: "roster.add",
     level: "report",
-    enforced: "prompt",
+    // POL-12: the harness runs `roster sync --unattended` on its schedule
+    // (server/scheduler.js) — daily in a run's first three weeks, weekly
+    // after — and notes what it added in "What I did", with Undo.
+    enforced: "none",
     title: "Add new students found by a roster sync",
     trigger: { on: { schedule: "sync" }, then: "does" },
   },

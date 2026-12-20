@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { aroundPress, createCourseGit, notePaneWrite, revertCommit } from "../server/course-git.js";
+import { aroundOwn, aroundPress, createCourseGit, notePaneWrite, revertCommit, turnRunningIn } from "../server/course-git.js";
 
 const git = (root, ...args) => execFileSync("git", args, { cwd: root, encoding: "utf-8" }).trim();
 /** `git status --porcelain`, its leading spaces kept: they say "not staged". */
@@ -113,4 +113,49 @@ test("a workspace inside another repository is not committed: the sample course 
   writeFileSync(join(root, "courses", "C1", "modules.yaml"), "modules: []\n");
   assert.equal(await gitFor.turnEnd("S1"), null);
   assert.equal(git(outer, "rev-list", "--all").length, 0, "nothing was committed");
+});
+
+test("POL-12: the harness's own sync is the assistant's commit; a file the professor had not committed is left to them", async () => {
+  const t = course();
+  t.write("courses/C1/modules.yaml", "modules: [professor-was-editing]\n");
+  const own = await aroundOwn(
+    t.root,
+    async () => {
+      t.write("courses/C1/enrollments.yaml", "enrollments: [new]\n");
+      t.write("courses/C1/modules.yaml", "modules: [professor-was-editing, and-the-sync]\n");
+      return { ok: true };
+    },
+    { message: "Assistant: the class list from Canvas", trailer: "roster-sync" },
+  );
+  assert.equal(own.result.ok, true);
+  assert.deepEqual(own.paths, ["courses/C1/enrollments.yaml"]);
+  assert.deepEqual(own.held, ["courses/C1/modules.yaml"]);
+  assert.deepEqual(t.files(), ["courses/C1/enrollments.yaml"]);
+  const [author, ...body] = t.message().split("|");
+  assert.equal(author, "AINAR assistant");
+  assert.match(body.join("|"), /Ainar-Commit: roster-sync/);
+  assert.match(status(t.root), / M courses\/C1\/modules.yaml/);
+  // Not one "Revert" takes back with git: its Undo is `roster unadd`.
+  assert.equal((await revertCommit(t.root, own.commit)).ok, false);
+
+  // A sync that changed only the professor's dirty file commits nothing.
+  const none = await aroundOwn(
+    t.root,
+    async () => {
+      t.write("courses/C1/modules.yaml", "modules: [again]\n");
+      return { ok: true };
+    },
+    { message: "x", trailer: "roster-sync" },
+  );
+  assert.equal(none.commit, null);
+});
+
+test("POL-12: a running turn is known to the schedule, and stops counting once it ends", async () => {
+  const t = course();
+  assert.equal(turnRunningIn(t.root), false);
+  await t.gitFor.turnStart("S1");
+  assert.equal(turnRunningIn(t.root), true);
+  assert.equal(turnRunningIn(t.root, Date.now() + 3 * 3_600_000), false);
+  await t.gitFor.turnEnd("S1");
+  assert.equal(turnRunningIn(t.root), false);
 });

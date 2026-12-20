@@ -86,14 +86,28 @@ export const pressEnv = (argv, input = null) => {
 export const runScans = (args, root, timeout = 300000, input = null, onOutput = null, onChild = null) =>
   aroundPress(root, () => spawnCli(args, root, timeout, input, onOutput, onChild));
 
-const spawnCli = (args, root, timeout, input, onOutput, onChild) =>
+/**
+ * A CLI command the harness runs on its own account, not on a press: its
+ * writes are not the professor's, and whoever calls it commits them as what
+ * they are (the unattended roster sync, POL-12, server/scheduler.js).
+ */
+export const runOwn = (args, root, timeout = 300000) => spawnCli(args, root, timeout, null, null, null, { unsigned: true });
+
+/** Its own account carries no press: a word-level command is refused it, as the assistant's would be. */
+const ownEnv = () => {
+  const env = { ...process.env };
+  delete env.AINAR_PRESS;
+  return { env };
+};
+
+const spawnCli = (args, root, timeout, input, onOutput, onChild, { unsigned = false } = {}) =>
   new Promise((resolveRun) => {
     if (!existsSync(AINAR_CLI)) {
       resolveRun({ ok: false, error: `The TypeScript ainar CLI is not at ${AINAR_CLI}.` });
       return;
     }
     const argv = [...args, "--root", root];
-    const pressed = pressEnv(argv, input);
+    const pressed = unsigned ? ownEnv() : pressEnv(argv, input);
     if (pressed.error) {
       resolveRun({ ok: false, error: pressed.error, command: `bin/ainar ${args.join(" ")}`, output: pressed.error });
       return;

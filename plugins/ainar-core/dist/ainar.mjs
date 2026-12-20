@@ -40547,10 +40547,21 @@ var reconcileEnrollments = (existing, incoming, options = {}) => {
     returned: [],
     held: [],
     missing: [],
-    back: []
+    back: [],
+    stillDropped: []
   };
   for (const current of existing) {
     const match = byStudent.get(current.student_id);
+    if (match && current.status === "dropped" && options.keepDropped) {
+      matched.add(current.student_id);
+      result.enrollments.push({ ...current });
+      result.stillDropped.push(current.student_id);
+      continue;
+    }
+    if (!match && options.unsure?.has(current.student_id)) {
+      result.enrollments.push({ ...current });
+      continue;
+    }
     if (match) {
       matched.add(current.student_id);
       const merged2 = { ...current };
@@ -40606,6 +40617,39 @@ var reconcileEnrollments = (existing, incoming, options = {}) => {
     result.arrived.push(enrollment.student_id);
   }
   return result;
+};
+var unaddStudents = (enrollments, run3, students2, elsewhere2) => {
+  const out2 = { enrollments: [...enrollments], done: [], refused: [] };
+  for (const student of students2) {
+    const row = out2.enrollments.find((entry2) => entry2.course_version_id === run3 && entry2.student_id === student);
+    if (!row) out2.refused.push(`${student}: not on ${run3}'s roster`);
+    else if (elsewhere2.includes(student)) out2.refused.push(`${student}: has work recorded in the course already; drop them instead`);
+    else {
+      out2.enrollments = out2.enrollments.filter((entry2) => entry2 !== row);
+      out2.done.push(student);
+    }
+  }
+  return out2;
+};
+var dropStudents = (enrollments, run3, students2, today2) => {
+  const out2 = { enrollments: [], done: [], refused: [] };
+  for (const student of students2) {
+    if (!enrollments.some((entry2) => entry2.course_version_id === run3 && entry2.student_id === student)) out2.refused.push(`${student}: not on ${run3}'s roster`);
+  }
+  out2.enrollments = enrollments.map((entry2) => {
+    if (entry2.course_version_id !== run3 || !students2.includes(entry2.student_id)) return entry2;
+    if (entry2.status === "dropped") {
+      out2.refused.push(`${entry2.student_id}: already dropped`);
+      return entry2;
+    }
+    out2.done.push(entry2.student_id);
+    const dropped = { ...entry2, status: "dropped" };
+    if (entry2.lms?.in_course === false) {
+      dropped.lms = { ...entry2.lms, note: `Removed from Canvas: missing since ${entry2.lms.since}, marked dropped on ${today2}.` };
+    }
+    return dropped;
+  });
+  return out2;
 };
 var ENROLLMENTS_HEADER = `# Course membership. Written by \`ainar roster import\`.
 #
@@ -43830,6 +43874,32 @@ var matchSections = (sections, context) => {
   const place = (group3, user) => {
     const canvasId = clean(user.id);
     const found = (student, how) => {
+      const said2 = links.has(canvasId);
+      const back = context.run ? store.people[student]?.taken_back?.[context.run] : void 0;
+      if (back && !said2) {
+        return {
+          group: group3,
+          canvasId,
+          student: null,
+          how: null,
+          institutionalId: null,
+          user,
+          takenBack: true,
+          problem: `is ${student}, whom you took back off the roster on ${back}; --link ${canvasId}=${student} adds them again`
+        };
+      }
+      if (how === "close" && context.holdClose && !said2) {
+        return {
+          group: group3,
+          canvasId,
+          student: null,
+          how: null,
+          institutionalId: null,
+          user,
+          held: student,
+          problem: `is close in spelling to ${student}: held until you say it is them (--link ${canvasId}=${student})`
+        };
+      }
       const holder = claimed.get(student);
       if (holder) {
         return {
@@ -80486,7 +80556,18 @@ var ACTIONS = [
     cli: { command: ["defence", "batch"], flags: ["--confirm"] },
     chat: { verbs: SEND, nouns: [["\u0437\u0430\u043F\u0438\u0441", "recording"], ["\u0440\u0430\u0441\u0448\u0438\u0444\u0440\u043E\u0432", "transcri"]] }
   },
-  { id: "roster.remove", level: "word", enforced: "prompt", title: "Take a student off the roster" },
+  // POL-12: one student at a time, from Today's "Class list" card; and
+  // everyone absent from Canvas at once, which is the same removal.
+  { id: "roster.remove", level: "word", enforced: "press", title: "Take a student off the roster", cli: { command: ["roster", "drop"] } },
+  {
+    id: "roster.drop_absent",
+    level: "word",
+    enforced: "press",
+    title: "Mark everyone absent from Canvas dropped",
+    cli: { command: ["roster", "sync"], flags: ["--drop-absent"] }
+  },
+  // The Undo of an unattended sync's additions, from "What I did".
+  { id: "roster.unadd", level: "word", enforced: "press", title: "Take back students a roster sync added", cli: { command: ["roster", "unadd"] } },
   // Who a scanned paper is: the pane's Scans tab. `scan_pile` does not offer
   // it, and the sandbox refuses the shell's write to the submissions folder.
   { id: "scans.assign", level: "word", enforced: "sandbox", title: "Say which student a scanned paper is", cli: { command: ["scans", "assign"] } },
@@ -80510,7 +80591,10 @@ var ACTIONS = [
   {
     id: "roster.add",
     level: "report",
-    enforced: "prompt",
+    // POL-12: the harness runs `roster sync --unattended` on its schedule
+    // (server/scheduler.js) — daily in a run's first three weeks, weekly
+    // after — and notes what it added in "What I did", with Undo.
+    enforced: "none",
     title: "Add new students found by a roster sync",
     trigger: { on: { schedule: "sync" }, then: "does" }
   },
@@ -80970,9 +81054,15 @@ var HELP = `ainar \u2014 the AINAR course model CLI
                          [--email-column C] [--group-column C]
                          [--delimiter D] [--group G] [--keep-absent] [--dry-run]
   roster sync [--run RUN] [--group G] [--link CANVAS_ID=STUDENT-X ...]
-              [--drop-absent] [--dry-run] [--connection NAME]
+              [--drop-absent] [--dry-run] [--connection NAME] [--unattended]
                                            the class list from each Canvas course
-                                           the run names; adds who is new
+                                           the run names; adds who is new.
+                                           --unattended (the harness's schedule,
+                                           POL-12): adds only, holds close
+                                           spellings, returns nobody dropped
+  roster unadd RUN --student S[,S\u2026]       take back students a sync added (no
+                                           work yet); later syncs leave them out
+  roster drop RUN --student S[,S\u2026]        mark students dropped (a press)
   roster show [--run RUN] [--out PATH]     PRIVATE: names, to a terminal
   roster whois STUDENT-XXXXXX              PRIVATE: one identity
   roster github STUDENT-XXXXXX [--login NAME | --clear]
@@ -84665,7 +84755,9 @@ Next: \`ainar validate ${courseId}\`, then the scans \u2014 \`scans plan ${runId
       const writeRoster = (bundle, resolvedRun, store, result, {
         groups,
         markDropped,
-        presence = null
+        presence = null,
+        keepDropped = false,
+        unsure = null
       }) => {
         out(`  ${result.added.length} new to the roster, ${result.known.length} already known`);
         for (const note2 of result.skipped) out(`  skipped ${note2}`);
@@ -84679,7 +84771,7 @@ Next: \`ainar validate ${courseId}\`, then the scans \u2014 \`scans plan ${runId
         const onDisk = readEnrollments(path);
         const mine = onDisk.filter((entry2) => entry2.course_version_id === resolvedRun);
         const others = onDisk.filter((entry2) => entry2.course_version_id !== resolvedRun);
-        const merged2 = reconcileEnrollments(mine, result.enrollments, { groups, markDropped, presence });
+        const merged2 = reconcileEnrollments(mine, result.enrollments, { groups, markDropped, presence, keepDropped, unsure });
         const say = (label, ids) => {
           if (!ids.length) return;
           const shown3 = ids.slice(0, 20).join(", ") + (ids.length > 20 ? ", \u2026" : "");
@@ -84695,6 +84787,7 @@ Next: \`ainar validate ${courseId}\`, then the scans \u2014 \`scans plan ${runId
           say(`newly not in ${presence.source}`, merged2.missing);
           say(`back in ${presence.source}`, merged2.back);
         }
+        say("still dropped", merged2.stillDropped);
         if (args.includes("--dry-run")) {
           out("\ndry run \u2014 nothing written");
           for (const enrollment of merged2.enrollments.slice(0, 5)) {
@@ -84703,14 +84796,19 @@ Next: \`ainar validate ${courseId}\`, then the scans \u2014 \`scans plan ${runId
           if (merged2.enrollments.length > 5) {
             out(`  \u2026 and ${merged2.enrollments.length - 5} more`);
           }
-          return;
+          return { merged: merged2, wrote: null };
         }
         const written = [...others, ...merged2.enrollments];
-        mkdirSync29(dirname27(path), { recursive: true });
-        writeFileSync28(path, ENROLLMENTS_HEADER + dump({ enrollments: written }), {
-          encoding: "utf-8"
-        });
+        const text2 = ENROLLMENTS_HEADER + dump({ enrollments: written });
         const saved = store.save();
+        if (existsSync41(path) && readFileSync51(path, "utf-8").replace(/\r\n/g, "\n") === text2.replace(/\r\n/g, "\n")) {
+          out(`
+${relative13(root, path).split(/[\\/]/).join("/")} unchanged`);
+          out(`wrote ${saved}  (identities, outside the repository)`);
+          return { merged: merged2, wrote: null };
+        }
+        mkdirSync29(dirname27(path), { recursive: true });
+        writeFileSync28(path, text2, { encoding: "utf-8" });
         const active2 = merged2.enrollments.filter((entry2) => entry2.status === "active").length;
         out(
           `
@@ -84724,6 +84822,7 @@ wrote ${relative13(root, path).split(/[\\/]/).join("/")}  (${merged2.enrollments
           for (const issue of issues.errors) console.error(`    ${describe2(issue)}`);
           process.exit(1);
         }
+        return { merged: merged2, wrote: relative13(root, path).split(/[\\/]/).join("/") };
       };
       if (sub === "import") {
         const file = rest[1];
@@ -84776,7 +84875,13 @@ wrote ${relative13(root, path).split(/[\\/]/).join("/")}  (${merged2.enrollments
         const enrolled = new Set(
           enrollmentsOf(bundle, resolvedRun).filter((entry2) => entry2.status === "active" || entry2.status === "dropped").map((entry2) => entry2.student_id)
         );
-        const matches = matchSections(sections, { store, salt, enrolled, links });
+        const unattended = args.includes("--unattended");
+        if (unattended && args.includes("--drop-absent")) throw new Error("--unattended never drops anyone; leave out --drop-absent");
+        const matches = matchSections(sections, { store, salt, enrolled, links, run: resolvedRun, holdClose: unattended });
+        for (const student of links.values()) {
+          const back = store.people[student]?.taken_back;
+          if (back?.[resolvedRun]) delete back[resolvedRun];
+        }
         out(`Canvas ${config.base_url} (from ${config.source})`);
         for (const section of sections) {
           out(`  ${(section.group ?? resolvedRun).padEnd(16)} course ${section.courseId.padEnd(8)} ${String(section.users.length).padStart(3)} student(s)`);
@@ -84806,12 +84911,63 @@ wrote ${relative13(root, path).split(/[\\/]/).join("/")}  (${merged2.enrollments
           today: today()
         });
         recordCanvasIds(matches, store);
-        writeRoster(bundle, resolvedRun, store, result, {
+        const held3 = matches.filter((match) => match.held);
+        const { merged: merged2, wrote } = writeRoster(bundle, resolvedRun, store, result, {
           // Only the sections read can speak for who is absent from them.
           groups: sections.map((section) => section.group).filter((label) => !!label),
-          markDropped: args.includes("--drop-absent"),
-          presence: { source: "Canvas", today: today() }
+          markDropped: !unattended && args.includes("--drop-absent"),
+          presence: { source: "Canvas", today: today() },
+          keepDropped: unattended,
+          // A close spelling held back may well be the student it resembles:
+          // not noted missing for it.
+          unsure: new Set(held3.map((match) => match.held))
         });
+        if (unattended) {
+          out(
+            "ainar-roster-sync: " + JSON.stringify({
+              run: resolvedRun,
+              wrote,
+              added: merged2.arrived,
+              missing: merged2.missing,
+              back: merged2.back,
+              still_dropped: merged2.stillDropped,
+              held: held3.map((match) => ({ canvas_id: match.canvasId, student: match.held, group: match.group })),
+              left_out: matches.filter((match) => !match.student && !match.held && !match.takenBack).length,
+              taken_back: matches.filter((match) => match.takenBack).length
+            })
+          );
+        }
+        break;
+      }
+      if (sub === "unadd" || sub === "drop") {
+        const runId = rest[1];
+        const students2 = flagList("student").flatMap((value) => value.split(",")).map((value) => value.trim()).filter(Boolean);
+        if (!runId || !students2.length) throw new Error(`usage: roster ${sub} RUN --student STUDENT-X[,STUDENT-Y]`);
+        for (const student of students2) if (!/^STUDENT-[A-Z0-9]+$/.test(student)) throw new Error(`not a pseudonym: ${student}`);
+        const bundle = forRun(runId);
+        const courseId = bundle.course.course_id;
+        const courseDir = join54(root, "courses", courseId);
+        const path = join54(courseDir, "enrollments.yaml");
+        const onDisk = readEnrollments(path);
+        const day = today();
+        const { enrollments: kept, done, refused } = sub === "unadd" ? unaddStudents(onDisk, runId, students2, JSON.stringify(Object.entries(bundle).filter(([name]) => name !== "enrollments"))) : dropStudents(onDisk, runId, students2, day);
+        if (sub === "unadd" && done.length) {
+          const store = RosterStore.load(directory);
+          for (const student of done) {
+            const person = store.people[student];
+            if (person) person.taken_back = { ...person.taken_back ?? {}, [runId]: day };
+          }
+          store.save();
+        }
+        for (const line of refused) out(`  not ${sub === "unadd" ? "taken back" : "dropped"}  ${line}`);
+        if (!done.length) {
+          console.error(`
+nothing ${sub === "unadd" ? "taken back" : "dropped"}`);
+          process.exit(1);
+        }
+        writeFileSync28(path, ENROLLMENTS_HEADER + dump({ enrollments: kept }), { encoding: "utf-8" });
+        out(`${sub === "unadd" ? "took back" : "dropped"} ${done.join(", ")} on ${runId}`);
+        out(`wrote ${relative13(root, path).split(/[\\/]/).join("/")}`);
         break;
       }
       console.error(`unknown roster subcommand '${sub}'

@@ -14,7 +14,7 @@ import {
   recordCanvasIds,
   syncRows,
 } from "../src/lms/roster-sync.ts";
-import { RosterStore, buildRoster, pseudonym, reconcileEnrollments } from "../src/roster.ts";
+import { RosterStore, buildRoster, dropStudents, pseudonym, reconcileEnrollments, unaddStudents } from "../src/roster.ts";
 
 const CONFIG = { base_url: "https://canvas.example.edu", token: "secret" };
 const SALT = Buffer.from("a fixed salt for tests");
@@ -179,4 +179,75 @@ test("a whole sync: the newcomer arrives, nobody is dropped, the Canvas ids join
   const directory = new Directory(people.store, SALT);
   assert.equal(directory.pseudonymFor("200001", "sis-id"), people.aru);
   assert.equal(directory.pseudonymFor("B1X", "login"), people.aru);
+});
+
+test("POL-12: unattended, a close spelling is held for the professor and not noted missing", () => {
+  const people = registrar();
+  const enrolled = new Set([people.aru, people.bek]);
+  const canvas = [section("ENG-8", [user(1, "Aru Sapar"), user(2, "Bekzat Nurlam")])];
+
+  // The professor's own sync still settles it, and says to check.
+  const attended = matchSections(canvas, { store: people.store, salt: SALT, enrolled, run: RUN_ID });
+  assert.equal(attended[1]!.how, "close");
+
+  const matches = matchSections(canvas, { store: people.store, salt: SALT, enrolled, run: RUN_ID, holdClose: true });
+  assert.equal(matches[1]!.student, null);
+  assert.equal(matches[1]!.held, people.bek);
+  assert.match(matches[1]!.problem!, /--link 2=/);
+
+  const existing = [people.aru, people.bek].map((student, index) => ({
+    enrollment_id: `ENR-${index}`, course_version_id: RUN_ID, student_id: student, role: "student", status: "active",
+  }));
+  const incoming = existing.filter((entry) => entry.student_id === people.aru);
+  const merged = reconcileEnrollments(existing, incoming, {
+    markDropped: false,
+    presence: { source: "Canvas", today: "2026-10-02" },
+    unsure: new Set([people.bek]),
+  });
+  assert.deepEqual(merged.missing, []);
+  assert.equal(merged.enrollments.find((entry) => entry.student_id === people.bek)!.lms, undefined);
+
+  // Said with --link: placed, unattended or not.
+  const linked = matchSections(canvas, { store: people.store, salt: SALT, enrolled, run: RUN_ID, holdClose: true, links: parseLinks([`2=${people.bek}`]) });
+  assert.equal(linked[1]!.student, people.bek);
+});
+
+test("POL-12: a student taken back stays out of this run until --link, and a dropped one stays dropped", () => {
+  const people = registrar();
+  people.store.people[people.aru]!.taken_back = { [RUN_ID]: "2026-10-03" };
+  const canvas = [section("ENG-8", [user(1, "Aru Sapar")])];
+  const out = matchSections(canvas, { store: people.store, salt: SALT, enrolled: new Set([people.aru]), run: RUN_ID });
+  assert.equal(out[0]!.student, null);
+  assert.equal(out[0]!.takenBack, true);
+  // Another run is not this one's business.
+  assert.equal(matchSections(canvas, { store: people.store, salt: SALT, enrolled: new Set([people.aru]), run: "OTHER" })[0]!.student, people.aru);
+  assert.equal(matchSections(canvas, { store: people.store, salt: SALT, enrolled: new Set([people.aru]), run: RUN_ID, links: parseLinks([`1=${people.aru}`]) })[0]!.student, people.aru);
+
+  const dropped = [{ enrollment_id: "ENR-0", course_version_id: RUN_ID, student_id: people.aru, role: "student", status: "dropped" }];
+  const merged = reconcileEnrollments(dropped, [{ ...dropped[0]!, status: "active" }], { markDropped: false, keepDropped: true, presence: { source: "Canvas", today: "2026-10-04" } });
+  assert.deepEqual(merged.stillDropped, [people.aru]);
+  assert.deepEqual(merged.returned, []);
+  assert.equal(merged.enrollments[0]!.status, "dropped");
+});
+
+test("POL-12: unadd takes back only a student with no work; drop keeps the row and the Canvas date", () => {
+  const rows = ["STUDENT-AAA", "STUDENT-BBB"].map((student, index) => ({
+    enrollment_id: `ENR-${index}`, course_version_id: RUN_ID, student_id: student, role: "student", status: "active",
+  }));
+  const other = { ...rows[0]!, enrollment_id: "ENR-9", course_version_id: "OTHER" };
+  const unadd = unaddStudents([...rows, other], RUN_ID, ["STUDENT-AAA", "STUDENT-BBB", "STUDENT-CCC"], '{"submissions":[{"student_id":"STUDENT-BBB"}]}');
+  assert.deepEqual(unadd.done, ["STUDENT-AAA"]);
+  assert.equal(unadd.refused.length, 2);
+  assert.match(unadd.refused[0]!, /STUDENT-BBB: has work/);
+  // The other run's row for the same person is not touched.
+  assert.deepEqual(unadd.enrollments.map((entry) => entry.enrollment_id), ["ENR-1", "ENR-9"]);
+
+  const gone = [{ ...rows[0]!, lms: { in_course: false, since: "2026-10-01", note: "Not in Canvas since 2026-10-01; still active here until you drop them." } }, rows[1]!];
+  const drop = dropStudents(gone, RUN_ID, ["STUDENT-AAA"], "2026-10-05");
+  assert.deepEqual(drop.done, ["STUDENT-AAA"]);
+  assert.equal(drop.enrollments[0]!.status, "dropped");
+  assert.equal(drop.enrollments[0]!.lms!.since, "2026-10-01");
+  assert.match(drop.enrollments[0]!.lms!.note, /marked dropped on 2026-10-05/);
+  assert.equal(drop.enrollments[1]!.status, "active");
+  assert.match(dropStudents(drop.enrollments, RUN_ID, ["STUDENT-AAA"], "x").refused[0]!, /already dropped/);
 });

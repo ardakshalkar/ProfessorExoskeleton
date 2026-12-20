@@ -89,9 +89,9 @@ import { createScheduler, TICK_MS } from "./server/scheduler.js";
 import { startTelegram } from "./server/telegram/poller.js";
 import { createWords, rootFromRegistry } from "./server/words.js";
 import { workspaceRootFor } from "@ainar/core/src/workspace.ts";
-import { runScans } from "./server/actions.js";
+import { runOwn, runScans } from "./server/actions.js";
 import { noteCommit } from "./server/assistant.js";
-import { createCourseGit } from "./server/course-git.js";
+import { aroundOwn, createCourseGit, trackTurns, turnRunningIn } from "./server/course-git.js";
 
 export const name = "professor-pane";
 
@@ -344,6 +344,10 @@ export function apply(ctx) {
       const flush = setInterval(() => courseGit.tick(), 60_000);
       flush.unref?.();
       scoped.on("dispose", () => clearInterval(flush));
+    } else {
+      // Turns still counted, so the schedule's roster sync (POL-12) waits for one.
+      const track = trackTurns(rootFromRegistry(ctx.workspaceRegistry));
+      scoped.on("session/event", (session, event) => track(session, event));
     }
 
     let telegram = null;
@@ -367,7 +371,16 @@ export function apply(ctx) {
         }
         return [...found];
       };
-      const scheduler = createScheduler({ roots, run: (argv, root) => runScans(argv, root), telegram, say: (line) => scoped.logger?.info?.(line) });
+      // POL-12: the class list from Canvas, on its own account (runOwn), committed as the assistant's (aroundOwn).
+      const scheduler = createScheduler({
+        roots,
+        run: (argv, root) => runScans(argv, root),
+        runOwn: (argv, root) => runOwn(argv, root),
+        aroundOwn,
+        busy: (root) => turnRunningIn(root),
+        telegram,
+        say: (line) => scoped.logger?.info?.(line),
+      });
       // The first tick after the sidebar has listed its workspaces.
       const first = setTimeout(() => scheduler.tick(), 30_000);
       const timer = setInterval(() => scheduler.tick(), TICK_MS);

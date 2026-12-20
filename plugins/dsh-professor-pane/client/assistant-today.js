@@ -11,6 +11,9 @@
  * - **Proposed changes** — what the assistant would change in an accepted
  *   record (POL-8), kept beside it: each field as it is and as proposed, why,
  *   and what prompted it. Accept is the professor's word; Reject drops it.
+ * - **Class list** — what the unattended roster sync could not settle alone
+ *   (POL-12): a close spelling held ("Yes, it's them"), and students no longer
+ *   in Canvas ("Mark dropped" is the professor's word, or "Keep").
  * - **Standing orders** — given only here, by a press (POL-6, decided
  *   2026-12-19), with the template a reminder is filled from; revoked here.
  *
@@ -138,6 +141,78 @@ function OrderForm(props) {
   );
 }
 
+const who = (entry) => (entry.name ? entry.name + " · " : "") + entry.student + (entry.group ? " · " + entry.group : "");
+
+/**
+ * The class list's open questions (POL-12): a close spelling the unattended
+ * sync held, and students no longer in Canvas. Each answer is a press; the
+ * assistant never takes anyone off.
+ */
+function ClassList(props) {
+  const roster = props.roster;
+  if (!roster) return null;
+  const failed = roster.last && roster.last.ok === false;
+  const count = roster.held.length + roster.missing.length;
+  if (!count && !failed && !roster.uncommitted.length) return null;
+  const busy = props.busy;
+  return h(
+    Band,
+    { title: "Class list", count },
+    h(
+      "div",
+      { className: "pp-trows" },
+      failed ? h("p", { className: "pp-saveerr" }, "The last look at Canvas (" + when(roster.last.at) + ") failed: " + roster.last.error) : null,
+      roster.uncommitted.length
+        ? h(
+            "p",
+            { className: "pp-as" },
+            "The class list sync of " + when(roster.last ? roster.last.at : "") + " changed " + roster.uncommitted.join(", ") +
+              ", which already had your uncommitted changes, so it committed nothing. Commit it yourself when you are ready.",
+          )
+        : null,
+      roster.held.map((entry) =>
+        h(
+          "div",
+          { key: "held:" + entry.canvas_id, className: "pp-wrow pp-arow" },
+          h(
+            "div",
+            { className: "pp-trowtext pp-atext" },
+            h("b", null, "Is Canvas user " + entry.canvas_id + " " + who(entry) + "?"),
+            h("span", null, "The name in Canvas is spelled a little differently, so I did not decide it alone."),
+          ),
+          h(
+            "button",
+            { type: "button", className: "pp-segbtn", disabled: busy === "held:" + entry.canvas_id, onClick: () => props.press("/api/roster/link", { canvas_id: entry.canvas_id, student: entry.student }, "held:" + entry.canvas_id) },
+            busy === "held:" + entry.canvas_id ? "…" : "Yes, it's them",
+          ),
+        ),
+      ),
+      roster.missing.map((entry) =>
+        h(
+          "div",
+          { key: "gone:" + entry.student, className: "pp-wrow pp-arow" },
+          h(
+            "div",
+            { className: "pp-trowtext pp-atext" },
+            h("b", null, who(entry) + " is not in Canvas"),
+            h("span", null, "Missing since " + entry.since + ". Still active here until you drop them."),
+          ),
+          h(
+            "div",
+            { className: "pp-aacts" },
+            h(
+              "button",
+              { type: "button", className: "pp-segbtn", disabled: busy === "gone:" + entry.student, onClick: () => props.press("/api/roster/drop", { student: entry.student }, "gone:" + entry.student) },
+              busy === "gone:" + entry.student ? "…" : "Mark dropped",
+            ),
+            h("button", { type: "button", className: "pp-segbtn", title: "Keep them active; not asked again about this absence.", onClick: () => props.press("/api/roster/keep", { student: entry.student }, "keep:" + entry.student) }, "Keep"),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
 export function AssistantBands(props) {
   const [doc, setDoc] = React.useState(null);
   const [tick, setTick] = React.useState(0);
@@ -148,14 +223,14 @@ export function AssistantBands(props) {
 
   React.useEffect(() => {
     let live = true;
-    fetch(scoped(BASE + "/api/today/assistant" + run + "&r=" + props.revision + "." + tick, props.sessionId), { headers: { accept: "application/json" } })
+    fetch(scoped(BASE + "/api/today/assistant" + run + (props.names ? "&names=1" : "") + "&r=" + props.revision + "." + tick, props.sessionId), { headers: { accept: "application/json" } })
       .then((response) => response.json())
       .then((value) => live && setDoc(value))
       .catch((error) => live && setDoc({ error: String(error) }));
     return () => {
       live = false;
     };
-  }, [props.runId, props.sessionId, props.revision, tick]);
+  }, [props.runId, props.sessionId, props.revision, props.names, tick]);
 
   if (!doc) return null;
   if (doc.error) return h("p", { className: "pp-saveerr" }, doc.error);
@@ -249,6 +324,7 @@ export function AssistantBands(props) {
           ),
         )
       : null,
+    h(ClassList, { roster: doc.roster, busy, press }),
     doc.did.length
       ? h(
           Band,

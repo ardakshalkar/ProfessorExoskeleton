@@ -3301,10 +3301,8 @@ is worth building.
       - Undo is offered only where a real inverse exists; otherwise the line
         says why not.
       - The assistant's own level-1 actions: a turn's commit is a line with
-        Revert since POL-11. Adding students on a roster sync (POL-12) is
-        not built, and should
-        write a line here when it is (the harness can note one from an
-        `ainar-did:` line, as it notes `ainar-word-used:`).
+        Revert since POL-11. Students the harness's roster sync added are a
+        line with "Take them back off" since POL-12 (2026-12-20).
 - [x] **POL-8** Proposals beside the accepted. A proposed revision of an
       accepted record (an assignment, a question, a slide's text, a deadline,
       a weight) is kept as a draft version beside it, with why and what
@@ -3412,8 +3410,43 @@ is worth building.
         writes through the harness and reads as a press. Only DSH: in Claude
         Code nothing commits.
       - `PROFESSOR_PANE_GIT=0` turns it off. index.js changed: a restart.
-- [ ] **POL-12** A roster sync adds new students on its own, at level 1, and
+- [x] **POL-12** A roster sync adds new students on its own, at level 1, and
       only proposes a removal. `S` · depends: E32
+      Done 2026-12-20, without the rest of E32: the harness already reads the
+      Canvas token from the credentials, with no browser, so only the class
+      list was needed, on the scheduler POL-9 runs. Decided with the professor:
+      - **When:** the roster changes little — daily in a run's first three
+        weeks and the week before it, weekly after, until it ends; otherwise
+        when asked (`/sync-roster`, Sync all). Only a run with a Canvas course
+        recorded, and never while a turn runs in the workspace.
+      - **What it does:** `roster sync --unattended` adds who is new and nothing
+        else. A close spelling is held for the professor (the sync standard:
+        unsure matches wait) and not noted missing; nobody is dropped; a
+        student the professor dropped stays dropped (`stillDropped`). It ends
+        with an `ainar-roster-sync:` JSON line the scheduler reads.
+      - **Undo:** "Take them back off" runs `roster unadd RUN --student …`
+        (a press, policy `roster.unadd`): the row goes if nothing in the course
+        names them yet (else: drop them), and `taken_back[run]` in the private
+        roster keeps later syncs from adding them again until `--link`.
+      - **Git:** one commit of the assistant's (`Ainar-Commit: roster-sync`,
+        course-git.js `aroundOwn`), not the professor's. A file already
+        uncommitted before the sync is left uncommitted, and Today says so.
+      - **Removal is only proposed:** Today's "Class list" band lists who is
+        no longer in Canvas — "Mark dropped" (`roster drop`, a press, policy
+        `roster.remove` now held by the CLI) or "Keep" (not asked again about
+        that absence) — and each held close spelling with "Yes, it's them"
+        (an unattended sync with `--link`). Telegram is told what was added,
+        missing and held; a failing sync is told once, not daily.
+      - `roster sync --drop-absent` is now held by the CLI too (policy
+        `roster.drop_absent`): no removal is the assistant's. "Yes, it's
+        them" notes any newcomers it brought in, with the same Undo.
+      - The harness's own sync runs unsigned (`runOwn`): no press of the
+        professor's is spent on it. Turns are counted even with
+        `PROFESSOR_PANE_GIT=0` (`trackTurns`).
+      - An unchanged class list is no write at all (`writeRoster` compares,
+        line endings aside).
+      - Not yet: "No, someone else" for a held match (the professor uses
+        `/sync-roster` with `--link`). index.js changed: a restart.
 - [ ] **POL-13** Claude Code gets what DSH's sandbox gives. A `PreToolUse`
       hook denies reads of `~/.ainar/roster`, `connections.json` and
       `.credentials.yaml`, and any write of `approval: approved`,
@@ -3535,9 +3568,10 @@ SMP-4 (what a defence changes).
    falsifiable.
 5. **MCP-1.** A half-day spike that may end the skills hand-sync.
 
-**The proactive assistant (E46):** POL-1 to POL-11 are done, and POL-16 is decided (2026-12-18): the pane and
+**The proactive assistant (E46):** POL-1 to POL-12 are done, and POL-16 is decided (2026-12-18): the pane and
 the chat only. POL-5 is done for DSH (Claude Code waits on POL-13). POL-3 is done (2026-12-19): every word-level command is held by the CLI.
-POL-6, POL-7, POL-8, POL-9 and POL-11 are done (2026-12-19). Next: proposals for a slide's text (the rest of POL-8), then POL-12.
+POL-6, POL-7, POL-8, POL-9 and POL-11 are done (2026-12-19); POL-12 on 2026-12-20, the class list from Canvas on the harness's schedule.
+Next: proposals for a slide's text (the rest of POL-8).
 
 **Then:** SMP-1 → SMP-3 before the next homework with a defence; KT-1 as a
 research note in a quiet week; and the larger bet UI-2 → UI-3 → UI-7 → UI-8,

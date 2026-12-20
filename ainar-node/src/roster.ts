@@ -522,6 +522,18 @@ export interface ReconcileOptions {
    * saying so. A registrar's file says nothing about the LMS; it has none.
    */
   presence?: { source: string; today: string } | null;
+  /**
+   * POL-12, the unattended sync: a `dropped` student the export lists again
+   * stays dropped (`stillDropped`) — the professor dropped them, and only
+   * they take that back.
+   */
+  keepDropped?: boolean;
+  /**
+   * Students the export may well list under a spelling nobody has confirmed
+   * (a close match held for the professor): neither dropped nor noted
+   * missing, because they may not be.
+   */
+  unsure?: ReadonlySet<string> | null;
 }
 
 export interface ReconcileResult {
@@ -538,6 +550,8 @@ export interface ReconcileResult {
   missing: string[];
   /** With `presence`: missing at an earlier sync, listed again now. */
   back: string[];
+  /** With `keepDropped`: dropped, listed again, and left dropped. */
+  stillDropped: string[];
 }
 
 /**
@@ -588,10 +602,23 @@ export const reconcileEnrollments = (
     held: [],
     missing: [],
     back: [],
+    stillDropped: [],
   };
 
   for (const current of existing) {
     const match = byStudent.get(current.student_id);
+
+    if (match && current.status === "dropped" && options.keepDropped) {
+      matched.add(current.student_id);
+      result.enrollments.push({ ...current });
+      result.stillDropped.push(current.student_id);
+      continue;
+    }
+
+    if (!match && options.unsure?.has(current.student_id)) {
+      result.enrollments.push({ ...current });
+      continue;
+    }
 
     if (match) {
       matched.add(current.student_id);
@@ -666,7 +693,60 @@ export const reconcileEnrollments = (
   return result;
 };
 
-export const ENROLLMENTS_HEADER = `# Course membership. Written by \`ainar roster import\`.
+// --------------------------------------------------------------------------
+// One student at a time (POL-12): taken back, or dropped
+// --------------------------------------------------------------------------
+
+export interface PerStudent {
+  enrollments: Enrollment[];
+  done: string[];
+  refused: string[];
+}
+
+/**
+ * Take back students a sync added: their row in this run goes. Only a
+ * student nothing else in the course names yet (`elsewhere`, the course's
+ * other records as text) — once they have work, it is a drop, which keeps it.
+ * The caller notes them in the private roster as taken back
+ * (`taken_back[run]`), so the next sync leaves them out.
+ */
+export const unaddStudents = (enrollments: readonly Enrollment[], run: string, students: readonly string[], elsewhere: string): PerStudent => {
+  const out: PerStudent = { enrollments: [...enrollments], done: [], refused: [] };
+  for (const student of students) {
+    const row = out.enrollments.find((entry) => entry.course_version_id === run && entry.student_id === student);
+    if (!row) out.refused.push(`${student}: not on ${run}'s roster`);
+    else if (elsewhere.includes(student)) out.refused.push(`${student}: has work recorded in the course already; drop them instead`);
+    else {
+      out.enrollments = out.enrollments.filter((entry) => entry !== row);
+      out.done.push(student);
+    }
+  }
+  return out;
+};
+
+/** Mark students `dropped` in this run. Nothing is deleted; a Canvas absence keeps its date. */
+export const dropStudents = (enrollments: readonly Enrollment[], run: string, students: readonly string[], today: string): PerStudent => {
+  const out: PerStudent = { enrollments: [], done: [], refused: [] };
+  for (const student of students) {
+    if (!enrollments.some((entry) => entry.course_version_id === run && entry.student_id === student)) out.refused.push(`${student}: not on ${run}'s roster`);
+  }
+  out.enrollments = enrollments.map((entry) => {
+    if (entry.course_version_id !== run || !students.includes(entry.student_id)) return entry;
+    if (entry.status === "dropped") {
+      out.refused.push(`${entry.student_id}: already dropped`);
+      return entry;
+    }
+    out.done.push(entry.student_id);
+    const dropped: Enrollment = { ...entry, status: "dropped" };
+    if (entry.lms?.in_course === false) {
+      dropped.lms = { ...entry.lms, note: `Removed from Canvas: missing since ${entry.lms.since}, marked dropped on ${today}.` };
+    }
+    return dropped;
+  });
+  return out;
+};
+
+export const ENROLLMENTS_HEADER =`# Course membership. Written by \`ainar roster import\`.
 #
 # Pseudonymous identifiers only. The mapping to real students lives outside
 # this repository — see \`ainar roster status\` for where — and must never be
