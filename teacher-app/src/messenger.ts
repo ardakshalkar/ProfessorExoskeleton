@@ -12,13 +12,18 @@ export interface Button {
 export interface Messenger {
   /** Which messenger: half of who a person is. */
   channel: string;
-  /** Throws `Blocked` when this person closed the chat to the bot. */
+  /**
+   * Throws `Blocked` when this person closed the chat to the bot, and an error
+   * with `retryAfter` (seconds) when nothing was sent and it may be tried then.
+   */
   send(chat: string, text: string, buttons?: Button[][]): Promise<void>;
   typing(chat: string): Promise<void>;
   /** The tap was seen; and the card it was on can no longer be tapped. */
   tapped(tap: Tap): Promise<void>;
   /** A link that adds the bot to a group and brings `code` back from there. */
   groupLink(code: string): Promise<string>;
+  /** A link that opens the private chat with the bot and brings `code`. */
+  startLink(code: string): string;
 }
 
 export class Blocked extends Error {}

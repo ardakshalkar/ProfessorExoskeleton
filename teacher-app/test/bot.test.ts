@@ -157,7 +157,7 @@ test("/forget leaves nothing", async () => {
   await w.write("a", "/forget");
   await w.tap("a", w.button("a"));
   assert.equal(w.lastTo("a").text, T.forgotten);
-  for (const table of ["teachers", "accounts", "ledger", "reservations", "classes", "students", "deadlines", "cards", "told", "turns"]) {
+  for (const table of ["teachers", "accounts", "ledger", "reservations", "classes", "students", "deadlines", "cards", "told", "turns", "members", "joining", "batches", "deliveries", "day_use", "student_turns"]) {
     assert.equal((await pool.query(`SELECT 1 FROM app.${table}`)).rows.length, 0, table);
   }
 });

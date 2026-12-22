@@ -1,13 +1,15 @@
 /**
- * The database, and the two ways into it (schema.sql).
+ * The database, and the ways into it (schema.sql).
  *
  * `asTeacher` is where a teacher's records are read and written: its
  * transaction runs as a role that row-level security binds, for one teacher.
  * A query there that forgets its WHERE still sees only that teacher's rows.
  *
- * `asOwner` passes over that, so it is used only in this file and allowance.ts,
- * for what comes before a teacher is known and for what a teacher may not do
- * to themself.
+ * `asStudent` is the same for one student in one class, and sees far less.
+ *
+ * `asOwner` passes over both, so it is used only in this file, members.ts and
+ * allowance.ts, for what comes before a person is known and for what they may
+ * not do to themself.
  */
 
 import { randomBytes } from "node:crypto";
@@ -26,6 +28,15 @@ export interface Teacher {
   timezone: string;
   digest_hour: number | null;
   active_class: string | null;
+  as_student: boolean;
+  replying: Replying | null;
+}
+
+/** The student whose question the teacher's next words answer. */
+export interface Replying {
+  member_id: string;
+  question: string;
+  until: string;
 }
 
 export interface ClassRow {
@@ -34,7 +45,16 @@ export interface ClassRow {
   group_chat: string | null;
   auto_remind: boolean;
   students: number;
+  /** Students the bot can write to. */
+  joined: number;
+  join_code: string | null;
+  email_domain: string | null;
+  helper_limit: number | null;
+  about: string | null;
 }
+
+/** Whether a message to the class would reach anyone. */
+export const hasAudience = (cls: Pick<ClassRow, "group_chat" | "joined">): boolean => Boolean(cls.group_chat) || cls.joined > 0;
 
 export interface Deadline {
   id: string;
@@ -42,8 +62,6 @@ export interface Deadline {
   class_title: string;
   title: string;
   due_at: Date;
-  group_chat: string | null;
-  auto_remind: boolean;
 }
 
 export const schemaSql = (): string => readFileSync(new URL("./schema.sql", import.meta.url), "utf-8");
@@ -78,7 +96,14 @@ export const asTeacher = <R>(pool: SqlPool, teacherId: string, work: (client: Sq
     return work(client);
   });
 
-const TEACHER = "id, channel, person, chat, name, timezone, digest_hour, active_class";
+export const asStudent = <R>(pool: SqlPool, memberId: string, work: (client: SqlClient) => Promise<R>): Promise<R> =>
+  inTransaction(pool, async (client) => {
+    await client.query("SELECT set_config('ainar.member_id', $1, true)", [memberId]);
+    await client.query("SET LOCAL ROLE ainar_student");
+    return work(client);
+  });
+
+const TEACHER = "id, channel, person, chat, name, timezone, digest_hour, active_class, as_student, replying";
 
 /** A code nobody guesses, short enough for a link and a button. */
 export const newNonce = (): string => randomBytes(15).toString("base64url");
@@ -93,6 +118,9 @@ export const teacherOf = async (pool: SqlPool, channel: string, person: string):
   );
   return found.rows[0] ?? null;
 };
+
+export const teacherById = async (pool: SqlPool, id: string): Promise<Teacher | null> =>
+  (await pool.query<any>(`SELECT ${TEACHER} FROM app.teachers WHERE id = $1`, [id])).rows[0] ?? null;
 
 /** Everyone the schedule looks at. */
 export const reachableTeachers = async (pool: SqlPool): Promise<Teacher[]> =>
@@ -132,8 +160,21 @@ export const joinWith = (
   });
 
 /** The teacher and every row that is theirs (each table cascades). */
+/** Teachers who closed the chat after confirming something that is not all sent. */
+export const awayWithUnsent = async (pool: SqlPool): Promise<Teacher[]> =>
+  (
+    await pool.query<any>(
+      `SELECT ${TEACHER} FROM app.teachers t WHERE blocked_at IS NOT NULL
+          AND EXISTS (SELECT 1 FROM app.batches b WHERE b.teacher_id = t.id AND b.reported_at IS NULL)`,
+    )
+  ).rows;
+
 export const forgetTeacher = (pool: SqlPool, teacherId: string) =>
-  pool.query("DELETE FROM app.teachers WHERE id = $1", [teacherId]);
+  asOwner(pool, async (db) => {
+    // The account first, as the allowance does: a student's call may be paying from it now.
+    await db.query("SELECT 1 FROM app.accounts WHERE teacher_id = $1 FOR UPDATE", [teacherId]);
+    await db.query("DELETE FROM app.teachers WHERE id = $1", [teacherId]);
+  });
 
 export const readSetting = async (pool: SqlPool, key: string): Promise<string | null> =>
   (await pool.query<any>("SELECT value FROM app.settings WHERE key = $1", [key])).rows[0]?.value ?? null;
@@ -144,11 +185,17 @@ export const writeSetting = (pool: SqlPool, key: string, value: string) =>
     [key, value],
   );
 
-/** What has served its time: used and expired cards, month-old words, year-old marks. */
+/** What has served its time: spent cards, month-old words, year-old marks, and what was left on the way in. */
 export const sweep = async (pool: SqlPool) => {
   await pool.query("DELETE FROM app.cards WHERE expires_at < now() - interval '1 day'");
   await pool.query("DELETE FROM app.turns WHERE at < now() - interval '30 days'");
   await pool.query("DELETE FROM app.told WHERE at < now() - interval '1 year'");
+  await pool.query("DELETE FROM app.student_turns WHERE at < now() - interval '30 days'");
+  await pool.query("DELETE FROM app.batches WHERE reported_at < now() - interval '7 days'");
+  await pool.query("DELETE FROM app.joining WHERE at < now() - interval '1 day'");
+  await pool.query("DELETE FROM app.mails WHERE at < now() - interval '1 day'");
+  await pool.query("DELETE FROM app.day_use WHERE day < current_date - 7");
+  await pool.query("DELETE FROM app.members WHERE state = 'refused' AND chosen_at < now() - interval '1 day'");
 };
 
 // ------------------------------------------------- a teacher's own, inside asTeacher
@@ -156,7 +203,8 @@ export const sweep = async (pool: SqlPool) => {
 export const classesOf = async (db: SqlClient): Promise<ClassRow[]> =>
   (
     await db.query<any>(
-      `SELECT id, title, group_chat, auto_remind,
+      `SELECT id, title, group_chat, auto_remind, join_code, email_domain, helper_limit, about,
+              (SELECT count(*)::int FROM app.members m WHERE m.class_id = c.id AND m.state = 'joined') AS joined,
               (SELECT count(*)::int FROM app.students s WHERE s.class_id = c.id) AS students
          FROM app.classes c ORDER BY created_at, title`,
     )
@@ -182,8 +230,21 @@ export const addStudents = async (db: SqlClient, teacher: string, classId: strin
   return added;
 };
 
-export const studentsOf = async (db: SqlClient, classId: string): Promise<{ id: string; name: string }[]> =>
-  (await db.query<any>("SELECT id, name FROM app.students WHERE class_id = $1 ORDER BY name", [classId])).rows;
+export interface StudentRow {
+  id: string;
+  name: string;
+  /** Who is behind the name, once they joined. */
+  member_id: string | null;
+}
+
+export const studentsOf = async (db: SqlClient, classId: string): Promise<StudentRow[]> =>
+  (
+    await db.query<any>(
+      `SELECT s.id, s.name, m.id AS member_id FROM app.students s LEFT JOIN app.members m ON m.student_id = s.id
+        WHERE s.class_id = $1 ORDER BY s.name`,
+      [classId],
+    )
+  ).rows;
 
 export const addDeadline = async (db: SqlClient, teacher: string, classId: string, title: string, due: Date): Promise<string> =>
   (
@@ -197,22 +258,14 @@ export const addDeadline = async (db: SqlClient, teacher: string, classId: strin
 export const deadlinesOf = async (db: SqlClient, from: Date, id: string | null = null): Promise<Deadline[]> =>
   (
     await db.query<any>(
-      `SELECT d.id, d.class_id, d.title, d.due_at, c.title AS class_title, c.group_chat, c.auto_remind
+      `SELECT d.id, d.class_id, d.title, d.due_at, c.title AS class_title
          FROM app.deadlines d JOIN app.classes c ON c.id = d.class_id
         WHERE d.due_at > $1 AND ($2::uuid IS NULL OR d.id = $2::uuid) ORDER BY d.due_at, d.title`,
       [from.toISOString(), id],
     )
   ).rows.map((row) => ({ ...row, due_at: new Date(row.due_at) }));
 
-/**
- * Claim a fact to be told: true once per key, whoever asks at the same time.
- * `note` is what the teacher is still to hear about it (schedule.ts).
- */
-export const claim = async (db: SqlClient, teacher: string, key: string, note: string | null = null): Promise<boolean> =>
-  (
-    await db.query("INSERT INTO app.told (teacher_id, key, note) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING key", [
-      teacher,
-      key,
-      note,
-    ])
-  ).rows.length > 0;
+/** Claim a fact to be told: true once per key, whoever asks at the same time. */
+export const claim = async (db: SqlClient, teacher: string, key: string): Promise<boolean> =>
+  (await db.query("INSERT INTO app.told (teacher_id, key) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING key", [teacher, key]))
+    .rows.length > 0;

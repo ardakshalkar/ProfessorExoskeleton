@@ -6,6 +6,7 @@
  * is used once, and expires.
  */
 
+import { newClassCode } from "./members.ts";
 import type { Button } from "./messenger.ts";
 import {
   type SqlClient,
@@ -15,6 +16,7 @@ import {
   addStudents,
   classesOf,
   deadlinesOf,
+  hasAudience,
   newNonce,
 } from "./store.ts";
 import { T } from "./texts.ts";
@@ -28,7 +30,15 @@ export type Action =
   | { do: "drop_deadline"; deadline_id: string }
   | { do: "choose"; class_id: string }
   | { do: "auto_remind"; class_id: string; on: boolean }
-  /** Send `text` to the class's group. With a deadline, only while it is still due then. */
+  | { do: "open_code"; class_id: string; open: boolean }
+  | { do: "accept"; member_ids: string[] }
+  | { do: "refuse"; member_id: string }
+  | { do: "remove"; student_id: string }
+  | { do: "reply"; member_id: string; question: string }
+  /** Send `text` to one student. */
+  | { do: "write"; member_id: string; text: string }
+  | { do: "helper"; class_id: string; limit: number }
+  /** Send `text` to the class's students. With a deadline, only while it is still due then. */
   | { do: "post"; class_id: string; text: string; deadline?: { id: string; due: string } }
   | { do: "ask"; prompt: string }
   | { do: "link"; class_id: string }
@@ -108,8 +118,25 @@ export const applyToRecords = async (db: SqlClient, teacher: Teacher, action: Ac
     case "auto_remind": {
       const cls = await classNow(action.class_id);
       if (!cls) return T.stale;
+      if (action.on && !hasAudience(cls)) return T.nobody(cls.title);
       await db.query("UPDATE app.classes SET auto_remind = $2 WHERE id = $1", [cls.id, action.on]);
       return T.autoDone(cls.title, action.on);
+    }
+    case "helper": {
+      const cls = await classNow(action.class_id);
+      if (!cls) return T.stale;
+      await db.query("UPDATE app.classes SET helper_limit = $2 WHERE id = $1", [cls.id, action.limit]);
+      return T.helperOn(cls.title, action.limit);
+    }
+    case "open_code": {
+      const cls = await classNow(action.class_id);
+      if (!cls) return T.stale;
+      if (action.open) {
+        await db.query("UPDATE app.classes SET join_code = $2 WHERE id = $1", [cls.id, newClassCode()]);
+        return null; // bot.ts shows it
+      }
+      await db.query("UPDATE app.classes SET join_code = NULL WHERE id = $1", [cls.id]);
+      return T.codeClosed(cls.title);
     }
     default:
       return null;

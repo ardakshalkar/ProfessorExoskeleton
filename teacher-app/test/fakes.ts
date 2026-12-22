@@ -63,6 +63,7 @@ export const fakeMessenger = () => {
     typing: async () => {},
     tapped: async () => {},
     groupLink: async (code) => `https://example.test/${code}`,
+    startLink: (code) => `https://example.test/${code}`,
   };
   return { messenger, sent, failing, Blocked };
 };
@@ -95,7 +96,9 @@ export const world = (pool: SqlPool) => {
   };
   const time = { now: MORNING };
   const say = (line: string) => void said.push(line);
-  const bot = createBot({ pool, messenger: fake.messenger, model, modelId: DEFAULT_MODEL, say, now: () => time.now });
+  const mails: { to: string; text: string }[] = [];
+  const mailer = { send: async (to: string, _subject: string, text: string) => void mails.push({ to, text }) };
+  const bot = createBot({ pool, messenger: fake.messenger, mailer, model, modelId: DEFAULT_MODEL, say, now: () => time.now });
   const from = (person: string) => ({ id: person, name: person });
   const write = (person: string, text: string, group?: string) =>
     bot.receive({ kind: "text", person: from(person), chat: group ?? person, private: !group, text });
@@ -112,7 +115,7 @@ export const world = (pool: SqlPool) => {
     await write(person, "/link");
     await write(person, `/start ${lastTo(person).text.split("/").at(-1)}`, group);
   };
-  return { ...fake, pool, bot, asked, answers, said, time, say, write, tap, lastTo, button, teacher, link };
+  return { ...fake, pool, bot, asked, answers, said, time, say, write, tap, lastTo, button, teacher, link, mails };
 };
 
 export const empty = async (pool: SqlPool) => {

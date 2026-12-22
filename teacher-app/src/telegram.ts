@@ -25,6 +25,7 @@ export const telegramMessenger = (api: BotApi, username: string): Messenger => (
     if (message) await api.clearButtons(chat, Number(message));
   },
   groupLink: async (code) => `https://t.me/${username}?startgroup=${code}`,
+  startLink: (code) => `https://t.me/${username}?start=${code}`,
 });
 
 const personOf = (from: any): Person => ({

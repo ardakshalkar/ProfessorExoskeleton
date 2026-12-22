@@ -99,24 +99,25 @@ export interface Reservation {
 /**
  * Set aside what a call can cost: `inputTokens` (an upper estimate) and a reply
  * of up to `wanted` tokens, or as long a one as the balance allows. Null when
- * not even a reply of `least` can be paid for, and then no call is made.
+ * not even a reply of `least` can be paid for, and then no call is made. The
+ * part `keep` of the monthly amount is left untouched (students' calls).
  */
 export const reserve = (
   pool: SqlPool,
   teacherId: string,
   model: string,
-  { inputTokens, wanted, least }: { inputTokens: number; wanted: number; least: number },
+  { inputTokens, wanted, least, keep = 0 }: { inputTokens: number; wanted: number; least: number; keep?: number },
 ): Promise<Reservation | null> =>
   asOwner(pool, async (client) => {
     // The lock is what makes two calls at once see each other's reservation.
-    const account = await client.query<any>("SELECT balance FROM app.accounts WHERE teacher_id = $1 FOR UPDATE", [teacherId]);
+    const account = await client.query<any>("SELECT balance, monthly_tokens FROM app.accounts WHERE teacher_id = $1 FOR UPDATE", [teacherId]);
     if (!account.rows[0]) return null;
     const held = await client.query<any>(
       `SELECT coalesce(sum(tokens), 0) AS tokens FROM app.reservations
         WHERE teacher_id = $1 AND created_at > now() - interval '${STALE}'`,
       [teacherId],
     );
-    const free = Number(account.rows[0].balance) - Number(held.rows[0].tokens);
+    const free = Number(account.rows[0].balance) - Number(held.rows[0].tokens) - Math.ceil(Number(account.rows[0].monthly_tokens) * keep);
     // The whole prompt may be written to the cache, the dearest way to read it.
     const input = costOf(model, { input_tokens: 0, output_tokens: 0, cache_creation_input_tokens: inputTokens });
     const perReplyToken = priceOf(model).output / DOLLARS_PER_MILLION;
@@ -129,8 +130,8 @@ export const reserve = (
     return { id: made.rows[0].id, maxTokens };
   });
 
-/** The call is over: write what it cost and let the rest go. */
-export const settle = (pool: SqlPool, teacherId: string, reservation: Reservation, model: string, usage: Usage): Promise<number> =>
+/** The call is over: write what it cost and let the rest go. `by` notes on whose behalf, when not the teacher's own. */
+export const settle = (pool: SqlPool, teacherId: string, reservation: Reservation, model: string, usage: Usage, by?: string): Promise<number> =>
   asOwner(pool, async (client) => {
     const tokens = costOf(model, usage);
     // The account first, as reserve and refill do: one order of locks. No
@@ -142,11 +143,23 @@ export const settle = (pool: SqlPool, teacherId: string, reservation: Reservatio
       teacherId,
       -tokens,
       model,
-      JSON.stringify(usage),
+      JSON.stringify(by ? { ...usage, by } : usage),
     ]);
     await client.query("UPDATE app.accounts SET balance = balance - $2 WHERE teacher_id = $1", [teacherId, tokens]);
     return tokens;
   });
+
+/** What students spent this calendar month (UTC). */
+export const spentByStudents = async (pool: SqlPool, teacherId: string, now: Date): Promise<number> =>
+  Number(
+    (
+      await pool.query<any>(
+        `SELECT coalesce(-sum(tokens), 0) AS tokens FROM app.ledger
+          WHERE teacher_id = $1 AND usage->>'by' = 'students' AND at >= $2::date`,
+        [teacherId, `${now.toISOString().slice(0, 7)}-01`],
+      )
+    ).rows[0].tokens,
+  );
 
 export const release = (pool: SqlPool, reservation: Reservation) =>
   pool.query("DELETE FROM app.reservations WHERE id = $1", [reservation.id]);

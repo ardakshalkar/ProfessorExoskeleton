@@ -16,6 +16,7 @@ import { botApi } from "@ainar/core/src/integrations/telegram-bot.ts";
 import { PRICES, grant } from "../src/allowance.ts";
 import { DEFAULT_MODEL, anthropicModel } from "../src/assistant.ts";
 import { createBot } from "../src/bot.ts";
+import { smtpMailer } from "../src/mail.ts";
 import { openRouterModel } from "../src/openrouter.ts";
 import { startSchedule } from "../src/schedule.ts";
 import { newInvitation, readSetting, schemaSql, writeSetting } from "../src/store.ts";
@@ -84,7 +85,9 @@ const run = async (pool: Pool) => {
   const api = botApi(need("TEACHER_APP_BOT_TOKEN"));
   const { username } = await api.me();
   const messenger = telegramMessenger(api, username);
-  const bot = createBot({ pool, messenger, model, modelId, say });
+  const smtp = (process.env.TEACHER_APP_SMTP_URL ?? "").trim();
+  const mailer = smtp ? smtpMailer(smtp, need("TEACHER_APP_MAIL_FROM")) : null;
+  const bot = createBot({ pool, messenger, model, modelId, mailer, say });
 
   const stopping = new AbortController();
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
@@ -94,7 +97,7 @@ const run = async (pool: Pool) => {
     });
   }
   const stopSchedule = startSchedule({ pool, messenger, say });
-  say(`@${username} is on, answering with ${modelId}`);
+  say(`@${username} is on, answering with ${modelId}; ${mailer ? "students may join by email" : "no email is set up"}`);
   await readUpdates({
     api,
     offsets: { read: async () => Number((await readSetting(pool, OFFSET)) ?? 0), write: (offset) => writeSetting(pool, OFFSET, String(offset)) },

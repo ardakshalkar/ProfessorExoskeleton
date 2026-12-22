@@ -55,10 +55,12 @@ export const requestOf = (params: Anthropic.MessageCreateParamsNonStreaming) => 
     max_tokens: params.max_tokens,
     reasoning: { effort: params.output_config?.effort ?? "low" },
     messages: messagesOf(params),
-    tools: (params.tools as Anthropic.Tool[]).map(({ name, description, input_schema }) => ({
-      type: "function",
-      function: { name, description, parameters: input_schema },
-    })),
+    ...(params.tools && {
+      tools: (params.tools as Anthropic.Tool[]).map(({ name, description, input_schema }) => ({
+        type: "function",
+        function: { name, description, parameters: input_schema },
+      })),
+    }),
     provider: {
       // Only hosts that say they do not keep or train on what they are sent.
       data_collection: "deny",

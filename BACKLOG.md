@@ -3572,8 +3572,10 @@ is worth building.
 > - **The assistant only proposes.** Its tools only make a card. The
 >   teacher's tap changes a record or sends a message. It has no shell, no
 >   files and no web.
-> - **Students see only what the teacher confirmed**, by a tap or by a
->   standing order for reminders (as POL-6).
+> - **Nothing goes to students in the teacher's name unconfirmed**: a tap, or
+>   a standing order for reminders (as POL-6). The students' assistant (APP-16)
+>   is the exception to "students see only what he said": it answers in its own
+>   name, and only in a class whose teacher turned it on.
 > - **Each teacher sees only their own.** Row-level security in PostgreSQL
 >   enforces it, not only the queries.
 > - **The rules cost nothing.** Classes, deadlines, reminders and the digest
@@ -3626,6 +3628,20 @@ is worth building.
 - [ ] **APP-12** A class from the app opened as a course in the harness, and
       back. `L` · depends: a teacher who uses both
 - [ ] **APP-13** Voice notes and photos (as TGC-6). `M` · depends: APP-4
+- [x] **APP-14** Students join the bot, with no group needed: a class code, a
+      name, the teacher's yes. Deadlines, reminders and messages in private, a
+      question to the teacher with `/ask`, and an answer back through a card.
+      Each copy of a message is accounted for, and the teacher reads who did not
+      get it. A group chat is optional. `L` · depends: APP-5
+- [x] **APP-15** A proved address on the teacher's domain replaces the yes.
+      Built with a fake mail server; needs SMTP settings to run. `M` ·
+      depends: APP-14
+- [x] **APP-16** The students' assistant: no tools, no names, explains and does
+      not do graded work. Off by default, a daily limit per student, paid from
+      the teacher's allowance down to a fifth kept for them. The teacher sees
+      counts and never words. `M` · depends: APP-14, APP-3
+      APP-14 to APP-16 asked for and built 2026-12-22. Left out on purpose: a
+      list of common questions, because in a small class it tells who asked.
 
 ---
 
@@ -3672,7 +3688,8 @@ one-place edit per collection. Then MOD-1 now that LNG-1 and LNG-2 have run
 MOD-4 are large and wait for the request that needs them (a second LMS; a
 command that cannot be found in `bin/ainar.ts`).
 
-**The app for many teachers (E48):** APP-1 to APP-7 are built (2026-12-22). APP-8 next: a
+**The app for many teachers (E48):** APP-1 to APP-7 and APP-14 to APP-16 are
+built (2026-12-22). APP-8 next: a
 real bot, two or three teachers, and the question of students' data before any real names.
 
 **Processes (E35, E36):** EXM-1 and WF-1 are both `S` and can run before any
