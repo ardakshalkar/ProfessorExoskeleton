@@ -1,0 +1,113 @@
+/**
+ * The teachers' app (E48), from a terminal:
+ *
+ *     teacher-app init                          write the tables
+ *     teacher-app invite [TOKENS] [NOTE]        a link for one new teacher
+ *     teacher-app teachers                      who is in, and what they have left
+ *     teacher-app grant TEACHER_ID TOKENS       give tokens
+ *     teacher-app run                           the bot and the schedule
+ */
+
+import { Pool } from "pg";
+
+import { describeTarget } from "@ainar/core/src/db.ts";
+import { botApi } from "@ainar/core/src/integrations/telegram-bot.ts";
+
+import { PRICES, grant } from "../src/allowance.ts";
+import { DEFAULT_MODEL, anthropicModel } from "../src/assistant.ts";
+import { createBot } from "../src/bot.ts";
+import { startSchedule } from "../src/schedule.ts";
+import { newInvitation, readSetting, schemaSql, writeSetting } from "../src/store.ts";
+import { incomingOf, readUpdates, telegramMessenger } from "../src/telegram.ts";
+
+const MONTHLY = 500_000;
+const OFFSET = "telegram:offset";
+
+const say = (line: string) => console.error(`${new Date().toISOString()} ${line}`);
+
+/**
+ * Its own names, and no falling back to DATABASE_URL or the harness's bot: the
+ * first is the professor's course mirror, and a bot has one reader.
+ */
+const need = (name: string): string => {
+  const value = (process.env[name] ?? "").trim();
+  if (!value) throw new Error(`${name} is not set; see teacher-app/README.md`);
+  return value;
+};
+
+const whole = (text: string | undefined, otherwise?: number): number => {
+  if (text === undefined && otherwise !== undefined) return otherwise;
+  if (!/^\d+$/.test(text ?? "")) throw new Error(`a whole number of tokens is needed, not ${text ?? "nothing"}`);
+  return Number(text);
+};
+
+const main = async ([command, ...args]: string[]) => {
+  if (!["init", "invite", "teachers", "grant", "run"].includes(command ?? "")) {
+    console.log("teacher-app init | invite [TOKENS] [NOTE] | teachers | grant TEACHER_ID TOKENS | run");
+    process.exitCode = command ? 2 : 0;
+    return;
+  }
+  const url = need("TEACHER_APP_DATABASE_URL");
+  const pool = new Pool({ connectionString: url });
+  pool.on("error", (error) => say(`database: ${error.message}`));
+  try {
+    if (command === "init") {
+      await pool.query(schemaSql());
+      console.log(`The tables are in ${describeTarget(url)}`);
+    } else if (command === "invite") {
+      const tokens = whole(args[0], MONTHLY);
+      const me = await botApi(need("TEACHER_APP_BOT_TOKEN")).me();
+      const code = await newInvitation(pool, tokens, args.slice(1).join(" ") || null);
+      console.log(`https://t.me/${me.username}?start=${code}\nFor one teacher, ${tokens} tokens a month.`);
+    } else if (command === "teachers") {
+      const { rows } = await pool.query(
+        `SELECT t.id, t.name, a.balance, a.monthly_tokens AS monthly, t.created_at::date::text AS since
+           FROM app.teachers t JOIN app.accounts a ON a.teacher_id = t.id ORDER BY t.created_at`,
+      );
+      console.table(rows);
+    } else if (command === "grant") {
+      await grant(pool, args[0] ?? "", whole(args[1]));
+      console.log("Given.");
+    } else {
+      await run(pool);
+    }
+  } finally {
+    await pool.end();
+  }
+};
+
+const run = async (pool: Pool) => {
+  const modelId = (process.env.TEACHER_APP_MODEL ?? "").trim() || DEFAULT_MODEL;
+  if (!PRICES[modelId]) throw new Error(`TEACHER_APP_MODEL is ${modelId}; the app has prices for ${Object.keys(PRICES).join(", ")}`);
+  const api = botApi(need("TEACHER_APP_BOT_TOKEN"));
+  const { username } = await api.me();
+  const messenger = telegramMessenger(api, username);
+  const bot = createBot({ pool, messenger, model: anthropicModel(), modelId, say });
+
+  const stopping = new AbortController();
+  for (const signal of ["SIGINT", "SIGTERM"] as const) {
+    process.once(signal, () => {
+      say("stopping after what is in hand");
+      stopping.abort();
+    });
+  }
+  const stopSchedule = startSchedule({ pool, messenger, say });
+  say(`@${username} is on, answering with ${modelId}`);
+  await readUpdates({
+    api,
+    offsets: { read: async () => Number((await readSetting(pool, OFFSET)) ?? 0), write: (offset) => writeSetting(pool, OFFSET, String(offset)) },
+    handle: (update) => {
+      const incoming = incomingOf(update, username);
+      if (incoming) void bot.receive(incoming);
+    },
+    say,
+    signal: stopping.signal,
+  });
+  await stopSchedule();
+  await bot.settled();
+};
+
+main(process.argv.slice(2)).catch((error) => {
+  console.error((error as Error).message);
+  process.exitCode = 1;
+});

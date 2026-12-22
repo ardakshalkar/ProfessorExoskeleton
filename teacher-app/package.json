@@ -1,0 +1,23 @@
+{
+  "name": "teacher-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "One Telegram bot for many teachers: classes, deadlines, reminders and an assistant with an allowance. See BACKLOG E48.",
+  "scripts": {
+    "app": "node --experimental-strip-types bin/teacher-app.ts",
+    "check": "tsc --noEmit",
+    "test": "node --experimental-strip-types --test --test-force-exit \"test/*.test.ts\""
+  },
+  "dependencies": {
+    "@ainar/core": "file:../ainar-node",
+    "@anthropic-ai/sdk": "^1.24.0",
+    "pg": "^8.23.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.23.1",
+    "typescript": "^5.7.0"
+  }
+}

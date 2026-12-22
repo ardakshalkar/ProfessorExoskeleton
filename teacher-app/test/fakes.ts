@@ -1,0 +1,121 @@
+/**
+ * An in-memory PostgreSQL (PGlite), a messenger that only remembers, and a
+ * model that says what it is told. PGlite has one connection, so transactions
+ * here run one after another: two at the same moment are not tested by it.
+ * Its user is a superuser, which row-level security never binds — what is
+ * tested is that `asTeacher` steps down to a role that it does.
+ */
+
+import { PGlite } from "@electric-sql/pglite";
+import type Anthropic from "@anthropic-ai/sdk";
+
+import { createBot } from "../src/bot.ts";
+import { DEFAULT_MODEL, type Model } from "../src/assistant.ts";
+import { type Button, type Incoming, type Messenger, Blocked } from "../src/messenger.ts";
+import { type SqlPool, newInvitation, schemaSql, teacherOf } from "../src/store.ts";
+
+export const openDatabase = async (): Promise<SqlPool & { close(): Promise<void> }> => {
+  const db = new PGlite();
+  await db.exec(schemaSql());
+  await db.exec(schemaSql()); // `init` may be run again
+  let line: Promise<unknown> = Promise.resolve();
+  const turn = async () => {
+    const before = line;
+    let done!: () => void;
+    line = new Promise<void>((resolve) => (done = resolve));
+    await before;
+    return done;
+  };
+  const query = async (text: string, values?: unknown[]) => ({ rows: (await db.query(text, values as any[])).rows as any[] });
+  return {
+    query: async (text: string, values?: unknown[]) => {
+      const done = await turn();
+      try {
+        return await query(text, values);
+      } finally {
+        done();
+      }
+    },
+    connect: async () => {
+      const done = await turn();
+      return { query, release: done } as any;
+    },
+    close: () => db.close(),
+  } as any;
+};
+
+export interface Sent {
+  chat: string;
+  text: string;
+  buttons?: Button[][];
+}
+
+export const fakeMessenger = () => {
+  const sent: Sent[] = [];
+  const failing = new Map<string, Error>();
+  const messenger: Messenger = {
+    channel: "test",
+    send: async (chat, text, buttons) => {
+      const error = failing.get(chat);
+      if (error) throw error;
+      sent.push({ chat, text, buttons });
+    },
+    typing: async () => {},
+    tapped: async () => {},
+    groupLink: async (code) => `https://example.test/${code}`,
+  };
+  return { messenger, sent, failing, Blocked };
+};
+
+export const reply = (content: any[], more: Partial<Anthropic.Message> = {}): Anthropic.Message =>
+  ({
+    content,
+    stop_reason: content.some((block) => block.type === "tool_use") ? "tool_use" : "end_turn",
+    usage: { input_tokens: 1000, output_tokens: 100, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 },
+    ...more,
+  }) as Anthropic.Message;
+
+export const words = (text: string) => ({ type: "text", text });
+export const call = (name: string, input: unknown, id = "call-1") => ({ type: "tool_use", id, name, input });
+
+/** 22 December 2026, 10:00 in Almaty. */
+export const MORNING = new Date("2026-12-22T05:00:00Z");
+
+export const world = (pool: SqlPool) => {
+  const fake = fakeMessenger();
+  const asked: Anthropic.MessageCreateParamsNonStreaming[] = [];
+  const answers: (Anthropic.Message | Error)[] = [];
+  const said: string[] = [];
+  const model: Model = async (params) => {
+    asked.push(structuredClone(params));
+    const next = answers.shift();
+    if (!next) throw new Error("the model was not expected to be called");
+    if (next instanceof Error) throw next;
+    return next;
+  };
+  const time = { now: MORNING };
+  const say = (line: string) => void said.push(line);
+  const bot = createBot({ pool, messenger: fake.messenger, model, modelId: DEFAULT_MODEL, say, now: () => time.now });
+  const from = (person: string) => ({ id: person, name: person });
+  const write = (person: string, text: string, group?: string) =>
+    bot.receive({ kind: "text", person: from(person), chat: group ?? person, private: !group, text });
+  const tap = (person: string, data: string) =>
+    bot.receive({ kind: "tap", person: from(person), chat: person, private: true, data, tap: { id: "t", chat: person, message: "1" } } as Incoming);
+  const lastTo = (chat: string) => fake.sent.filter((entry) => entry.chat === chat).at(-1)!;
+  /** The nonce of the first button last shown to this chat. */
+  const button = (chat: string) => fake.sent.filter((entry) => entry.chat === chat && entry.buttons?.length).at(-1)!.buttons![0]![0]!.data;
+  const teacher = async (person: string, tokens = 500_000) => {
+    await write(person, `/start ${await newInvitation(pool, tokens)}`);
+    return (await teacherOf(pool, "test", person))!;
+  };
+  const link = async (person: string, group: string) => {
+    await write(person, "/link");
+    await write(person, `/start ${lastTo(person).text.split("/").at(-1)}`, group);
+  };
+  return { ...fake, pool, bot, asked, answers, said, time, say, write, tap, lastTo, button, teacher, link };
+};
+
+export const empty = async (pool: SqlPool) => {
+  await pool.query("DELETE FROM app.teachers");
+  await pool.query("DELETE FROM app.invitations");
+};

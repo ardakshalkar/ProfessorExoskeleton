@@ -3557,6 +3557,76 @@ is worth building.
       Research how to hand an approval to whichever window answers first.
       `M` · depends: TGC-3
 
+## E48 · An app for many teachers, from Telegram — no `FUTURE.md` section yet
+
+> **Rank: high.** Asked for 2026-12-22: "make this an app, which will work
+> through Telegram or another app … there will be some tokens for each user …
+> also it can be proactive", for a school or a university.
+>
+> It is a second program, `teacher-app/`, and not the harness opened up. The
+> harness's bot (E47) answers one person and carries their text into a session
+> with a shell, and [`deploy/README.md`](deploy/README.md) says why that is
+> never shared. The desktop harness stays as it is, and CSS-4007 stays in it.
+>
+> What holds in the app:
+> - **The assistant only proposes.** Its tools only make a card. The
+>   teacher's tap changes a record or sends a message. It has no shell, no
+>   files and no web.
+> - **Students see only what the teacher confirmed**, by a tap or by a
+>   standing order for reminders (as POL-6).
+> - **Each teacher sees only their own.** Row-level security in PostgreSQL
+>   enforces it, not only the queries.
+> - **The rules cost nothing.** Classes, deadlines, reminders and the digest
+>   work at a balance of zero. Only the assistant spends tokens.
+> - **Nothing proactive spends tokens.** It offers, and the teacher's tap
+>   starts the work (as POL-9).
+>
+> Decided while building, and open to argument:
+> - *Its own small tables* (schema `app`), not the course model. A school
+>   teacher has no outcomes or concepts to give, and most of its tables have no
+>   row-level security. APP-12 is the bridge.
+> - *It calls the model itself.* "Judgement runs on the session's model" holds
+>   for the harness; a server has no open session. An exception, as LVE is.
+> - *One token* is the price of one input token of Claude Opus, so the balance
+>   means the same whichever model answers. An output token costs five.
+> - *By invitation.* Every teacher's use is paid for by whoever runs the bot.
+
+- [x] **APP-1** Accounts. `/start CODE` with an invitation makes an account.
+      `/forget` erases it and everything in it. `M` · depends: —
+- [x] **APP-2** Classes, students and deadlines by command, with no model.
+      `M` · depends: APP-1
+- [x] **APP-3** The allowance: a ledger, a reservation before each call, the
+      real cost after it, `/balance`, a monthly refill, and a clear stop at
+      zero. This is TOK-1 for the app. `M` · depends: APP-1
+- [x] **APP-4** The assistant: free text in, an answer and proposals as cards
+      out. It is told the classes and deadlines, and no student's name. `M` ·
+      depends: APP-2, APP-3
+- [x] **APP-5** Proactive: a morning digest that is silent when nothing is new
+      (NOT-1, NOT-3), and reminders to the class at 48 and 24 hours, by card or
+      by standing order. Nothing is sent to students at night. `M` ·
+      depends: APP-2
+- [x] **APP-6** The messenger behind one interface, so WhatsApp or a web page
+      is a second adapter and not a second app. `S` · depends: —
+- [x] **APP-7** Shared code, not copied: the Bot API client moves to
+      `@ainar/core`, and the reminder windows and "local time → instant"
+      become functions both programs call. `S` · depends: —
+      APP-1 to APP-7 built 2026-12-22, tested with a fake Telegram and a fake
+      model only; the first run on the real ones is part of APP-8.
+- [ ] **APP-8** Run it for two or three real teachers for two weeks and write
+      down what broke. **Before real students are in it:** who may hold their
+      names, where the server stands, and what parents are told. `decision` ·
+      depends: APP-1 to APP-5
+- [ ] **APP-9** A school's own things: attendance, a timetable, parent
+      contacts, a grading scale per school. Each needs a teacher who asks.
+      `L` · depends: APP-8
+- [ ] **APP-10** Kazakh and English. The texts are in one file already. `S` ·
+      depends: APP-8
+- [ ] **APP-11** Paying for tokens. Only after APP-8 shows what a teacher uses
+      in a month. `decision` · depends: APP-8
+- [ ] **APP-12** A class from the app opened as a course in the harness, and
+      back. `L` · depends: a teacher who uses both
+- [ ] **APP-13** Voice notes and photos (as TGC-6). `M` · depends: APP-4
+
 ---
 
 ## Suggested order
@@ -3601,6 +3671,9 @@ one-place edit per collection. Then MOD-1 now that LNG-1 and LNG-2 have run
 (LNG-6, the UTC date bug, is small and can go first). MOD-2 and
 MOD-4 are large and wait for the request that needs them (a second LMS; a
 command that cannot be found in `bin/ainar.ts`).
+
+**The app for many teachers (E48):** APP-1 to APP-7 are built (2026-12-22). APP-8 next: a
+real bot, two or three teachers, and the question of students' data before any real names.
 
 **Processes (E35, E36):** EXM-1 and WF-1 are both `S` and can run before any
 code — together they settle whether E36's schema is worth building or E35 is

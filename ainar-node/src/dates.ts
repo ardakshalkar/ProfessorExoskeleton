@@ -59,10 +59,13 @@ export const localDate = (stamp: string, timezone: string | undefined): string =
   return shifted.toISOString().slice(0, 10);
 };
 
-/** The instant a local day begins in `timezone`: midnight there, as epoch milliseconds. */
-export const startOfDay = (day: string, timezone: string | undefined): number => {
-  const utcMidnight = Date.parse(`${day}T00:00:00Z`);
-  // The offset at the local midnight, not at UTC's: they differ across a DST change.
-  const guess = utcMidnight - zoneOffsetMinutes(timezone, new Date(utcMidnight)) * 60_000;
-  return utcMidnight - zoneOffsetMinutes(timezone, new Date(guess)) * 60_000;
+/** The instant a clock in `timezone` shows `day` and `time` ("23:59"), as epoch milliseconds. */
+export const localInstant = (day: string, time: string, timezone: string | undefined): number => {
+  const asUtc = Date.parse(`${day}T${time}:00Z`);
+  // The offset at that local moment, not at UTC's: they differ across a DST change.
+  const guess = asUtc - zoneOffsetMinutes(timezone, new Date(asUtc)) * 60_000;
+  return asUtc - zoneOffsetMinutes(timezone, new Date(guess)) * 60_000;
 };
+
+/** The instant a local day begins in `timezone`: midnight there, as epoch milliseconds. */
+export const startOfDay = (day: string, timezone: string | undefined): number => localInstant(day, "00:00", timezone);

@@ -61,6 +61,17 @@ const DAY = 24 * HOUR;
 /** Hours before a deadline that a reminder stands at, latest last. */
 export const REMINDER_HOURS = [48, 24] as const;
 
+/**
+ * When each reminder of a deadline stands. One window ends where the next
+ * begins, and the last at the deadline, so a program that was off sends only
+ * the reminder that is still true.
+ */
+export const reminderWindows = (due: number): { hours: number; at: number; until: number }[] =>
+  REMINDER_HOURS.map((hours, index) => {
+    const next = REMINDER_HOURS[index + 1];
+    return { hours, at: due - hours * HOUR, until: next === undefined ? due : due - next * HOUR };
+  });
+
 /** How long a proposal after a date stays offered. */
 const OFFERED_FOR = 7 * DAY;
 
@@ -95,8 +106,7 @@ export const triggersOf = (bundle: CourseBundle, runId: string, now: number): Tr
 
     // Students are reminded only of what they can see: an accepted assessment.
     if (approved && due !== null && type !== "participation") {
-      REMINDER_HOURS.forEach((hours, at) => {
-        const next = REMINDER_HOURS[at + 1];
+      for (const { hours, at, until } of reminderWindows(due)) {
         out.push({
           // The deadline is in the key: a moved deadline is reminded of again.
           key: `reminder:${id}:${hours}h:${due}`,
@@ -104,15 +114,15 @@ export const triggersOf = (bundle: CourseBundle, runId: string, now: number): Tr
           action: "reminder.deadline",
           run: runId,
           record: id,
-          at: due - hours * HOUR,
-          until: next === undefined ? due : due - next * HOUR,
+          at,
+          until,
           title: `Remind students: ${title} is due in ${hours} hours`,
           detail: `${id} · due ${assessment.due_at}`,
           hours,
           due: assessment.due_at,
           subject: title,
         });
-      });
+      }
     }
 
     if (approved && closes !== null && HANDED_IN.has(type)) {
