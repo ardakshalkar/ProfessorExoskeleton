@@ -31,8 +31,10 @@
  */
 
 import { createHash, randomBytes } from "node:crypto";
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { basename, extname, join } from "node:path";
+
+import { replaceFile } from "@ainar/core/src/write-file.ts";
 
 /** What each kind accepts, and where it goes under `<submissions>/<RUN>/`. */
 export const KINDS = {
@@ -165,7 +167,7 @@ export const storeUpload = ({ kind, folder, original, received, now }) => {
     }
   }
   if (duplicate) rmSync(temporary, { force: true });
-  else renameSync(temporary, target);
+  else replaceFile(temporary, target);
 
   if (RENAMED[kind] && !duplicate) {
     // The private map back to what the file was called. Names may be in it;

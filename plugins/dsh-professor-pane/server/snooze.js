@@ -15,9 +15,11 @@
  * dropped at the next write.
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
+
+import { replaceFile } from "@ainar/core/src/write-file.ts";
 
 const RUN = /^[A-Z0-9][A-Z0-9-]*$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -64,6 +66,6 @@ export const setSnooze = (runId, item, until) => {
   mkdirSync(paneDir(), { recursive: true });
   const temporary = path + ".tmp";
   writeFileSync(temporary, JSON.stringify({ snoozed }, null, 2) + "\n", "utf8");
-  renameSync(temporary, path);
+  replaceFile(temporary, path);
   return { ok: true, snoozed };
 };

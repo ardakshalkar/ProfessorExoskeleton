@@ -14,9 +14,10 @@
  * request it is reporting still answers its caller.
  */
 
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { replaceFile } from "../write-file.ts";
 
 export const CONTACTS_ENV = "AINAR_CONTACTS";
 
@@ -74,7 +75,7 @@ export const noteContact = (url: string, status: number | null, said: string | n
     // file renamed into place, so neither reads half of the other's.
     const temporary = `${path}.${process.pid}.tmp`;
     writeFileSync(temporary, JSON.stringify(contacts, null, 2) + "\n", "utf-8");
-    renameSync(temporary, path);
+    replaceFile(temporary, path);
   } catch {
     // The request's own answer still reaches its caller.
   }

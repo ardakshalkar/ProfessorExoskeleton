@@ -29358,7 +29358,7 @@ var require_cjs = __commonJS({
 
 // bin/ainar.ts
 var import_yaml19 = __toESM(require_dist(), 1);
-import { existsSync as existsSync42, mkdirSync as mkdirSync30, mkdtempSync as mkdtempSync4, readFileSync as readFileSync52, renameSync as renameSync7, rmSync as rmSync11, writeFileSync as writeFileSync29 } from "node:fs";
+import { existsSync as existsSync42, mkdirSync as mkdirSync30, mkdtempSync as mkdtempSync4, readFileSync as readFileSync52, renameSync as renameSync6, rmSync as rmSync11, writeFileSync as writeFileSync29 } from "node:fs";
 import { tmpdir as tmpdir4 } from "node:os";
 import { basename as basename17, dirname as dirname27, extname as extname6, join as join55, relative as relative13, resolve as resolve26, sep as sep12 } from "node:path";
 
@@ -35379,11 +35379,25 @@ var courseWrites = () => counter.count;
 
 // src/write-file.ts
 import { renameSync, rmSync, writeFileSync } from "node:fs";
+var HELD = /* @__PURE__ */ new Set(["EPERM", "EACCES", "EBUSY"]);
+var WAITS = [10, 20, 40, 80, 160];
+var pause = (ms) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+var replaceFile = (from, to, { rename = renameSync, platform = process.platform } = {}) => {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return rename(from, to);
+    } catch (error2) {
+      const wait = WAITS[attempt];
+      if (platform !== "win32" || wait === void 0 || !HELD.has(String(error2.code))) throw error2;
+      pause(wait);
+    }
+  }
+};
 var writeFileWhole = (path, data, encoding = "utf-8") => {
   const temporary = `${path}.${process.pid}.tmp`;
   try {
     writeFileSync(temporary, data, typeof data === "string" ? encoding : void 0);
-    renameSync(temporary, path);
+    replaceFile(temporary, path);
   } catch (error2) {
     rmSync(temporary, { force: true });
     throw error2;
@@ -41744,7 +41758,7 @@ var saveRegistry = (path, connections, defaults = {}) => {
 };
 
 // src/connections/contacts.ts
-import { mkdirSync as mkdirSync5, readFileSync as readFileSync11, renameSync as renameSync2, writeFileSync as writeFileSync7 } from "node:fs";
+import { mkdirSync as mkdirSync5, readFileSync as readFileSync11, writeFileSync as writeFileSync7 } from "node:fs";
 import { homedir as homedir5 } from "node:os";
 import { dirname as dirname6, join as join13 } from "node:path";
 var CONTACTS_ENV = "AINAR_CONTACTS";
@@ -41779,7 +41793,7 @@ var noteContact = (url, status, said2 = null) => {
     mkdirSync5(dirname6(path), { recursive: true });
     const temporary = `${path}.${process.pid}.tmp`;
     writeFileSync7(temporary, JSON.stringify(contacts, null, 2) + "\n", "utf-8");
-    renameSync2(temporary, path);
+    replaceFile(temporary, path);
   } catch {
   }
 };
@@ -42249,13 +42263,13 @@ Content-Type: ${type}\r
    */
   async waitFor(progress, {
     attempts = 10,
-    pause = 1e3,
+    pause: pause2 = 1e3,
     sleep = (ms) => new Promise((done) => setTimeout(done, ms))
   } = {}) {
     let current = progress;
     for (let index3 = 0; index3 < attempts; index3 += 1) {
       if (isDone(current)) return current;
-      await sleep(pause);
+      await sleep(pause2);
       current = await this.progress(current.id);
     }
     return current;
@@ -43023,7 +43037,7 @@ var tallyDifferences = (differences) => {
 var import_pdf_lib = __toESM(require_cjs(), 1);
 var import_yaml7 = __toESM(require_dist(), 1);
 import { createHash as createHash4 } from "node:crypto";
-import { existsSync as existsSync7, mkdirSync as mkdirSync7, readFileSync as readFileSync14, readdirSync as readdirSync4, renameSync as renameSync3, statSync as statSync8, writeFileSync as writeFileSync9 } from "node:fs";
+import { existsSync as existsSync7, mkdirSync as mkdirSync7, readFileSync as readFileSync14, readdirSync as readdirSync4, renameSync as renameSync2, statSync as statSync8, writeFileSync as writeFileSync9 } from "node:fs";
 import { homedir as homedir7 } from "node:os";
 import { join as join16, resolve as resolve10 } from "node:path";
 var submissionsDir = (explicit) => {
@@ -43516,7 +43530,7 @@ var applyScans = async (plan, context) => {
       result.finished.push(source.file);
       if (!context.dryRun && path.startsWith(place.inbox) && !path.startsWith(place.done)) {
         mkdirSync7(place.done, { recursive: true });
-        renameSync3(path, join16(place.done, source.file));
+        renameSync2(path, join16(place.done, source.file));
       }
     }
   }
@@ -43566,7 +43580,7 @@ var unplaceScan = (place, student, assessmentId, records2, now) => {
     const aside = join16(place.inbox, "_unplaced");
     mkdirSync7(aside, { recursive: true });
     moved = join16(aside, `${student}-${now.replace(/\D/g, "").slice(0, 14)}`);
-    renameSync3(folder, moved);
+    renameSync2(folder, moved);
   }
   return { moved_to: moved, submission_id: submissionId, responses: responses.map((entry2) => entry2.response_id) };
 };
@@ -43758,7 +43772,7 @@ var fileScan = (inbox, file, place) => {
     }
   }
   mkdirSync7(place.inbox, { recursive: true });
-  renameSync3(from, to);
+  renameSync2(from, to);
   return to;
 };
 var answerKey = (text2) => text2.toLocaleLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}$\\^_=+\-*/<>.]+/gu, " ").replace(/\s+/g, " ").replace(/[\s.]+$/, "").trim();
@@ -53741,7 +53755,7 @@ import {
   mkdirSync as mkdirSync17,
   readFileSync as readFileSync31,
   readdirSync as readdirSync6,
-  renameSync as renameSync4,
+  renameSync as renameSync3,
   rmSync as rmSync4,
   rmdirSync,
   statSync as statSync17,
@@ -53822,7 +53836,7 @@ var migrateLayout = (courseDir, options = {}) => {
     }
   }
   if (dryRun) return result;
-  for (const { from, to } of result.moved) renameSync4(from, to);
+  for (const { from, to } of result.moved) renameSync3(from, to);
   for (const dir of [...new Set(result.moved.map(({ from }) => dirname16(from))), versionsDir]) {
     if (existsSync20(dir) && entriesOf(dir).length === 0) rmdirSync(dir);
   }
@@ -53953,7 +53967,7 @@ import {
   mkdirSync as mkdirSync18,
   readFileSync as readFileSync32,
   readdirSync as readdirSync7,
-  renameSync as renameSync5,
+  renameSync as renameSync4,
   statSync as statSync18,
   writeFileSync as writeFileSync20
 } from "node:fs";
@@ -54104,7 +54118,7 @@ var organizeMaterials = (options) => {
   if (dryRun) return result;
   for (const { from, to: destination2 } of result.moved) {
     mkdirSync18(dirname17(destination2), { recursive: true });
-    renameSync5(from, destination2);
+    renameSync4(from, destination2);
   }
   for (const [target, text2] of movedText) writeFileSync20(join33(dir, target), text2, "utf-8");
   for (const [file, text2] of writes2) {
@@ -60645,7 +60659,7 @@ var sharedAnswers = (b, courseVersionId, options = {}) => {
 };
 
 // src/exam-report.ts
-import { existsSync as existsSync34, mkdirSync as mkdirSync24, mkdtempSync as mkdtempSync3, readFileSync as readFileSync42, renameSync as renameSync6, rmSync as rmSync8, writeFileSync as writeFileSync25 } from "node:fs";
+import { existsSync as existsSync34, mkdirSync as mkdirSync24, mkdtempSync as mkdtempSync3, readFileSync as readFileSync42, renameSync as renameSync5, rmSync as rmSync8, writeFileSync as writeFileSync25 } from "node:fs";
 import { tmpdir as tmpdir3 } from "node:os";
 import { join as join46 } from "node:path";
 
@@ -79019,7 +79033,7 @@ var writeExamReports = async (options) => {
       const id2 = pdf.replace(/^.*[\\/]/, "").replace(/\.pdf$/, "");
       const target = id2 === "class" ? place.classPdf : place.student(id2);
       rmSync8(target, { force: true });
-      renameSync6(pdf, target);
+      renameSync5(pdf, target);
       if (id2 === "class") classPdf = target;
       else written.push(target);
     }
@@ -84158,7 +84172,7 @@ Place any unplaced one with \`student:\` in ${planFile(inbox)}, then: defence ba
               mime: RECORDING_TYPES[extname6(entry2.file).toLowerCase()],
               seconds: entry2.seconds
             });
-            renameSync7(from2, join55(inbox, "done", entry2.file));
+            renameSync6(from2, join55(inbox, "done", entry2.file));
             entry2.filed = `${entry2.student} ${WHOLE_DEFENCE} take ${answer.take}`;
             filed += 1;
             out(`  filed ${entry2.file} \u2192 ${entry2.filed}`);

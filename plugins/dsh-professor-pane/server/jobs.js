@@ -37,10 +37,11 @@
  */
 
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
+import { replaceFile } from "@ainar/core/src/write-file.ts";
 import { sendJson } from "./http.js";
 
 const SYMBOL = Symbol.for("professor-pane.jobs");
@@ -80,7 +81,7 @@ const save = (job) => {
     const path = join(jobsDir(), `${job.id}.json`);
     const temporary = `${path}.${process.pid}.tmp`;
     writeFileSync(temporary, JSON.stringify(Object.fromEntries(SAVED.map((field) => [field, job[field] ?? null])), null, 1));
-    renameSync(temporary, path);
+    replaceFile(temporary, path);
   } catch {
     // A job not saved is still running; it is only forgotten by a restart.
   }

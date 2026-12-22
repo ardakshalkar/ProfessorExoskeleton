@@ -16,9 +16,10 @@
  * cannot read. Off, the codes stay, which is always a correct answer.
  */
 
-import { existsSync, mkdirSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+import { replaceFile } from "@ainar/core/src/write-file.ts";
 import { assessmentsOf, enrolledIn } from "@ainar/core/src/bundle.ts";
 import { exportPath, loadSheetConfig } from "@ainar/core/src/grade-sheet.ts";
 import { Ledger } from "@ainar/core/src/lms/ledger.ts";
@@ -589,7 +590,7 @@ export const copyFromUpload = async (workspace, root, runId, body, { keep = true
       error: "The downloaded file could not be read as this sheet, so the copy you had is kept.\n\n" + (answer.output || ""),
     });
   }
-  renameSync(incoming, csv);
+  replaceFile(incoming, csv);
   // The copy dates from when the browser saved the download, not from the
   // drop: that is how old the sheet it holds is, and what a sync records.
   const saved = Number(body.lastModified);
