@@ -52,6 +52,7 @@ import { RecentMarks, SheetNotice } from "./marks.js";
 import { CourseNavigator, NavigatorReturn } from "./navigator.js";
 import { turnStep } from "./defence-turn.js";
 import { AssistantBands } from "./assistant-today.js";
+import { GradeBoard } from "./grade-board.js";
 import { inject, OpenPaneAction, ProfessorPane } from "./pane.js";
 
 /**
@@ -256,3 +257,6 @@ export { SheetNotice, RecentMarks };
 // Today's assistant bands, for `test/today-page.mjs`: against a copy of the
 // sample course, with the real server answering.
 export { AssistantBands };
+
+// The Grade view alone, for test/grade-page.mjs.
+export { GradeBoard };

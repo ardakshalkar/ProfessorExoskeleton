@@ -115,7 +115,7 @@ test("/api/record: no evaluation is editable, and no approval, status or decisio
  * Which server files spawn a command that writes a professor_decision. Pinned:
  * a new one fails here until it is read and added, with the press it answers.
  *
- *   routes/grade.js     /api/grade/decide       `grade decide`, a card's, a group's or Accept all's press
+ *   routes/grade.js     /api/grade/decide       `grade decide`, a card's, a spot check's, a group's or Accept all's press
  *   routes/defence.js   /api/defence/mark       `defence mark`, Confirmed / Partly / Not confirmed
  */
 test("routes: only the Grade view's decide and the defence marks spawn a command that decides a grade", () => {

@@ -28,7 +28,7 @@ export interface GradeChange {
   /** Null for the first decision on the criterion. */
   from: number | null;
   to: number;
-  /** The road: pane, group, accept all, grade sheet, defence, or by hand. */
+  /** The road: pane, group, accept all, spot check, grade sheet, defence, or by hand. */
   how: string;
   defence: string | null;
   by: string | null;
@@ -40,6 +40,7 @@ const HOW: Record<string, string> = {
   one: "pane",
   group: "pane, group",
   all: "pane, accept all",
+  sample: "pane, spot check",
   "grade-sheet": "grade sheet",
   defence: "defence",
 };

@@ -163,7 +163,7 @@ export const routes = [
           })
           .catch((error) => sendJson(res, 200, { ok: false, error: String(error?.message ?? error) }));
       }
-      const WRITES = ["/api/grade/decide", "/api/grade/move", "/api/grade/choose", "/api/grade/accept-rubric", "/api/grade/points-only"];
+      const WRITES = ["/api/grade/decide", "/api/grade/spot-check", "/api/grade/move", "/api/grade/choose", "/api/grade/accept-rubric", "/api/grade/points-only"];
       if (WRITES.includes(path)) {
         if (req.method !== "POST") return sendJson(res, 200, { error: "This is a POST." });
         // GRD-3: a mark is the professor's press on the pane's own page, never a POST from elsewhere on this machine.
@@ -201,11 +201,14 @@ export const routes = [
                 score: score(entry.score),
                 ...(entry.comment ? { comment: String(entry.comment).slice(0, 2000) } : {}),
               }));
-              const via = ["one", "group", "all"].includes(body.via) ? body.via : "one";
+              const via = ["one", "group", "all", "sample"].includes(body.via) ? body.via : "one";
               // On stdin, not the command line: Windows caps that at 32,767
               // characters, which a few hundred marks pass.
               args.push("--decisions", "-", "--via", via);
               input = JSON.stringify(decisions);
+            } else if (sub === "spot-check") {
+              // Draw the answers to mark before Accept all, or go on without them (EVA-7).
+              if (body.skip === true) args.push("--skip");
             } else if (sub === "choose") {
               if (!/^[A-Za-z0-9][\w-]{0,30}$/.test(String(body.proposal ?? ""))) throw new Error("Not a proposal id.");
               args.push("--proposal", String(body.proposal));

@@ -365,11 +365,17 @@ decided. What the body draws depends on where the rubric stands:
   answer. Each group has **Accept N**; the foot has **Accept all** for the
   question and for every question.
 
+The first **Accept all** draws a spot check (EVA-7): about ten answers at
+random, marked with the assistant's suggestion hidden, then compared. Accept
+all goes on once they are marked, or once **Skip the spot check** is pressed,
+which is recorded. Kept in `spot-check.yaml` beside `groups.yaml`.
+
 Every mark is `ainar grade decide`, spawned like `scans assign`. It writes
 `professor_decision` with `decided_by` (the run's first instructor) and
 `decided_at`, sets `approved` or `overridden` against the suggestion, keeps
 the group's suggestion as `ai_suggestion` so agreement can be measured later,
-and records `extensions.decided_via` — `one`, `group` or `all`. A decision it
+and records `extensions.decided_via` — `one`, `group`, `all`, or `sample` for a
+spot-check mark. A decision it
 changes is moved onto `extensions.history`, never overwritten. Accept all is
 allowed (2026-10-02); the history is what keeps it honest.
 
@@ -805,7 +811,8 @@ A new reader picks its areas from `AREAS`; a new write names its tags.
 | `POST /professor-pane/api/scans/apply?run=&assessment=` | spawn `ainar scans apply` again, after a hand edit of the plan |
 | `GET /professor-pane/api/grade?run=&assessment=&names=` | the Grade view: per written question its criterion and levels, its groups, and every answer with its reading, suggestion and decision. Names only with `names=1` |
 | `GET /professor-pane/api/grade/page?run=&assessment=&student=&page=&names=` | one page of a student's scan as PNG, kept in their private `_pages/`; without `names=1` page 1 starts below the name line |
-| `POST /professor-pane/api/grade/decide?run=&assessment=` | the professor's marks; body is `{decisions: [{student, item, score, comment?}], via: one\|group\|all}`. Spawns `ainar grade decide` |
+| `POST /professor-pane/api/grade/decide?run=&assessment=` | the professor's marks; body is `{decisions: [{student, item, score, comment?}], via: one\|group\|all\|sample}`. Spawns `ainar grade decide` |
+| `POST /professor-pane/api/grade/spot-check?run=&assessment=` | draws the spot check before Accept all, or skips it with `{skip: true}`. Spawns `ainar grade spot-check` |
 | `POST /professor-pane/api/grade/move?run=&assessment=` | a group to a level, `{item, group, score}`, or one answer to a group, `{item, student, to}`. Spawns `ainar grade move` |
 | `POST /professor-pane/api/grade/choose?run=&assessment=` | one of the proposed rubrics for one question or all, `{proposal, item?}`. Spawns `ainar grade choose` |
 | `POST /professor-pane/api/grade/accept-rubric?run=&assessment=` | the rubric accepted. Spawns `ainar grade accept-rubric` |

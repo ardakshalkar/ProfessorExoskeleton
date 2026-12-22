@@ -156,6 +156,41 @@ test("a grade taken with Accept all is counted apart, and kept out of the rate",
   assert.equal(row!.unchanged_rate, 0.5, "bulk accepts were counted as agreement");
 });
 
+test("a group's accept is bulk too, edited or not", () => {
+  const evaluation = (id: string, decided: number, via: string) => ({
+    evaluation_id: id,
+    status: decided === 3 ? "approved" : "overridden",
+    ai_suggestion: { score: 3, provenance: { produced_by: "/grade-batch" } },
+    professor_decision: { score: decided },
+    extensions: { decided_via: via },
+  });
+  const [row] = acceptancePayload(
+    bundleOf({ evaluations: [evaluation("E1", 3, "group"), evaluation("E2", 1, "group"), evaluation("E3", 3, "one")] }),
+  ).per_skill;
+  assert.deepEqual([row!.unchanged_in_bulk, row!.edited_in_bulk, row!.unchanged_rate], [1, 1, 1]);
+  assert.equal(row!.spot_rate, null);
+});
+
+test("the spot check's rate reads the first mark, even when it was changed after the reveal (EVA-7)", () => {
+  const evaluation = (id: string, decided: number, extensions: Record<string, unknown>) => ({
+    evaluation_id: id,
+    status: "approved",
+    ai_suggestion: { score: 3, provenance: { produced_by: "/grade-batch" } },
+    professor_decision: { score: decided },
+    extensions,
+  });
+  const [row] = acceptancePayload(
+    bundleOf({
+      evaluations: [
+        evaluation("E1", 3, { decided_via: "sample" }),
+        evaluation("E2", 3, { decided_via: "one", history: [{ score: 1, via: "sample" }] }),
+        evaluation("E3", 3, { decided_via: "all" }),
+      ],
+    }),
+  ).per_skill;
+  assert.deepEqual([row!.spot_checked, row!.spot_agreed, row!.spot_rate], [2, 1, 0.5]);
+});
+
 test("with every grade taken in bulk there is no rate to give", () => {
   const [row] = acceptancePayload(
     bundleOf({

@@ -143,7 +143,9 @@ is no longer `draft` (`scans.js:167`). Points-only counts as accepted.
 
 **What happens.** One question at a time, groups of answer cards with the
 page, the text as read, the confidence and the suggestion; 0…max buttons, a
-comment, Accept group, Accept all (`POST /api/grade/decide|move`). The
+comment, Accept group, Accept all (`POST /api/grade/decide|move`). Before
+Accept all, a spot check: a few answers drawn at random are marked with the
+suggestion hidden (`POST /api/grade/spot-check`, EVA-7). The
 assistant can draft criterion-level suggestions for long answers:
 `STEP_PROMPTS.grade` → `/grade-batch <id> <run>`
 (`grade-batch/SKILL.md`, `grade-submission/SKILL.md`). A group moved
@@ -166,9 +168,13 @@ are still waiting, least confident first.
 **Also here.** A curve (`/api/grade/curve`, `grade.js:88`) is applied in the
 Grade view and is not a stage.
 
-## 8 · Moderate — *gap*
+## 8 · Moderate — *partly a gap*
 
-Nothing samples the marking for a second look. "Accept all" is allowed
+The spot check (EVA-7) samples before a bulk accept: about ten answers at
+random, marked blind, skippable on record, kept in `spot-check.yaml` beside
+the scans. It measures the grader; it is not moderation. Nothing yet samples
+the range, the boundaries or what was accepted a group at a time.
+"Accept all" is allowed
 (decided 2026-10-02) and recorded as a bulk decision, but nothing reads that
 record back. The research in [`WORKFLOWS.md`](WORKFLOWS.md#5-automation-bias-in-ai-assisted-grading)
 is why this matters most for bulk and for harsh marks. EXM-3 proposes the

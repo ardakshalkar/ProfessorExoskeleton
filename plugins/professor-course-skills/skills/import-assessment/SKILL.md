@@ -365,7 +365,10 @@ the professor compares and applies it in the Grade view.
 
 Once the professor has accepted the rubric, they grade in the same view: each
 group's answers as cards beside the page, the group's score as the suggestion,
-a mark per card, Accept per group, or Accept all. Every press is
+a mark per card, Accept per group, or Accept all. Accept all first draws a few
+answers at random for the professor to mark with the suggestion hidden (the spot
+check); while it is open, do not tell them what you suggested for those
+answers, and never run `grade spot-check` yourself. Every press is
 `ainar grade decide`, which writes the `professor_decision` — never write one
 yourself. `grade decide` refuses to run from your shell; it runs from the
 professor's press in the pane or their tap on the Telegram card the refusal

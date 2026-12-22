@@ -24,10 +24,29 @@ import { BASE, scoped } from "./tabs.js";
  *   answer in it at its suggestion; Accept all does the question, or every
  *   question.
  *
+ * Accept all is preceded by a spot check (EVA-7): a few answers drawn at
+ * random, marked before their suggestion is shown. The page is not sent the
+ * suggestion of one still waiting, so there is nothing here to hide. It can
+ * be skipped, and the skip is recorded.
+ *
  * Every write is a POST that spawns `ainar grade …`. A decision is the
  * professor's press, and how it was pressed — one card, a group, all — is
  * kept beside it by the CLI.
  */
+/** Where the next drawn answer still waiting is, `itemId`'s first: its question, and its place in that question's list. */
+const nextSpot = (doc, itemId) => {
+  const left = doc.spot_check.picks.filter((entry) => entry.waiting);
+  const next = left.find((entry) => entry.item === itemId) || left[0];
+  if (!next) return null;
+  const at = doc.items.findIndex((entry) => entry.item_id === next.item);
+  // The spot check is the first section, so a place in it is a place in the list.
+  const listed = doc.spot_check.picks.filter((entry) => {
+    const answer = entry.item === next.item && doc.items[at].answers.find((candidate) => candidate.student === entry.student);
+    return answer && (answer.spot === "waiting" || answer.spot === "marked");
+  });
+  return { at, focus: listed.indexOf(next) };
+};
+
 export function GradeBoard(props) {
   const [tick, setTick] = React.useState(0);
   const [state, setState] = React.useState({ phase: "loading", value: null });
@@ -40,6 +59,18 @@ export function GradeBoard(props) {
   const [openGroups, setOpenGroups] = React.useState({});
   const [comparing, setComparing] = React.useState(false);
   const [showRubric, setShowRubric] = React.useState(false);
+  // The question a draw was asked for from: once the board comes back with the
+  // sample on it, the view goes to its first answer.
+  const drawnFrom = React.useRef(null);
+  React.useEffect(() => {
+    const value = state.value;
+    if (!drawnFrom.current || !value || !value.spot_check || !value.spot_check.waiting) return;
+    const next = nextSpot(value, drawnFrom.current);
+    drawnFrom.current = null;
+    if (!next) return;
+    setAt(next.at);
+    setFocus(next.focus);
+  }, [state.value]);
 
   // groups.yaml is private, so the course's revision poll never sees the
   // assistant rewrite it. Ask for its time every few seconds while the view
@@ -572,8 +603,26 @@ export function GradeBoard(props) {
     );
   const waiting = (answers) => answers.filter((answer) => !answer.decision && answer.suggestion);
   // A decided mark the rubric, as it now stands, would suggest differently.
-  const disagrees = (answer) => answer.decision && answer.now !== null && answer.now !== answer.decision.score;
+  // A spot-check mark that differs is the professor's own view of the same
+  // suggestion, not a rubric that moved under it.
+  const disagrees = (answer) =>
+    answer.decision && answer.now !== null && answer.now !== answer.decision.score &&
+    !(answer.spot === "marked" && answer.suggestion && answer.suggestion.score === answer.now);
+  const check = doc.spot_check || { picks: [], waiting: 0, marked: 0, agreed: 0, undrawn: 0, next_draw: 0, skipped: null };
+  const inCheck = (answer) => answer.spot === "waiting" || answer.spot === "marked";
+  const pickOf = (student) => check.picks.find((entry) => entry.item === item.item_id && entry.student === student);
   const sections = [];
+  // In the order they were drawn: the board's own order is by group, which
+  // would say what was suggested.
+  sections.push({
+    key: "spot",
+    title: "Spot check",
+    score: null,
+    answers: check.picks
+      .filter((entry) => entry.item === item.item_id)
+      .map((entry) => item.answers.find((answer) => answer.student === entry.student))
+      .filter((answer) => answer && inCheck(answer)),
+  });
   item.groups.forEach((group) =>
     sections.push({
       key: "g" + group.index,
@@ -581,14 +630,14 @@ export function GradeBoard(props) {
       // No score yet (no proposal chosen) is unplaced, not "undefined".
       score: group.score == null ? null : group.score,
       unsure: group.unsure,
-      answers: item.answers.filter((answer) => answer.group === group.index && !answer.blank && !answer.unread),
+      answers: item.answers.filter((answer) => answer.group === group.index && !answer.blank && !answer.unread && !inCheck(answer)),
     }),
   );
   sections.push({
     key: "none",
     title: item.groups.length ? "In no group" : "Answers",
     score: null,
-    answers: item.answers.filter((answer) => answer.group === null && !answer.blank && !answer.unread),
+    answers: item.answers.filter((answer) => answer.group === null && !answer.blank && !answer.unread && !inCheck(answer)),
   });
   sections.push({ key: "blank", title: "Blank", score: 0, answers: item.answers.filter((answer) => answer.blank) });
   sections.push({ key: "unread", title: "Not read yet — read the page, or run `scans read`", score: null, answers: item.answers.filter((answer) => answer.unread) });
@@ -606,9 +655,32 @@ export function GradeBoard(props) {
       "div",
       { className: "pp-gmark" + (decided !== null ? " pp-gmark-done" : value !== null ? " pp-gmark-sug" : " pp-gmark-none") },
       h("b", null, value === null ? "—" : label(value)),
-      h("span", null, decided !== null ? "of " + label(max) + " ✓" : value !== null ? "suggested" : "no mark"),
+      h("span", null, decided !== null ? "of " + label(max) + " ✓" : value !== null ? "suggested" : answer.spot === "waiting" ? "your mark" : "no mark"),
     );
   };
+
+  // What the assistant had suggested, once the professor's own mark is in.
+  const reveal = (answer) => {
+    const drawn = pickOf(answer.student);
+    if (answer.spot !== "marked" || !drawn || drawn.suggested === null) return null;
+    const same = drawn.score === drawn.suggested;
+    const why = answer.suggestion && answer.suggestion.comment ? " (" + answer.suggestion.comment + ")" : "";
+    return h(
+      "div",
+      { className: same ? "pp-as" : "pp-gdisagree" },
+      same
+        ? "The assistant suggested " + label(drawn.suggested) + " too" + why + "."
+        : "You gave " + label(drawn.score) + "; the assistant had suggested " + label(drawn.suggested) + why + ". ",
+      !same && answer.decision && answer.decision.score !== drawn.suggested
+        ? h(
+            "button",
+            { type: "button", className: "pp-segbtn", disabled: Boolean(busy), onClick: () => decide([{ student: answer.student, score: drawn.suggested }], "one", "one") },
+            "Change to " + label(drawn.suggested),
+          )
+        : null,
+    );
+  };
+  const viaOf = (answer) => (answer.spot === "waiting" ? "sample" : "one");
 
   const card = (answer) => {
     const index = order.indexOf(answer);
@@ -638,7 +710,8 @@ export function GradeBoard(props) {
                 (answer.note ? (answer.confidence && answer.confidence !== "high" ? " · " : "") + answer.note : ""),
             )
           : null,
-        answer.suggestion && answer.suggestion.source === "grader" && answer.suggestion.comment
+        reveal(answer),
+        answer.spot !== "marked" && answer.suggestion && answer.suggestion.source === "grader" && answer.suggestion.comment
           ? h("div", { className: "pp-as" }, "Suggested " + label(answer.suggestion.score) + ": " + answer.suggestion.comment)
           : null,
         disagrees(answer)
@@ -666,7 +739,7 @@ export function GradeBoard(props) {
                 className: "pp-gscore" + (decided === value ? " pp-gscore-on" : decided === null && suggested === value ? " pp-gscore-next" : ""),
                 title: (levelOf(value) ? levelOf(value).description + " — " : "") + "give " + label(value),
                 disabled: Boolean(busy),
-                onClick: () => decide([{ student: answer.student, score: value }], "one", "one"),
+                onClick: () => decide([{ student: answer.student, score: value }], viaOf(answer), "one"),
               },
               label(value),
             ),
@@ -715,7 +788,7 @@ export function GradeBoard(props) {
       onward();
       event.preventDefault();
     } else if (answer && /^[0-9]$/.test(event.key) && scale.indexOf(Number(event.key)) !== -1) {
-      decide([{ student: answer.student, score: Number(event.key) }], "one", "one");
+      decide([{ student: answer.student, score: Number(event.key) }], viaOf(answer), "one");
       onward();
       event.preventDefault();
     }
@@ -724,8 +797,66 @@ export function GradeBoard(props) {
   const allHere = waiting(item.answers);
   const allEverywhere = [].concat.apply(
     [],
-    doc.items.map((entry) => waiting(entry.answers).map((answer) => ({ item: entry.item_id, student: answer.student, score: answer.suggestion.score }))),
+    doc.items.map((entry) => waiting(entry.answers).map((answer) => ({ item: entry.item_id, student: answer.student, score: answer.suggestion.score, spot: answer.spot }))),
   );
+
+  // The next drawn answer still waiting, this question's first.
+  const toNext = () => {
+    const next = nextSpot(doc, item.item_id);
+    if (!next) return;
+    setAt(next.at);
+    setFocus(next.focus);
+  };
+  // Every bulk accept goes through here: the check first, then the marks.
+  const acceptAll = (list) => {
+    if (check.waiting) return toNext();
+    if (list.some((entry) => entry.spot === "undrawn")) {
+      drawnFrom.current = item.item_id;
+      return post("/api/grade/spot-check", {}, "spot");
+    }
+    decide(list, "all", "all");
+  };
+  const elsewhere = check.picks.filter((entry) => entry.waiting && entry.item !== item.item_id).length;
+  const differ = check.mean_difference;
+  const spotBar = check.waiting
+    ? h(
+        "div",
+        { className: "pp-gmissing" },
+        h(
+          "span",
+          null,
+          h("b", null, "Spot check: " + check.waiting + " answer" + (check.waiting === 1 ? "" : "s") + " to mark. "),
+          "Drawn at random, with the assistant's mark hidden until you give yours. Accept all follows.",
+        ),
+        elsewhere === check.waiting || (elsewhere && !visible.some((section) => section.key === "spot"))
+          ? h("button", { type: "button", className: "pp-primary", disabled: Boolean(busy), onClick: toNext }, "Go to the next one")
+          : null,
+        h(
+          "button",
+          {
+            type: "button",
+            className: "pp-segbtn",
+            disabled: Boolean(busy),
+            title: "Accept all becomes available, and the skip is recorded with this assessment",
+            onClick: () => {
+              setFocus(0); // the unmarked ones go back to their groups, so every place moves
+              post("/api/grade/spot-check", { skip: true }, "skip");
+            },
+          },
+          busy === "skip" ? "Skipping…" : "Skip the spot check",
+        ),
+      )
+    : check.marked
+      ? h(
+          "div",
+          { className: "pp-as" },
+          "Spot check: you and the assistant gave the same mark on " + check.agreed + " of " + check.marked + "." +
+            (differ ? " Its marks ran " + Math.abs(differ) + (differ > 0 ? " higher" : " lower") + " than yours on average." : "") +
+            (check.skipped ? " " + check.skipped.waiting + " skipped." : ""),
+        )
+      : check.skipped
+        ? h("div", { className: "pp-as" }, "Spot check skipped, with " + check.skipped.waiting + " answer(s) not marked.")
+        : null;
   const disagreeing = item.answers.filter(disagrees);
 
   // Where the question stands: per mark, how many answers sit there —
@@ -924,6 +1055,7 @@ export function GradeBoard(props) {
         question,
         big ? h(GradePage, { src: pageUrl(big), onClose: () => setBig(null) }) : null,
         picture,
+        spotBar,
         h(
           "div",
           { className: "pp-actions", style: { marginBottom: "6px" } },
@@ -955,9 +1087,13 @@ export function GradeBoard(props) {
                       type: "button",
                       className: "pp-segbtn",
                       disabled: Boolean(busy),
-                      onClick: () => decide(open.map((answer) => ({ student: answer.student, score: answer.suggestion.score })), "group", "group"),
+                      // Answers in no group share nothing but the question, so taking them together is an Accept all.
+                      onClick: () =>
+                        section.key === "none"
+                          ? acceptAll(open.map((answer) => ({ student: answer.student, score: answer.suggestion.score, spot: answer.spot })))
+                          : decide(open.map((answer) => ({ student: answer.student, score: answer.suggestion.score })), "group", "group"),
                     },
-                    busy === "group" ? "Accepting…" : "Accept " + open.length + " at " + label(open[0].suggestion.score),
+                    busy === "group" ? "Accepting…" : section.key === "none" ? "Accept " + open.length + " as suggested" : "Accept " + open.length + " at " + label(open[0].suggestion.score),
                   )
                 : null,
             ),
@@ -980,7 +1116,7 @@ export function GradeBoard(props) {
           key: "all-q",
           className: "pp-segbtn",
           disabled: Boolean(busy) || !allHere.length,
-          onClick: () => decide(allHere.map((answer) => ({ student: answer.student, score: answer.suggestion.score })), "all", "all"),
+          onClick: () => acceptAll(allHere.map((answer) => ({ student: answer.student, score: answer.suggestion.score, spot: answer.spot }))),
         },
         "Accept all " + allHere.length + " for " + qName,
       ),
@@ -991,9 +1127,14 @@ export function GradeBoard(props) {
           key: "all",
           className: "pp-primary",
           disabled: Boolean(busy) || !allEverywhere.length,
-          onClick: () => decide(allEverywhere, "all", "all"),
+          title: check.waiting
+            ? "The spot check comes first: goes to the next answer to mark"
+            : allEverywhere.some((entry) => entry.spot === "undrawn")
+              ? "First draws " + check.next_draw + " answer(s) at random for you to mark yourself"
+              : undefined,
+          onClick: () => acceptAll(allEverywhere),
         },
-        busy === "all" ? "Accepting…" : "Accept all " + allEverywhere.length + " suggestions",
+        busy === "all" ? "Accepting…" : busy === "spot" ? "Drawing…" : "Accept all " + allEverywhere.length + " suggestions",
       ),
     ],
   );

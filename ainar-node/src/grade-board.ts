@@ -32,6 +32,7 @@ import { criterionById, itemsOf } from "./bundle.ts";
 import { recordFile } from "./records-write.ts";
 import { type CourseStore, writeStore } from "./store/course.ts";
 import { scanRef, scanSubmissionId, type ScanPlace } from "./scans.ts";
+import { type AnswerKey, answerKey, coveredBy, drawSize, readSpotCheck, type SpotCheckFile } from "./spot-check.ts";
 
 // --------------------------------------------------------------------------
 // The grouping
@@ -293,6 +294,33 @@ export interface BoardAnswer {
   history: number;
   /** What the rubric suggests for this answer now — its group's score — which a decided mark may no longer match. */
   now: number | null;
+  /**
+   * Its place in the spot check (EVA-7): `waiting` for the professor's mark,
+   * `marked` before the suggestion was shown, `undrawn` while no draw has
+   * covered it, null when the check does not concern it.
+   */
+  spot: "waiting" | "marked" | "undrawn" | null;
+}
+
+/** One answer the spot check drew, and how its first mark compares. */
+export interface SpotPick extends AnswerKey {
+  waiting: boolean;
+  /** The mark given before the suggestion was shown, or null when there is none. */
+  score: number | null;
+  suggested: number | null;
+}
+
+export interface SpotCheck {
+  picks: SpotPick[];
+  waiting: number;
+  marked: number;
+  agreed: number;
+  /** Suggested minus given, over the marked ones: above 0, the grader is generous. */
+  mean_difference: number | null;
+  /** Suggested marks no draw has covered, and how many a draw now would take. */
+  undrawn: number;
+  next_draw: number;
+  skipped: { at: string; by: string; waiting: number } | null;
 }
 
 export interface BoardItem {
@@ -334,6 +362,7 @@ export interface Board {
   proposals: { id: string; title: string; summary: string | null }[];
   items: BoardItem[];
   totals: { answers: number; decided: number; changed: number; papers: number };
+  spot_check: SpotCheck;
 }
 
 const CONFIDENCE_ORDER: Record<string, number> = { low: 0, medium: 1, high: 2 };
@@ -453,6 +482,7 @@ export const gradeBoard = (options: {
         status: evaluation?.status ?? null,
         history: Array.isArray(evaluation?.extensions?.history) ? evaluation.extensions.history.length : 0,
         now: placed && placed.score != null ? Number(placed.score) : blank ? 0 : null,
+        spot: null,
       };
     });
 
@@ -537,6 +567,10 @@ export const gradeBoard = (options: {
     };
   });
 
+  const spotCheck = spotCheckOf(boardItems, readSpotCheck(place), (answer, item) =>
+    item.criterion ? evaluations.get(`${answer.submission_id}|${item.criterion.criterion_id}`) : undefined,
+  );
+
   return {
     run: runId,
     assessment: {
@@ -557,6 +591,118 @@ export const gradeBoard = (options: {
       changed: boardItems.reduce((sum, item) => sum + item.counts.changed, 0),
       papers: submissions.length,
     },
+    spot_check: spotCheck,
+  };
+};
+
+// --------------------------------------------------------------------------
+// The spot check (EVA-7)
+// --------------------------------------------------------------------------
+
+/** The via of a mark given before its suggestion was shown. */
+export const SAMPLE_VIA = "sample";
+
+/**
+ * The mark an evaluation was given in the spot check. Changed after the
+ * suggestion was shown, that first mark is in the history, and it is still
+ * the one that measures anything.
+ */
+export const sampledMark = (evaluation: any): number | null => {
+  const extensions = evaluation?.extensions ?? {};
+  const history = Array.isArray(extensions.history) ? extensions.history : [];
+  const first = history.find((entry: any) => entry?.via === SAMPLE_VIA);
+  if (first) return Number(first.score);
+  return extensions.decided_via === SAMPLE_VIA && evaluation.professor_decision ? Number(evaluation.professor_decision.score) : null;
+};
+
+/** An undecided answer with a grader's or a group's suggestion: what Accept all takes without a look. */
+const eligible = (answer: BoardAnswer): boolean => !answer.decision && answer.suggestion !== null && answer.suggestion.source !== "blank";
+
+/** The answers a draw may pick from. */
+export const spotEligible = (board: Board): AnswerKey[] =>
+  board.items.flatMap((item) => (item.criterion ? item.answers.filter(eligible).map((answer) => ({ item: item.item_id, student: answer.student })) : []));
+
+/** The drawn answers still waiting, as `answerKey`s. */
+export const spotWaiting = (board: Board): Set<string> =>
+  new Set(board.spot_check.picks.filter((entry) => entry.waiting).map((entry) => answerKey(entry.item, entry.student)));
+
+/** Marks each answer's `spot`, and sums the check up. */
+const spotCheckOf = (items: BoardItem[], file: SpotCheckFile | null, evaluationOf: (answer: BoardAnswer, item: BoardItem) => any): SpotCheck => {
+  const covered = coveredBy(file);
+  const draws = file?.draws ?? [];
+  let undrawn = 0;
+  for (const item of items) {
+    if (!item.criterion) continue;
+    for (const answer of item.answers) {
+      if (!eligible(answer) || covered.has(answerKey(item.item_id, answer.student))) continue;
+      answer.spot = "undrawn";
+      undrawn += 1;
+    }
+  }
+  const picks: SpotPick[] = [];
+  for (const draw of draws) {
+    for (const entry of draw.picks) {
+      const item = items.find((candidate) => candidate.item_id === entry.item);
+      const answer = item?.answers.find((candidate) => candidate.student === entry.student);
+      if (!item || !answer) continue; // the paper or the question is gone
+      const score = sampledMark(evaluationOf(answer, item));
+      const waiting = !draw.skipped && eligible(answer);
+      if (waiting) answer.spot = "waiting";
+      else if (score !== null) answer.spot = "marked";
+      picks.push({ item: entry.item, student: entry.student, waiting, score, suggested: answer.suggestion?.score ?? null });
+    }
+  }
+  const marked = picks.filter((entry) => entry.score !== null && entry.suggested !== null);
+  return {
+    picks,
+    waiting: picks.filter((entry) => entry.waiting).length,
+    marked: marked.length,
+    agreed: marked.filter((entry) => entry.score === entry.suggested).length,
+    mean_difference: marked.length
+      ? Math.round((marked.reduce((sum, entry) => sum + entry.suggested! - entry.score!, 0) / marked.length) * 100) / 100
+      : null,
+    undrawn,
+    next_draw: drawSize(undrawn, covered.size, draws.reduce((sum, draw) => sum + draw.picks.length, 0)),
+    skipped: [...draws].reverse().find((draw) => draw.skipped)?.skipped ?? null,
+  };
+};
+
+/**
+ * The board as the professor may see it while the spot check is open: nothing
+ * in it says what was suggested for an answer still waiting — not the
+ * suggestion, nor its group (whose score is the suggestion), nor the counts.
+ */
+export const blinded = (board: Board): Board => {
+  if (!board.spot_check.waiting) return board;
+  return {
+    ...board,
+    spot_check: {
+      ...board.spot_check,
+      picks: board.spot_check.picks.map((entry) => (entry.waiting ? { ...entry, suggested: null } : entry)),
+    },
+    items: board.items.map((item) => {
+      const hidden = item.answers.filter((answer) => answer.spot === "waiting");
+      if (!hidden.length) return item;
+      const students = new Set(hidden.map((answer) => answer.student));
+      const at: ItemMarks["at"] = Object.fromEntries(Object.entries(item.marks.at).map(([score, slot]) => [score, { ...slot }]));
+      for (const answer of hidden) {
+        const key = String(answer.suggestion!.score);
+        at[key]!.suggested -= 1;
+        if (!at[key]!.suggested && !at[key]!.decided) delete at[key];
+      }
+      const counted = item.marks.counted - hidden.length;
+      const total = Object.entries(at).reduce((sum, [score, slot]) => sum + Number(score) * (slot.decided + slot.suggested), 0);
+      return {
+        ...item,
+        marks: { at, counted, mean: counted ? Math.round((total / counted) * 100) / 100 : null },
+        groups: item.groups.map((group) => ({
+          ...group,
+          students: (group.students ?? []).filter((student) => !students.has(student)),
+          count: group.count - hidden.filter((answer) => answer.group === group.index).length,
+        })),
+        answers: item.answers.map((answer) => (answer.spot === "waiting" ? { ...answer, group: null, suggestion: null, now: null } : answer)),
+      };
+    }),
   };
 };
 
@@ -577,7 +723,7 @@ export interface Decision {
   comment?: string | null;
 }
 
-export type DecidedVia = "one" | "group" | "all";
+export type DecidedVia = "one" | "group" | "all" | "sample";
 
 export interface DecideResult {
   evaluations: any[];
@@ -614,6 +760,12 @@ const notOnPaper = (board: Board, bundle: CourseBundle, decision: Decision): str
  * accepted criterion, a score outside it, a student with no paper. `via` says
  * how the press was made — one card, a group's Accept, or Accept all — and is
  * kept with the decision so that bulk acceptance can be told apart later.
+ *
+ * Held here, not only in the pane (EVA-7): Accept all waits for the spot
+ * check, done or skipped, and a group's Accept never takes an answer the check
+ * is waiting on. `sample` is a mark on such an answer, given in the pane where
+ * its suggestion was hidden; on any other answer it is an ordinary `one`. A
+ * list of several marks was not given one card at a time, whatever it says.
  */
 export const decideGrades = (options: {
   board: Board;
@@ -635,6 +787,15 @@ export const decideGrades = (options: {
     );
   }
   const items = new Map(board.items.map((item) => [item.item_id, item]));
+  if (via === "all" || via === "group") {
+    const spots = decisions.map((decision) => items.get(decision.item)?.answers.find((entry) => entry.student === decision.student)?.spot ?? null);
+    if (via === "all" && spots.includes("undrawn")) {
+      throw new Error("Accept all comes after the spot check: draw it first (`ainar grade spot-check`, or Accept all in the Grade view). Nothing was written.");
+    }
+    if (via === "all" ? board.spot_check.waiting > 0 : spots.includes("waiting")) {
+      throw new Error(`the spot check is waiting for ${board.spot_check.waiting} mark(s): give them, or skip it. Nothing was written.`);
+    }
+  }
   // How many of a criterion's questions are on one student's paper. Variants
   // of a question share its criterion, one per paper, and that is fine; two
   // on the same paper would write two marks to one evaluation.
@@ -693,7 +854,8 @@ export const decideGrades = (options: {
       ];
       replaced += 1;
     }
-    extensions.decided_via = via;
+    const several = decisions.length > 1;
+    extensions.decided_via = via === "sample" && !several && answer.spot === "waiting" ? SAMPLE_VIA : via === "one" || via === "sample" ? (several ? "group" : "one") : via;
 
     // The suggestion the professor was looking at, kept beside the decision.
     // A grader's own stays as it was; a group's becomes the record of what was

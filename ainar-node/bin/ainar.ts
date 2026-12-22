@@ -224,6 +224,8 @@ import {
   checkGroups,
   chooseProposal,
   decideGrades,
+  spotEligible,
+  spotWaiting,
   gradeBoard,
   moveAnswer,
   moveGroup,
@@ -271,6 +273,7 @@ import { DATABASE_WORKSPACE_ENV, databaseFor, openCourseStore } from "../src/sto
 import { decidesOrSends, refusal, sameInput, whoIsAsking, wordRequestLine } from "../src/press.ts";
 import { auditDecisions, decisionsDir, recordDecisions } from "../src/decision-ledger.ts";
 import { acceptancePayload, seenDrafts } from "../src/acceptance.ts";
+import { drawSpotCheck, readSpotCheck, skipSpotCheck, writeSpotCheck } from "../src/spot-check.ts";
 import { ACTIONS, actionForArgv, mayRun } from "../src/policy.ts";
 import { grantFor, noteWord, wordUsedLine } from "../src/word.ts";
 import { BOOLEAN_FLAGS, positionalOf } from "../src/argv.ts";
@@ -548,10 +551,15 @@ const HELP = `ainar — the AINAR course model CLI
   grade status RUN --assessment A [--json] the rubric, the groups, and how many
                                            answers per question are decided
   grade decide RUN --assessment A --decisions '[{"student":"STUDENT-…","item":"ITEM-…","score":2}, …]'
-               [--via one|group|all] [--by USER-…]
+               [--via one|group|all|sample] [--by USER-…]
                                            the professor's marks: writes
                                            professor_decision, keeps the one it
                                            replaces in extensions.history
+  grade spot-check RUN --assessment A [--skip]
+                                           before Accept all: draw a few answers
+                                           at random for the professor to mark
+                                           with the suggestion hidden; --skip
+                                           goes on without them, on record
   grade move RUN --assessment A --item ITEM --group N (--score S | --unscored)
                                            put a group of answers at a level
   grade move RUN --assessment A --item ITEM --student S (--to N | --ungroup)
@@ -2814,11 +2822,12 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
       const sub = rest[0] ?? "";
       const runId = rest[1];
       const assessmentId = flag("assessment");
-      const SUBS = ["status", "decide", "move", "choose", "accept-rubric", "points-only"];
+      const SUBS = ["status", "decide", "spot-check", "move", "choose", "accept-rubric", "points-only"];
       if (!SUBS.includes(sub) || !runId || !assessmentId) {
         console.error(
           "usage: grade status RUN --assessment A [--json]\n" +
-            "       grade decide RUN --assessment A --decisions '[{\"student\":\"STUDENT-…\",\"item\":\"ITEM-…\",\"score\":2}]' (or - to read it from stdin) [--via one|group|all] [--by USER-…]\n" +
+            "       grade decide RUN --assessment A --decisions '[{\"student\":\"STUDENT-…\",\"item\":\"ITEM-…\",\"score\":2}]' (or - to read it from stdin) [--via one|group|all|sample] [--by USER-…]\n" +
+            "       grade spot-check RUN --assessment A [--skip]\n" +
             "       grade move RUN --assessment A --item ITEM (--group N (--score S | --unscored) | --student S (--to N | --ungroup))\n" +
             "       grade choose RUN --assessment A --proposal ID [--item ITEM]\n" +
             "       grade {accept-rubric|points-only} RUN --assessment A",
@@ -2843,6 +2852,13 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
         out(`  groups   ${board.grouped ? place.base + "/groups.yaml" : "none proposed"}`);
         for (const problem of board.group_problems) out(`  PROBLEM  ${problem}`);
         out(`  papers   ${board.totals.papers}`);
+        const check = board.spot_check;
+        if (check.picks.length) {
+          out(
+            `  check    ${check.marked} of ${check.picks.length} spot-checked, ${check.agreed} the same as suggested` +
+              `${check.waiting ? `, ${check.waiting} waiting` : ""}${check.skipped ? `, skipped with ${check.skipped.waiting} left` : ""}`,
+          );
+        }
         for (const item of board.items) {
           const c = item.counts;
           out(
@@ -2877,7 +2893,7 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
         const decisions = JSON.parse(text);
         if (!Array.isArray(decisions) || !decisions.length) throw new Error("--decisions is a JSON list of {student, item, score, comment?}");
         const via = (flag("via") ?? "one") as DecidedVia;
-        if (!["one", "group", "all"].includes(via)) throw new Error(`--via is one, group or all, not ${via}`);
+        if (!["one", "group", "all", "sample"].includes(via)) throw new Error(`--via is one, group, all or sample, not ${via}`);
         const result = decideGrades({
           board,
           bundle,
@@ -2911,6 +2927,25 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
             );
           }
         }
+        break;
+      }
+
+      if (sub === "spot-check") {
+        const by = flag("by") ?? run?.instructors?.[0] ?? "";
+        const at = decidedAt(run?.timezone);
+        const file = readSpotCheck(place);
+        if (args.includes("--skip")) {
+          const waiting = spotWaiting(board);
+          if (!file || !waiting.size) throw new Error("no spot check is waiting, so there is nothing to skip");
+          writeSpotCheck(place, skipSpotCheck(file, waiting, by, at));
+          out(`spot check skipped with ${waiting.size} answer(s) not marked`);
+          break;
+        }
+        if (board.rubric !== "accepted") throw new Error(`the rubric of ${assessmentId} is not accepted yet, so there is nothing to mark against`);
+        const drawn = drawSpotCheck({ file, assessmentId, eligible: spotEligible(board), by, at });
+        writeSpotCheck(place, drawn);
+        const last = drawn.draws.at(-1)!;
+        out(`spot check: ${last.picks.length} answer(s) drawn at random from ${Object.values(last.pool).reduce((sum, students) => sum + students.length, 0)}. Mark them, then accept the rest.`);
         break;
       }
 

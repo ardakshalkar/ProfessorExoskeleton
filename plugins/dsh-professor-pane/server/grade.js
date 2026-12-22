@@ -6,7 +6,9 @@
  * the same payload `ainar grade status --json` prints — so the pane computes
  * nothing of its own. What is added here is the two things the core does not
  * know about: the professor's names for the pseudonyms, only with `names=1`,
- * and a picture of the page an answer is on.
+ * and a picture of the page an answer is on. What is taken away is the
+ * suggestion of an answer the spot check is waiting on (`blinded`, EVA-7): it
+ * never reaches the page, so the page cannot show it.
  *
  * Nothing here writes to the course. The buttons spawn `ainar grade …`, so a
  * mark pressed in the pane is written by the same code as a mark typed in a
@@ -17,7 +19,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-import { gradeBoard, groupsPath } from "@ainar/core/src/grade-board.ts";
+import { blinded, gradeBoard, groupsPath } from "@ainar/core/src/grade-board.ts";
 import { RosterStore } from "@ainar/core/src/roster.ts";
 import { scanPlace } from "@ainar/core/src/scans.ts";
 
@@ -29,7 +31,7 @@ const STUDENT = /^STUDENT-[A-Z0-9]+$/;
 /** Everything the Grade view draws for one assessment, as JSON. */
 export const gradeDocument = ({ loaded, runId, submissions, rosterDirectory, assessmentId, names }) => {
   const place = scanPlace(submissions, runId, assessmentId);
-  const board = gradeBoard({ bundle: loaded.bundle, runId, assessmentId, place });
+  const board = blinded(gradeBoard({ bundle: loaded.bundle, runId, assessmentId, place }));
   let people = {};
   if (names) {
     const store = RosterStore.load(rosterDirectory);

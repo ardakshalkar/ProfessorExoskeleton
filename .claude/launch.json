@@ -92,6 +92,16 @@
             ],
             "port": 3096,
             "autoPort": true
+        },
+        {
+            "name": "grade-test",
+            "runtimeExecutable": "node",
+            "runtimeArgs": [
+                "--experimental-strip-types",
+                "plugins/dsh-professor-pane/test/grade-page.mjs"
+            ],
+            "port": 3098,
+            "autoPort": true
         }
     ]
 }

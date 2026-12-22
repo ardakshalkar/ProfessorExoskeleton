@@ -368,11 +368,27 @@ is worth building.
       (`grade-batch-skill`, `/grade-batch`, `claude-code (grade-scans, …)`),
       which split one skill into several rows. PRV-2's `/<skill>` form applies
       only from 2026-11 on.
-- [ ] **EVA-7** A spot check before Accept all: the Grade view draws a small
+- [x] **EVA-7** A spot check before Accept all: the Grade view draws a small
       random sample of the suggestions (seeded and recorded, as SMP-1 is), and
       asks the professor to look at those one by one before the rest are taken
       in bulk. Those few give the rate that Accept all cannot, and they are
       the cheapest honest measure of the grader there is. `M` · depends: EVA-2
+      Done 2026-12-22. Decided that day: the suggestion is **hidden** until the
+      professor has marked, and the check **can be skipped, on record**.
+      - `ainar-node/src/spot-check.ts`. The first Accept all draws ten answers
+        across the assessment (one in four of a small pool). The seed, the pool
+        and the picks are in `spot-check.yaml` beside `groups.yaml`. A draw is
+        never re-rolled; answers suggested later get a small draw of their own.
+      - The gate is in `decideGrades`, so the CLI holds it too. The page is
+        never sent a waiting answer's suggestion (`blinded`).
+      - Those marks are `decided_via: sample`. `ainar acceptance` gives them as
+        `spot_checked`, `spot_agreed` and `spot_rate`, and reads the first
+        mark even if it was changed after the reveal.
+      - A group's Accept and a bulk re-mark no longer count as looked at one by
+        one, and a list of several marks is never recorded as `one`.
+      - Not covered: a group's Accept is not gated before a draw, so an exam
+        accepted group by group gets no check. EXM-3 (the range, the
+        boundaries, the bulk-accepted groups) is still open.
 - [ ] **EVA-3** Golden fixtures for the drafting skills, on the model of the
       validator's 98 mutations. Speculative: it is not obvious what a correct
       draft even is. `L` · depends: EVA-2
@@ -3556,10 +3572,9 @@ SMP-4 (what a defence changes).
 
 **The next tasks.**
 
-1. **EVA-7.** PRV-3, EVA-1 and EVA-2 were done on 2026-12-18. Their first
-   reading showed that every grade in CSS-4007 was taken with Accept all, so
-   there is no agreement rate until some grades are looked at one by one.
-   BIA-1 depends on this too.
+1. ~~**EVA-7.**~~ Done 2026-12-22. The first agreement rate comes with the next
+   assessment graded; CSS-4007 was all taken with Accept all and has none.
+   BIA-1 reads better once there is one.
 2. **BIA-1.** Where the assistant drifts, by score band. Hours, from data
    already kept.
 3. **FBK-1.** Draft per-student feedback from accepted decisions. This is the

@@ -32778,6 +32778,7 @@ var READ_TOOLS = [
 var ACTIONS = [
   // ------------------------------------------------------------ grades: the pane's press
   { id: "grade.decide", level: "word", enforced: "press", title: "Decide or change a mark", cli: { command: ["grade", "decide"] } },
+  { id: "grade.spot_check", level: "word", enforced: "press", title: "Draw or skip the spot check before Accept all", cli: { command: ["grade", "spot-check"] } },
   {
     id: "defence.mark_criterion",
     level: "word",

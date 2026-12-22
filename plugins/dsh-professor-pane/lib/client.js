@@ -38,6 +38,7 @@ __export(main_exports, {
   AssistantBands: () => AssistantBands,
   CourseMode: () => CourseMode,
   DefenceDesk: () => DefenceDesk,
+  GradeBoard: () => GradeBoard,
   Integrations: () => Integrations,
   RecentMarks: () => RecentMarks,
   SheetNotice: () => SheetNotice,
@@ -16524,393 +16525,18 @@ function NavigatorReturn(props) {
   );
 }
 
-// client/inspector.js
-function useKept(url) {
-  const [value, setValue] = React.useState(null);
-  React.useEffect(() => {
-    if (url === null) return void 0;
-    let live = true;
-    fetch(url, { headers: { accept: "application/json" } }).then((response) => response.json()).then((answer) => {
-      if (live) setValue(answer);
-    }).catch((error) => {
-      if (live) setValue({ error: String(error.message || error) });
-    });
-    return () => {
-      live = false;
-    };
-  }, [url]);
-  return value;
-}
-var since = (iso, now) => ago(Date.parse(iso), now);
-var PLACE_OF = {
-  assessments: { view: "materials", sub: "assessments" },
-  modules: { mode: "planning" },
-  activities: { mode: "planning" },
-  evaluations: { view: "gradebook" },
-  submissions: { view: "gradebook" },
-  concepts: { view: "concepts" },
-  documents: { view: "materials", sub: "slides" },
-  resources: { view: "materials", sub: "slides" }
-};
-function Section(props) {
-  return h(
-    "section",
-    { className: "pp-insp-section" },
-    h("div", { className: "pp-insp-label" }, h("span", null, props.label), props.action || null),
-    props.children
-  );
-}
-function Line(props) {
-  return h(
-    "button",
-    { type: "button", className: "pp-insp-line", title: props.hint, onClick: props.onClick },
-    h("span", { className: "pp-insp-text" }, props.text),
-    props.badge ? h("span", { className: "pp-nav-badge" }, props.badge) : null,
-    props.meta ? h("span", { className: "pp-insp-meta" }, props.meta) : null
-  );
-}
-function Inspector(props) {
-  const nav = useKept(
-    scoped(BASE + "/api/navigator?run=" + encodeURIComponent(props.runId) + "&r=" + props.revision, props.sessionId)
-  );
-  const recent = useKept(scoped(BASE + "/api/recent?r=" + props.revision, props.sessionId));
-  const mention = (text) => {
-    if (props.mention) props.mention(text);
-  };
-  const now = Date.now();
-  const pending = nav && nav.grading ? nav.grading.pending : 0;
-  const signals = nav && nav.grading ? nav.grading.signals : 0;
-  const gaps = nav && !nav.error ? nav.gaps || 0 : 0;
-  const draftKinds = recent && !recent.error ? recent.drafts_by || [] : [];
-  const waiting2 = [
-    pending ? { text: pending + (pending === 1 ? " mark waits" : " marks wait") + " for your decision", place: { view: "tasks", sub: "waiting", kind: "marks" } } : null,
-    // Drafts by kind, the three largest: what is a draft matters more than how many.
-    ...draftKinds.slice(0, 3).map((kind) => ({
-      text: kind.count + " " + kind.collection.replace(/[-_]/g, " ") + " still " + (kind.count === 1 ? "a draft" : "drafts"),
-      place: { view: "tasks", sub: "ready" }
-    })),
-    gaps ? { text: gaps + (gaps === 1 ? " week has" : " weeks have") + " something missing", place: { mode: "planning" } } : null,
-    signals ? { text: signals + (signals === 1 ? " open signal" : " open signals"), place: { view: "tasks", sub: "waiting", kind: "signals" } } : null
-  ].filter(Boolean);
-  const changes = recent && !recent.error ? recent.recent : [];
-  return h(
-    "div",
-    { className: "pp-insp" },
-    h(
-      Section,
-      { label: "Waiting" },
-      waiting2.length ? waiting2.map(
-        (entry, index) => h(Line, { key: index, text: entry.text, onClick: () => props.openPlace(entry.place), hint: "Open it in the centre" })
-      ) : h("div", { className: "pp-insp-quiet" }, nav ? "Nothing is waiting for you" : "Reading the course…")
-    ),
-    h(
-      Section,
-      { label: "Recent changes" },
-      changes.length ? changes.map((change) => {
-        const place = PLACE_OF[change.collection];
-        return h(
-          "div",
-          { className: "pp-insp-change", key: change.path },
-          h(Line, {
-            text: change.records ? change.collection + " · " + change.records + " records" : change.title || change.id || change.path.split("/").pop(),
-            badge: change.draft ? "draft" : null,
-            meta: since(change.changed_at, now),
-            hint: change.path + " — put it into the message box",
-            onClick: () => mention(change.path)
-          }),
-          place ? h(
-            "button",
-            {
-              type: "button",
-              className: "pp-insp-act",
-              title: "Open where it is drawn",
-              onClick: () => props.openPlace(place)
-            },
-            "Open"
-          ) : null
-        );
-      }) : h("div", { className: "pp-insp-quiet" }, recent ? "No records yet" : "Reading the course…")
-    )
-  );
-}
-
-// client/scans-queue.js
-var placementKey = (assessment, file, pages) => assessment + "|" + (file || "") + "|" + pages;
-var waiting = [];
-var running = null;
-var snapshot = { running: null, queued: [] };
-var listeners3 = /* @__PURE__ */ new Set();
-var publish = () => {
-  snapshot = { running: running ? running.key : null, queued: waiting.map((job) => job.key) };
-  for (const listener of listeners3) listener(snapshot);
-};
-var pump = () => {
-  if (running || !waiting.length) return;
-  running = waiting.shift();
-  publish();
-  const job = running;
-  pressWork(
-    scoped(
-      BASE + "/api/scans/assign?run=" + encodeURIComponent(job.runId) + "&assessment=" + encodeURIComponent(job.assessment),
-      job.sessionId
-    ),
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(Object.assign({ pages: job.pages, file: job.file }, job.answer))
-    },
-    job.sessionId
-  ).then((answer) => followJob(answer, job.sessionId)).catch((error) => ({ error: String(error) })).then((result) => {
-    running = null;
-    publish();
-    try {
-      if (job.onDone) job.onDone(result);
-    } finally {
-      pump();
-    }
-  });
-};
-function enqueuePlacement(job) {
-  const key = placementKey(job.assessment, job.file, job.pages);
-  if (running && running.key === key || waiting.some((entry) => entry.key === key)) return false;
-  waiting.push(Object.assign({}, job, { key }));
-  publish();
-  pump();
-  return true;
-}
-var placementsNow = () => snapshot;
-var placementsWaiting = (state = snapshot) => state.running !== null || state.queued.length > 0;
-function usePlacements() {
-  const [state, setState] = React.useState(snapshot);
-  React.useEffect(() => {
-    listeners3.add(setState);
-    setState(snapshot);
-    return () => {
-      listeners3.delete(setState);
-    };
-  }, []);
-  return state;
-}
-function onPlacements(listener) {
-  listeners3.add(listener);
-  return () => listeners3.delete(listener);
-}
-
-// client/publish.js
-var PUBLISH_TARGETS = [
-  {
-    id: "page",
-    label: "Course page",
-    hint: "The week plan students read, with the approved materials beside it, written to dist/pages/"
-  },
-  {
-    id: "telegram",
-    label: "Telegram",
-    hint: "One plain-text announcement to the run's channel. It cannot be recalled"
-  },
-  {
-    id: "homework",
-    label: "Homework repo",
-    hint: "The starter repository on GitHub, for one assessment"
-  },
-  {
-    id: "canvas",
-    label: "Canvas brief",
-    hint: "One assessment's definition — title, points, dates, the brief. Never the marks"
-  },
-  {
-    id: "update",
-    label: "Update everywhere",
-    hint: "Every destination this run has already been published to, and no new ones. An announcement is not among them: it cannot be re-derived, only corrected"
-  }
-];
-var CONFIRM_LABEL = {
-  page: "Write the page",
-  telegram: "Send to the channel",
-  homework: "Publish to GitHub",
-  canvas: "Send to Canvas",
-  update: "Update every destination"
-};
-function PublishModal(props) {
-  const close = props.onClose;
-  const state = props.state;
-  React.useEffect(() => {
-    const onKey = (event) => {
-      if (event.key === "Escape") {
-        event.stopPropagation();
-        close();
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [close]);
-  const busy = state.phase === "running";
-  const needsAssessment = state.target === "homework" || state.target === "canvas";
-  return ReactDOM.createPortal(
-    h(
-      "div",
-      {
-        className: "pp-veil",
-        onMouseDown: (event) => {
-          if (event.target === event.currentTarget) close();
-        }
-      },
-      h(
-        "div",
-        {
-          className: "pp-modal",
-          role: "dialog",
-          "aria-modal": "true",
-          "aria-label": "Publish " + state.label,
-          onMouseDown: (event) => event.stopPropagation()
-        },
-        h(
-          "div",
-          { className: "pp-modalhead" },
-          h(
-            "div",
-            { className: "pp-modaltitle" },
-            state.label ? "Publish " + state.label : "Publish"
-          ),
-          h(
-            "button",
-            {
-              type: "button",
-              className: "pp-close",
-              "aria-label": "Close",
-              onClick: close
-            },
-            "×"
-          )
-        ),
-        h(
-          "div",
-          { className: "pp-publishbody" },
-          // Which of the four. Radio-shaped rather than four dialogs,
-          // because "put this in front of the class" is one intention and
-          // the professor should not have to know which menu it is under.
-          h(
-            "div",
-            { className: "pp-approverow" },
-            PUBLISH_TARGETS.map(
-              (entry) => h(
-                "button",
-                {
-                  type: "button",
-                  className: "pp-segbtn",
-                  "aria-pressed": state.target === entry.id,
-                  title: entry.hint,
-                  disabled: busy,
-                  onClick: () => props.setTarget(entry.id),
-                  key: entry.id
-                },
-                entry.label
-              )
-            )
-          ),
-          needsAssessment ? h("input", {
-            type: "text",
-            className: "pp-input",
-            placeholder: "ASSESSMENT-04",
-            value: state.assessment,
-            disabled: busy,
-            "aria-label": "Assessment id",
-            onChange: (event) => props.setField("assessment", event.target.value)
-          }) : null,
-          state.target === "telegram" ? h(
-            React.Fragment,
-            null,
-            h("textarea", {
-              className: "pp-publishtext",
-              placeholder: "Homework 3 is open. It is due Friday at 18:00 and counts for 10%.",
-              value: state.message,
-              disabled: busy,
-              "aria-label": "The announcement, exactly as students will read it",
-              onChange: (event) => props.setField("message", event.target.value)
-            }),
-            h(
-              "p",
-              { className: "pp-publishcount" },
-              state.message.length + " / 4096 characters. This is sent as typed — the command composes nothing."
-            ),
-            // Off by default, and that is the safeguard rather than a
-            // preference: a second announcement is the ordinary case,
-            // and a press that silently rewrote the first would
-            // destroy something students had already read.
-            h(
-              "label",
-              { className: "pp-publishcount" },
-              h("input", {
-                type: "checkbox",
-                checked: state.edit === true,
-                disabled: busy,
-                onChange: (event) => props.setField("edit", event.target.checked)
-              }),
-              " correct the last announcement instead of posting a new one"
-            )
-          ) : null,
-          h(
-            "div",
-            { className: "pp-approverow" },
-            h(
-              "button",
-              {
-                type: "button",
-                className: "pp-segbtn",
-                disabled: busy,
-                title: "Show what would be published, and which drafts would be left out. Writes nothing, here or anywhere else.",
-                onClick: () => props.run(false)
-              },
-              busy ? "Working…" : "Check what would be published"
-            ),
-            state.phase === "preview" ? h(
-              "button",
-              {
-                type: "button",
-                className: "pp-segbtn pp-danger",
-                title: "Publish what has been accepted. Records still marked approval: draft are left out.",
-                onClick: () => props.run(true)
-              },
-              state.target === "telegram" && state.edit ? "Correct the message in the channel" : CONFIRM_LABEL[state.target]
-            ) : null,
-            state.target === "homework" ? h("input", {
-              type: "text",
-              className: "pp-input",
-              placeholder: "owner/name, if not recorded",
-              value: state.repo,
-              disabled: busy,
-              "aria-label": "Repository",
-              onChange: (event) => props.setField("repo", event.target.value)
-            }) : null,
-            state.target === "canvas" ? h("input", {
-              type: "text",
-              className: "pp-input",
-              placeholder: "every subgroup",
-              value: state.group,
-              disabled: busy,
-              "aria-label": "Subgroup",
-              onChange: (event) => props.setField("group", event.target.value)
-            }) : null
-          ),
-          state.phase === "idle" ? h(
-            "p",
-            { className: "pp-publishhint" },
-            "Nothing has been read or written yet. Check first; publishing is the second press. Anything still marked approval: draft is left out."
-          ) : h(
-            "pre",
-            {
-              className: "pp-publishout" + (state.phase === "error" ? " pp-approveerr" : "")
-            },
-            state.text
-          )
-        )
-      )
-    ),
-    document.body
-  );
-}
-
 // client/grade-board.js
+var nextSpot = (doc, itemId) => {
+  const left = doc.spot_check.picks.filter((entry) => entry.waiting);
+  const next = left.find((entry) => entry.item === itemId) || left[0];
+  if (!next) return null;
+  const at = doc.items.findIndex((entry) => entry.item_id === next.item);
+  const listed = doc.spot_check.picks.filter((entry) => {
+    const answer = entry.item === next.item && doc.items[at].answers.find((candidate) => candidate.student === entry.student);
+    return answer && (answer.spot === "waiting" || answer.spot === "marked");
+  });
+  return { at, focus: listed.indexOf(next) };
+};
 function GradeBoard(props) {
   const [tick, setTick] = React.useState(0);
   const [state, setState] = React.useState({ phase: "loading", value: null });
@@ -16923,17 +16549,27 @@ function GradeBoard(props) {
   const [openGroups, setOpenGroups] = React.useState({});
   const [comparing, setComparing] = React.useState(false);
   const [showRubric, setShowRubric] = React.useState(false);
+  const drawnFrom = React.useRef(null);
+  React.useEffect(() => {
+    const value = state.value;
+    if (!drawnFrom.current || !value || !value.spot_check || !value.spot_check.waiting) return;
+    const next = nextSpot(value, drawnFrom.current);
+    drawnFrom.current = null;
+    if (!next) return;
+    setAt(next.at);
+    setFocus(next.focus);
+  }, [state.value]);
   React.useEffect(() => {
     let last = null;
     let live = true;
-    const check = () => fetch(scoped(BASE + "/api/grade/stamp?run=" + encodeURIComponent(props.runId) + "&assessment=" + encodeURIComponent(props.assessmentId), props.sessionId)).then((response) => response.json()).then((value) => {
+    const check2 = () => fetch(scoped(BASE + "/api/grade/stamp?run=" + encodeURIComponent(props.runId) + "&assessment=" + encodeURIComponent(props.assessmentId), props.sessionId)).then((response) => response.json()).then((value) => {
       if (!live || value.error) return;
       if (last !== null && value.groups !== last) setTick((count) => count + 1);
       last = value.groups;
     }).catch(() => {
     });
-    check();
-    const timer = setInterval(check, 3e3);
+    check2();
+    const timer = setInterval(check2, 3e3);
     return () => {
       live = false;
       clearInterval(timer);
@@ -17355,8 +16991,17 @@ function GradeBoard(props) {
     labelText
   );
   const waiting2 = (answers) => answers.filter((answer) => !answer.decision && answer.suggestion);
-  const disagrees = (answer) => answer.decision && answer.now !== null && answer.now !== answer.decision.score;
+  const disagrees = (answer) => answer.decision && answer.now !== null && answer.now !== answer.decision.score && !(answer.spot === "marked" && answer.suggestion && answer.suggestion.score === answer.now);
+  const check = doc.spot_check || { picks: [], waiting: 0, marked: 0, agreed: 0, undrawn: 0, next_draw: 0, skipped: null };
+  const inCheck = (answer) => answer.spot === "waiting" || answer.spot === "marked";
+  const pickOf = (student) => check.picks.find((entry) => entry.item === item.item_id && entry.student === student);
   const sections = [];
+  sections.push({
+    key: "spot",
+    title: "Spot check",
+    score: null,
+    answers: check.picks.filter((entry) => entry.item === item.item_id).map((entry) => item.answers.find((answer) => answer.student === entry.student)).filter((answer) => answer && inCheck(answer))
+  });
   item.groups.forEach(
     (group) => sections.push({
       key: "g" + group.index,
@@ -17364,14 +17009,14 @@ function GradeBoard(props) {
       // No score yet (no proposal chosen) is unplaced, not "undefined".
       score: group.score == null ? null : group.score,
       unsure: group.unsure,
-      answers: item.answers.filter((answer) => answer.group === group.index && !answer.blank && !answer.unread)
+      answers: item.answers.filter((answer) => answer.group === group.index && !answer.blank && !answer.unread && !inCheck(answer))
     })
   );
   sections.push({
     key: "none",
     title: item.groups.length ? "In no group" : "Answers",
     score: null,
-    answers: item.answers.filter((answer) => answer.group === null && !answer.blank && !answer.unread)
+    answers: item.answers.filter((answer) => answer.group === null && !answer.blank && !answer.unread && !inCheck(answer))
   });
   sections.push({ key: "blank", title: "Blank", score: 0, answers: item.answers.filter((answer) => answer.blank) });
   sections.push({ key: "unread", title: "Not read yet — read the page, or run `scans read`", score: null, answers: item.answers.filter((answer) => answer.unread) });
@@ -17386,9 +17031,26 @@ function GradeBoard(props) {
       "div",
       { className: "pp-gmark" + (decided !== null ? " pp-gmark-done" : value !== null ? " pp-gmark-sug" : " pp-gmark-none") },
       h("b", null, value === null ? "—" : label(value)),
-      h("span", null, decided !== null ? "of " + label(max) + " ✓" : value !== null ? "suggested" : "no mark")
+      h("span", null, decided !== null ? "of " + label(max) + " ✓" : value !== null ? "suggested" : answer.spot === "waiting" ? "your mark" : "no mark")
     );
   };
+  const reveal = (answer) => {
+    const drawn = pickOf(answer.student);
+    if (answer.spot !== "marked" || !drawn || drawn.suggested === null) return null;
+    const same = drawn.score === drawn.suggested;
+    const why = answer.suggestion && answer.suggestion.comment ? " (" + answer.suggestion.comment + ")" : "";
+    return h(
+      "div",
+      { className: same ? "pp-as" : "pp-gdisagree" },
+      same ? "The assistant suggested " + label(drawn.suggested) + " too" + why + "." : "You gave " + label(drawn.score) + "; the assistant had suggested " + label(drawn.suggested) + why + ". ",
+      !same && answer.decision && answer.decision.score !== drawn.suggested ? h(
+        "button",
+        { type: "button", className: "pp-segbtn", disabled: Boolean(busy), onClick: () => decide([{ student: answer.student, score: drawn.suggested }], "one", "one") },
+        "Change to " + label(drawn.suggested)
+      ) : null
+    );
+  };
+  const viaOf = (answer) => answer.spot === "waiting" ? "sample" : "one";
   const card = (answer) => {
     const index = order.indexOf(answer);
     const decided = answer.decision ? answer.decision.score : null;
@@ -17414,7 +17076,8 @@ function GradeBoard(props) {
           { className: "pp-gnote" + (answer.confidence === "low" ? " pp-glow" : "") },
           (answer.confidence && answer.confidence !== "high" ? answer.confidence + " confidence" : "") + (answer.note ? (answer.confidence && answer.confidence !== "high" ? " · " : "") + answer.note : "")
         ) : null,
-        answer.suggestion && answer.suggestion.source === "grader" && answer.suggestion.comment ? h("div", { className: "pp-as" }, "Suggested " + label(answer.suggestion.score) + ": " + answer.suggestion.comment) : null,
+        reveal(answer),
+        answer.spot !== "marked" && answer.suggestion && answer.suggestion.source === "grader" && answer.suggestion.comment ? h("div", { className: "pp-as" }, "Suggested " + label(answer.suggestion.score) + ": " + answer.suggestion.comment) : null,
         disagrees(answer) ? h(
           "div",
           { className: "pp-gdisagree" },
@@ -17438,7 +17101,7 @@ function GradeBoard(props) {
                 className: "pp-gscore" + (decided === value ? " pp-gscore-on" : decided === null && suggested === value ? " pp-gscore-next" : ""),
                 title: (levelOf(value) ? levelOf(value).description + " — " : "") + "give " + label(value),
                 disabled: Boolean(busy),
-                onClick: () => decide([{ student: answer.student, score: value }], "one", "one")
+                onClick: () => decide([{ student: answer.student, score: value }], viaOf(answer), "one")
               },
               label(value)
             )
@@ -17481,7 +17144,7 @@ function GradeBoard(props) {
       onward();
       event.preventDefault();
     } else if (answer && /^[0-9]$/.test(event.key) && scale.indexOf(Number(event.key)) !== -1) {
-      decide([{ student: answer.student, score: Number(event.key) }], "one", "one");
+      decide([{ student: answer.student, score: Number(event.key) }], viaOf(answer), "one");
       onward();
       event.preventDefault();
     }
@@ -17489,8 +17152,53 @@ function GradeBoard(props) {
   const allHere = waiting2(item.answers);
   const allEverywhere = [].concat.apply(
     [],
-    doc.items.map((entry) => waiting2(entry.answers).map((answer) => ({ item: entry.item_id, student: answer.student, score: answer.suggestion.score })))
+    doc.items.map((entry) => waiting2(entry.answers).map((answer) => ({ item: entry.item_id, student: answer.student, score: answer.suggestion.score, spot: answer.spot })))
   );
+  const toNext = () => {
+    const next = nextSpot(doc, item.item_id);
+    if (!next) return;
+    setAt(next.at);
+    setFocus(next.focus);
+  };
+  const acceptAll = (list) => {
+    if (check.waiting) return toNext();
+    if (list.some((entry) => entry.spot === "undrawn")) {
+      drawnFrom.current = item.item_id;
+      return post2("/api/grade/spot-check", {}, "spot");
+    }
+    decide(list, "all", "all");
+  };
+  const elsewhere = check.picks.filter((entry) => entry.waiting && entry.item !== item.item_id).length;
+  const differ = check.mean_difference;
+  const spotBar = check.waiting ? h(
+    "div",
+    { className: "pp-gmissing" },
+    h(
+      "span",
+      null,
+      h("b", null, "Spot check: " + check.waiting + " answer" + (check.waiting === 1 ? "" : "s") + " to mark. "),
+      "Drawn at random, with the assistant's mark hidden until you give yours. Accept all follows."
+    ),
+    elsewhere === check.waiting || elsewhere && !visible.some((section) => section.key === "spot") ? h("button", { type: "button", className: "pp-primary", disabled: Boolean(busy), onClick: toNext }, "Go to the next one") : null,
+    h(
+      "button",
+      {
+        type: "button",
+        className: "pp-segbtn",
+        disabled: Boolean(busy),
+        title: "Accept all becomes available, and the skip is recorded with this assessment",
+        onClick: () => {
+          setFocus(0);
+          post2("/api/grade/spot-check", { skip: true }, "skip");
+        }
+      },
+      busy === "skip" ? "Skipping…" : "Skip the spot check"
+    )
+  ) : check.marked ? h(
+    "div",
+    { className: "pp-as" },
+    "Spot check: you and the assistant gave the same mark on " + check.agreed + " of " + check.marked + "." + (differ ? " Its marks ran " + Math.abs(differ) + (differ > 0 ? " higher" : " lower") + " than yours on average." : "") + (check.skipped ? " " + check.skipped.waiting + " skipped." : "")
+  ) : check.skipped ? h("div", { className: "pp-as" }, "Spot check skipped, with " + check.skipped.waiting + " answer(s) not marked.") : null;
   const disagreeing = item.answers.filter(disagrees);
   const marksKeys = scale.slice().reverse().filter((value) => item.marks.at[String(value)] || item.criterion && item.criterion.levels.some((level) => level.score === value));
   const answeredCount = Math.max(1, item.counts.answers - item.counts.unread);
@@ -17665,6 +17373,7 @@ function GradeBoard(props) {
         question,
         big ? h(GradePage, { src: pageUrl(big), onClose: () => setBig(null) }) : null,
         picture,
+        spotBar,
         h(
           "div",
           { className: "pp-actions", style: { marginBottom: "6px" } },
@@ -17693,9 +17402,10 @@ function GradeBoard(props) {
                   type: "button",
                   className: "pp-segbtn",
                   disabled: Boolean(busy),
-                  onClick: () => decide(open2.map((answer) => ({ student: answer.student, score: answer.suggestion.score })), "group", "group")
+                  // Answers in no group share nothing but the question, so taking them together is an Accept all.
+                  onClick: () => section.key === "none" ? acceptAll(open2.map((answer) => ({ student: answer.student, score: answer.suggestion.score, spot: answer.spot }))) : decide(open2.map((answer) => ({ student: answer.student, score: answer.suggestion.score })), "group", "group")
                 },
-                busy === "group" ? "Accepting…" : "Accept " + open2.length + " at " + label(open2[0].suggestion.score)
+                busy === "group" ? "Accepting…" : section.key === "none" ? "Accept " + open2.length + " as suggested" : "Accept " + open2.length + " at " + label(open2[0].suggestion.score)
               ) : null
             ),
             section.answers.map(card)
@@ -17717,7 +17427,7 @@ function GradeBoard(props) {
           key: "all-q",
           className: "pp-segbtn",
           disabled: Boolean(busy) || !allHere.length,
-          onClick: () => decide(allHere.map((answer) => ({ student: answer.student, score: answer.suggestion.score })), "all", "all")
+          onClick: () => acceptAll(allHere.map((answer) => ({ student: answer.student, score: answer.suggestion.score, spot: answer.spot })))
         },
         "Accept all " + allHere.length + " for " + qName
       ),
@@ -17728,9 +17438,10 @@ function GradeBoard(props) {
           key: "all",
           className: "pp-primary",
           disabled: Boolean(busy) || !allEverywhere.length,
-          onClick: () => decide(allEverywhere, "all", "all")
+          title: check.waiting ? "The spot check comes first: goes to the next answer to mark" : allEverywhere.some((entry) => entry.spot === "undrawn") ? "First draws " + check.next_draw + " answer(s) at random for you to mark yourself" : void 0,
+          onClick: () => acceptAll(allEverywhere)
         },
-        busy === "all" ? "Accepting…" : "Accept all " + allEverywhere.length + " suggestions"
+        busy === "all" ? "Accepting…" : busy === "spot" ? "Drawing…" : "Accept all " + allEverywhere.length + " suggestions"
       )
     ]
   );
@@ -17741,6 +17452,392 @@ function GradePage(props) {
       "div",
       { className: "pp-veil pp-gbig", onMouseDown: props.onClose },
       h("img", { src: props.src, alt: "The page", className: "pp-gbigimg" })
+    ),
+    document.body
+  );
+}
+
+// client/inspector.js
+function useKept(url) {
+  const [value, setValue] = React.useState(null);
+  React.useEffect(() => {
+    if (url === null) return void 0;
+    let live = true;
+    fetch(url, { headers: { accept: "application/json" } }).then((response) => response.json()).then((answer) => {
+      if (live) setValue(answer);
+    }).catch((error) => {
+      if (live) setValue({ error: String(error.message || error) });
+    });
+    return () => {
+      live = false;
+    };
+  }, [url]);
+  return value;
+}
+var since = (iso, now) => ago(Date.parse(iso), now);
+var PLACE_OF = {
+  assessments: { view: "materials", sub: "assessments" },
+  modules: { mode: "planning" },
+  activities: { mode: "planning" },
+  evaluations: { view: "gradebook" },
+  submissions: { view: "gradebook" },
+  concepts: { view: "concepts" },
+  documents: { view: "materials", sub: "slides" },
+  resources: { view: "materials", sub: "slides" }
+};
+function Section(props) {
+  return h(
+    "section",
+    { className: "pp-insp-section" },
+    h("div", { className: "pp-insp-label" }, h("span", null, props.label), props.action || null),
+    props.children
+  );
+}
+function Line(props) {
+  return h(
+    "button",
+    { type: "button", className: "pp-insp-line", title: props.hint, onClick: props.onClick },
+    h("span", { className: "pp-insp-text" }, props.text),
+    props.badge ? h("span", { className: "pp-nav-badge" }, props.badge) : null,
+    props.meta ? h("span", { className: "pp-insp-meta" }, props.meta) : null
+  );
+}
+function Inspector(props) {
+  const nav = useKept(
+    scoped(BASE + "/api/navigator?run=" + encodeURIComponent(props.runId) + "&r=" + props.revision, props.sessionId)
+  );
+  const recent = useKept(scoped(BASE + "/api/recent?r=" + props.revision, props.sessionId));
+  const mention = (text) => {
+    if (props.mention) props.mention(text);
+  };
+  const now = Date.now();
+  const pending = nav && nav.grading ? nav.grading.pending : 0;
+  const signals = nav && nav.grading ? nav.grading.signals : 0;
+  const gaps = nav && !nav.error ? nav.gaps || 0 : 0;
+  const draftKinds = recent && !recent.error ? recent.drafts_by || [] : [];
+  const waiting2 = [
+    pending ? { text: pending + (pending === 1 ? " mark waits" : " marks wait") + " for your decision", place: { view: "tasks", sub: "waiting", kind: "marks" } } : null,
+    // Drafts by kind, the three largest: what is a draft matters more than how many.
+    ...draftKinds.slice(0, 3).map((kind) => ({
+      text: kind.count + " " + kind.collection.replace(/[-_]/g, " ") + " still " + (kind.count === 1 ? "a draft" : "drafts"),
+      place: { view: "tasks", sub: "ready" }
+    })),
+    gaps ? { text: gaps + (gaps === 1 ? " week has" : " weeks have") + " something missing", place: { mode: "planning" } } : null,
+    signals ? { text: signals + (signals === 1 ? " open signal" : " open signals"), place: { view: "tasks", sub: "waiting", kind: "signals" } } : null
+  ].filter(Boolean);
+  const changes = recent && !recent.error ? recent.recent : [];
+  return h(
+    "div",
+    { className: "pp-insp" },
+    h(
+      Section,
+      { label: "Waiting" },
+      waiting2.length ? waiting2.map(
+        (entry, index) => h(Line, { key: index, text: entry.text, onClick: () => props.openPlace(entry.place), hint: "Open it in the centre" })
+      ) : h("div", { className: "pp-insp-quiet" }, nav ? "Nothing is waiting for you" : "Reading the course…")
+    ),
+    h(
+      Section,
+      { label: "Recent changes" },
+      changes.length ? changes.map((change) => {
+        const place = PLACE_OF[change.collection];
+        return h(
+          "div",
+          { className: "pp-insp-change", key: change.path },
+          h(Line, {
+            text: change.records ? change.collection + " · " + change.records + " records" : change.title || change.id || change.path.split("/").pop(),
+            badge: change.draft ? "draft" : null,
+            meta: since(change.changed_at, now),
+            hint: change.path + " — put it into the message box",
+            onClick: () => mention(change.path)
+          }),
+          place ? h(
+            "button",
+            {
+              type: "button",
+              className: "pp-insp-act",
+              title: "Open where it is drawn",
+              onClick: () => props.openPlace(place)
+            },
+            "Open"
+          ) : null
+        );
+      }) : h("div", { className: "pp-insp-quiet" }, recent ? "No records yet" : "Reading the course…")
+    )
+  );
+}
+
+// client/scans-queue.js
+var placementKey = (assessment, file, pages) => assessment + "|" + (file || "") + "|" + pages;
+var waiting = [];
+var running = null;
+var snapshot = { running: null, queued: [] };
+var listeners3 = /* @__PURE__ */ new Set();
+var publish = () => {
+  snapshot = { running: running ? running.key : null, queued: waiting.map((job) => job.key) };
+  for (const listener of listeners3) listener(snapshot);
+};
+var pump = () => {
+  if (running || !waiting.length) return;
+  running = waiting.shift();
+  publish();
+  const job = running;
+  pressWork(
+    scoped(
+      BASE + "/api/scans/assign?run=" + encodeURIComponent(job.runId) + "&assessment=" + encodeURIComponent(job.assessment),
+      job.sessionId
+    ),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.assign({ pages: job.pages, file: job.file }, job.answer))
+    },
+    job.sessionId
+  ).then((answer) => followJob(answer, job.sessionId)).catch((error) => ({ error: String(error) })).then((result) => {
+    running = null;
+    publish();
+    try {
+      if (job.onDone) job.onDone(result);
+    } finally {
+      pump();
+    }
+  });
+};
+function enqueuePlacement(job) {
+  const key = placementKey(job.assessment, job.file, job.pages);
+  if (running && running.key === key || waiting.some((entry) => entry.key === key)) return false;
+  waiting.push(Object.assign({}, job, { key }));
+  publish();
+  pump();
+  return true;
+}
+var placementsNow = () => snapshot;
+var placementsWaiting = (state = snapshot) => state.running !== null || state.queued.length > 0;
+function usePlacements() {
+  const [state, setState] = React.useState(snapshot);
+  React.useEffect(() => {
+    listeners3.add(setState);
+    setState(snapshot);
+    return () => {
+      listeners3.delete(setState);
+    };
+  }, []);
+  return state;
+}
+function onPlacements(listener) {
+  listeners3.add(listener);
+  return () => listeners3.delete(listener);
+}
+
+// client/publish.js
+var PUBLISH_TARGETS = [
+  {
+    id: "page",
+    label: "Course page",
+    hint: "The week plan students read, with the approved materials beside it, written to dist/pages/"
+  },
+  {
+    id: "telegram",
+    label: "Telegram",
+    hint: "One plain-text announcement to the run's channel. It cannot be recalled"
+  },
+  {
+    id: "homework",
+    label: "Homework repo",
+    hint: "The starter repository on GitHub, for one assessment"
+  },
+  {
+    id: "canvas",
+    label: "Canvas brief",
+    hint: "One assessment's definition — title, points, dates, the brief. Never the marks"
+  },
+  {
+    id: "update",
+    label: "Update everywhere",
+    hint: "Every destination this run has already been published to, and no new ones. An announcement is not among them: it cannot be re-derived, only corrected"
+  }
+];
+var CONFIRM_LABEL = {
+  page: "Write the page",
+  telegram: "Send to the channel",
+  homework: "Publish to GitHub",
+  canvas: "Send to Canvas",
+  update: "Update every destination"
+};
+function PublishModal(props) {
+  const close = props.onClose;
+  const state = props.state;
+  React.useEffect(() => {
+    const onKey = (event) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        close();
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [close]);
+  const busy = state.phase === "running";
+  const needsAssessment = state.target === "homework" || state.target === "canvas";
+  return ReactDOM.createPortal(
+    h(
+      "div",
+      {
+        className: "pp-veil",
+        onMouseDown: (event) => {
+          if (event.target === event.currentTarget) close();
+        }
+      },
+      h(
+        "div",
+        {
+          className: "pp-modal",
+          role: "dialog",
+          "aria-modal": "true",
+          "aria-label": "Publish " + state.label,
+          onMouseDown: (event) => event.stopPropagation()
+        },
+        h(
+          "div",
+          { className: "pp-modalhead" },
+          h(
+            "div",
+            { className: "pp-modaltitle" },
+            state.label ? "Publish " + state.label : "Publish"
+          ),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "pp-close",
+              "aria-label": "Close",
+              onClick: close
+            },
+            "×"
+          )
+        ),
+        h(
+          "div",
+          { className: "pp-publishbody" },
+          // Which of the four. Radio-shaped rather than four dialogs,
+          // because "put this in front of the class" is one intention and
+          // the professor should not have to know which menu it is under.
+          h(
+            "div",
+            { className: "pp-approverow" },
+            PUBLISH_TARGETS.map(
+              (entry) => h(
+                "button",
+                {
+                  type: "button",
+                  className: "pp-segbtn",
+                  "aria-pressed": state.target === entry.id,
+                  title: entry.hint,
+                  disabled: busy,
+                  onClick: () => props.setTarget(entry.id),
+                  key: entry.id
+                },
+                entry.label
+              )
+            )
+          ),
+          needsAssessment ? h("input", {
+            type: "text",
+            className: "pp-input",
+            placeholder: "ASSESSMENT-04",
+            value: state.assessment,
+            disabled: busy,
+            "aria-label": "Assessment id",
+            onChange: (event) => props.setField("assessment", event.target.value)
+          }) : null,
+          state.target === "telegram" ? h(
+            React.Fragment,
+            null,
+            h("textarea", {
+              className: "pp-publishtext",
+              placeholder: "Homework 3 is open. It is due Friday at 18:00 and counts for 10%.",
+              value: state.message,
+              disabled: busy,
+              "aria-label": "The announcement, exactly as students will read it",
+              onChange: (event) => props.setField("message", event.target.value)
+            }),
+            h(
+              "p",
+              { className: "pp-publishcount" },
+              state.message.length + " / 4096 characters. This is sent as typed — the command composes nothing."
+            ),
+            // Off by default, and that is the safeguard rather than a
+            // preference: a second announcement is the ordinary case,
+            // and a press that silently rewrote the first would
+            // destroy something students had already read.
+            h(
+              "label",
+              { className: "pp-publishcount" },
+              h("input", {
+                type: "checkbox",
+                checked: state.edit === true,
+                disabled: busy,
+                onChange: (event) => props.setField("edit", event.target.checked)
+              }),
+              " correct the last announcement instead of posting a new one"
+            )
+          ) : null,
+          h(
+            "div",
+            { className: "pp-approverow" },
+            h(
+              "button",
+              {
+                type: "button",
+                className: "pp-segbtn",
+                disabled: busy,
+                title: "Show what would be published, and which drafts would be left out. Writes nothing, here or anywhere else.",
+                onClick: () => props.run(false)
+              },
+              busy ? "Working…" : "Check what would be published"
+            ),
+            state.phase === "preview" ? h(
+              "button",
+              {
+                type: "button",
+                className: "pp-segbtn pp-danger",
+                title: "Publish what has been accepted. Records still marked approval: draft are left out.",
+                onClick: () => props.run(true)
+              },
+              state.target === "telegram" && state.edit ? "Correct the message in the channel" : CONFIRM_LABEL[state.target]
+            ) : null,
+            state.target === "homework" ? h("input", {
+              type: "text",
+              className: "pp-input",
+              placeholder: "owner/name, if not recorded",
+              value: state.repo,
+              disabled: busy,
+              "aria-label": "Repository",
+              onChange: (event) => props.setField("repo", event.target.value)
+            }) : null,
+            state.target === "canvas" ? h("input", {
+              type: "text",
+              className: "pp-input",
+              placeholder: "every subgroup",
+              value: state.group,
+              disabled: busy,
+              "aria-label": "Subgroup",
+              onChange: (event) => props.setField("group", event.target.value)
+            }) : null
+          ),
+          state.phase === "idle" ? h(
+            "p",
+            { className: "pp-publishhint" },
+            "Nothing has been read or written yet. Check first; publishing is the second press. Anything still marked approval: draft is left out."
+          ) : h(
+            "pre",
+            {
+              className: "pp-publishout" + (state.phase === "error" ? " pp-approveerr" : "")
+            },
+            state.text
+          )
+        )
+      )
     ),
     document.body
   );

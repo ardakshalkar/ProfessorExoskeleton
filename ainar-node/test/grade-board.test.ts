@@ -495,7 +495,7 @@ test("variants: each copy of a question lists its own variant's papers, and thei
   assert.equal(qa!.answers[0]!.suggestion!.source, "grader");
 
   const result = decideGrades({
-    board, bundle, by: "USER-PROF", at: AT, via: "all",
+    board, bundle, by: "USER-PROF", at: AT, via: "group",
     decisions: [{ student: A, item: "ITEM-Q9-A-01", score: 1 }, { student: B, item: "ITEM-Q9-B-01", score: 2 }],
   });
   assert.equal(result.written, 2);

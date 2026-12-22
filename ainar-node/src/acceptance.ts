@@ -37,6 +37,7 @@ import { join } from "node:path";
 
 import { APPROVABLE, isApproved, isDerived, provenanceOf, recordLabel } from "./approval.ts";
 import type { CourseBundle } from "./bundle.ts";
+import { sampledMark } from "./grade-board.ts";
 
 type Record_ = Record<string, unknown>;
 
@@ -53,11 +54,14 @@ export interface DraftOutcome {
   created_at: string | null;
   /**
    * How an evaluation was decided, from `extensions.decided_via`: `one` card,
-   * a `group`, Accept `all`, the `grade-sheet`, a `defence`; null by hand or
-   * for any other collection. `all` matters: a grade taken in bulk was not
-   * looked at one by one, so it is no evidence the suggestion was right.
+   * a `group`, Accept `all`, a spot check's `sample`, the `grade-sheet`, a
+   * `defence`; null by hand or for any other collection. `group` and `all`
+   * matter: a grade taken in bulk was not looked at one by one, so it is no
+   * evidence the suggestion was right.
    */
   via: string | null;
+  /** In the spot check (EVA-7): whether the mark given before the suggestion was shown was the same. Null outside it. */
+  spot_agreed: boolean | null;
 }
 
 /** A draft the harness has seen, as one line of the ledger. */
@@ -202,6 +206,14 @@ const evaluationOutcome = (evaluation: Record_): Outcome => {
   return Number(decision.score) === Number(suggestion?.score) ? "unchanged" : "edited";
 };
 
+const spotAgreed = (evaluation: Record_): boolean | null => {
+  const mark = sampledMark(evaluation);
+  return mark === null ? null : mark === Number((evaluation.ai_suggestion as Record_).score);
+};
+
+/** Decided many at a time, so nobody looked at this one: a group's Accept, a re-mark, or Accept all. */
+const IN_BULK = new Set<string | null>(["group", "all"]);
+
 /**
  * What became of every draft in the course: each evaluation that carried a
  * suggestion, each record with provenance, and each noted draft that is gone.
@@ -222,6 +234,7 @@ export const draftOutcomes = (
       outcome: evaluationOutcome(evaluation),
       ...describe(provenanceOf("evaluations", evaluation)),
       via: ((evaluation.extensions as Record_ | undefined)?.decided_via as string | undefined) ?? null,
+      spot_agreed: spotAgreed(evaluation),
     });
   }
 
@@ -239,7 +252,7 @@ export const draftOutcomes = (
         const noted = seen.get(keyOf(collection, id, provenance));
         outcome = !noted ? "accepted" : noted.digest === draftDigest(collection, record) ? "unchanged" : "edited";
       }
-      found.push({ collection, id, outcome, ...describe(provenance), via: null });
+      found.push({ collection, id, outcome, ...describe(provenance), via: null, spot_agreed: null });
     }
   }
 
@@ -253,7 +266,7 @@ export const draftOutcomes = (
     if (!present.has(where)) gone.set(where, noted);
   }
   for (const noted of gone.values()) {
-    found.push({ collection: noted.collection, id: noted.id, outcome: "rejected", ...describe(noted.provenance), via: null });
+    found.push({ collection: noted.collection, id: noted.id, outcome: "rejected", ...describe(noted.provenance), via: null, spot_agreed: null });
   }
 
   return found;
@@ -269,14 +282,25 @@ export interface SkillAcceptance {
   edited: number;
   accepted: number;
   rejected: number;
-  /** Of `unchanged`, how many were taken with Accept all, not one by one. */
+  /** Of `unchanged`, how many were taken a group at a time or with Accept all, not one by one. */
   unchanged_in_bulk: number;
+  /** Of `edited`, how many were re-marked in bulk. */
+  edited_in_bulk: number;
   /**
    * Of the drafts the professor answered one at a time, the share taken as
    * drafted. Bulk accepts are left out: they say the professor did not object,
    * not that they agreed. Null with none answered one at a time.
    */
   unchanged_rate: number | null;
+  /**
+   * The spot check (EVA-7): how many were marked before the suggestion was
+   * shown, how many of those marks were the same, and the share. The first
+   * mark counts, even if it was changed after. The cleanest measure here:
+   * the answers were drawn at random and nothing anchored the mark.
+   */
+  spot_checked: number;
+  spot_agreed: number;
+  spot_rate: number | null;
 }
 
 /**
@@ -291,15 +315,19 @@ export const acceptancePayload = (bundle: CourseBundle, seen: Map<string, SeenDr
     const key = `${producedBy}\u0000${outcome.collection}`;
     const row =
       rows.get(key) ??
-      ({ produced_by: producedBy, collection: outcome.collection, pending: 0, unchanged: 0, edited: 0, accepted: 0, rejected: 0, unchanged_in_bulk: 0, unchanged_rate: null } as SkillAcceptance);
+      ({ produced_by: producedBy, collection: outcome.collection, pending: 0, unchanged: 0, edited: 0, accepted: 0, rejected: 0, unchanged_in_bulk: 0, edited_in_bulk: 0, unchanged_rate: null, spot_checked: 0, spot_agreed: 0, spot_rate: null } as SkillAcceptance);
     row[outcome.outcome] += 1;
-    if (outcome.outcome === "unchanged" && outcome.via === "all") row.unchanged_in_bulk += 1;
+    if (outcome.outcome === "unchanged" && IN_BULK.has(outcome.via)) row.unchanged_in_bulk += 1;
+    if (outcome.outcome === "edited" && IN_BULK.has(outcome.via)) row.edited_in_bulk += 1;
+    if (outcome.spot_agreed !== null) row.spot_checked += 1;
+    if (outcome.spot_agreed) row.spot_agreed += 1;
     rows.set(key, row);
   }
   for (const row of rows.values()) {
     const reviewed = row.unchanged - row.unchanged_in_bulk;
-    const answered = reviewed + row.edited + row.rejected;
+    const answered = reviewed + row.edited - row.edited_in_bulk + row.rejected;
     row.unchanged_rate = answered ? Math.round((reviewed / answered) * 100) / 100 : null;
+    row.spot_rate = row.spot_checked ? Math.round((row.spot_agreed / row.spot_checked) * 100) / 100 : null;
   }
   return {
     course_id: (bundle.course as { course_id: string }).course_id,
@@ -309,7 +337,8 @@ export const acceptancePayload = (bundle: CourseBundle, seen: Map<string, SeenDr
     ),
     note:
       "Evaluations count back to the first decision. Other drafts count from when the pane first showed them; " +
-      "one accepted before that is 'accepted' and stays out of the rate. Grades taken with Accept all are " +
-      "counted in unchanged_in_bulk and also stay out of the rate.",
+      "one accepted before that is 'accepted' and stays out of the rate. Grades taken a group at a time " +
+      "or with Accept all are counted in unchanged_in_bulk and also stay out of the rate. spot_rate is the spot " +
+      "check's: marks given before the suggestion was shown, on answers drawn at random.",
   };
 };
