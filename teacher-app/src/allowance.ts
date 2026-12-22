@@ -13,10 +13,11 @@
 
 import { type SqlPool, asOwner } from "./store.ts";
 
-/** Dollars per million tokens, first-party prices of 2026-12. A cache write is the five-minute one. */
+/** Dollars per million tokens, prices of 2026-12. A cache write is the five-minute one; `maker/model` is on OpenRouter. */
 export const PRICES: Record<string, { input: number; output: number; read: number; write: number }> = {
   "claude-opus-5-6": { input: 4, output: 20, read: 0.2, write: 5 },
   "claude-sonnet-5-6": { input: 2, output: 10, read: 0.1, write: 2.5 },
+  "meta/muse-glimmer-1.5": { input: 0.3, output: 1.2, read: 0.04, write: 0.3 },
 };
 
 const DOLLARS_PER_MILLION = 4;

@@ -16,6 +16,7 @@ import { botApi } from "@ainar/core/src/integrations/telegram-bot.ts";
 import { PRICES, grant } from "../src/allowance.ts";
 import { DEFAULT_MODEL, anthropicModel } from "../src/assistant.ts";
 import { createBot } from "../src/bot.ts";
+import { openRouterModel } from "../src/openrouter.ts";
 import { startSchedule } from "../src/schedule.ts";
 import { newInvitation, readSetting, schemaSql, writeSetting } from "../src/store.ts";
 import { incomingOf, readUpdates, telegramMessenger } from "../src/telegram.ts";
@@ -79,10 +80,11 @@ const main = async ([command, ...args]: string[]) => {
 const run = async (pool: Pool) => {
   const modelId = (process.env.TEACHER_APP_MODEL ?? "").trim() || DEFAULT_MODEL;
   if (!PRICES[modelId]) throw new Error(`TEACHER_APP_MODEL is ${modelId}; the app has prices for ${Object.keys(PRICES).join(", ")}`);
+  const model = modelId.includes("/") ? openRouterModel(need("OPENROUTER_API_KEY")) : anthropicModel();
   const api = botApi(need("TEACHER_APP_BOT_TOKEN"));
   const { username } = await api.me();
   const messenger = telegramMessenger(api, username);
-  const bot = createBot({ pool, messenger, model: anthropicModel(), modelId, say });
+  const bot = createBot({ pool, messenger, model, modelId, say });
 
   const stopping = new AbortController();
   for (const signal of ["SIGINT", "SIGTERM"] as const) {
