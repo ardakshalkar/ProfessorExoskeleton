@@ -85,7 +85,7 @@ import {
 // @ts-ignore -- plain .mjs so `node prerender-widget.mjs` still needs no flags
 import { prerender } from "./prerender-widget.mjs";
 import { alignmentMarkdown, syllabusMarkdown } from "../src/report.ts";
-import { coverage, validate } from "../src/validate.ts";
+import { coverage, validate, validateLoaded } from "../src/validate.ts";
 import { IssueList, describe } from "../src/issues.ts";
 import { AGENT_WRITABLE, approvedView, drafts as draftsIn, withRecords } from "../src/approval.ts";
 import { dropRecordProposal, PROPOSABLE, proposalsIn, proposeChange } from "../src/record-proposals.ts";
@@ -1273,8 +1273,7 @@ try {
       for (const courseDir of discoverCourses(root)) {
         const courseId = courseDir.split(/[\\/]/).pop()!;
         if (rest[0] && rest[0] !== courseId) continue;
-        const { bundle, issues: loadIssues } = loadCourse(courseDir, root);
-        const issues = bundle ? validate(bundle, { root }) : loadIssues;
+        const issues = validateLoaded(loadCourse(courseDir, root), { root });
         errors += issues.errors.length;
         warnings += issues.warnings.length;
         console.log(`  ${courseId}: ${issues.errors.length} error(s), ${issues.warnings.length} warning(s)`);
@@ -2655,8 +2654,9 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
       let failed = false;
       for (const courseDir of selected) {
         const courseId = courseDir.split(/[\\/]/).pop()!;
-        const { bundle, issues: loadIssues } = loadCourse(courseDir, root);
-        const issues = bundle ? validate(bundle, { root }) : loadIssues;
+        const loaded = loadCourse(courseDir, root);
+        const { bundle } = loaded;
+        const issues = validateLoaded(loaded, { root });
         if (!bundle || issues.errors.length) {
           failed = true;
           out(`${courseId}: not exported`);
@@ -2742,8 +2742,9 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
           let failed = false;
           for (const courseDir of selected) {
             const courseId = courseDir.split(/[\\/]/).pop()!;
-            const { bundle, issues: loadIssues } = loadCourse(courseDir, root);
-            const issues = bundle ? validate(bundle, { root }) : loadIssues;
+            const loaded = loadCourse(courseDir, root);
+            const { bundle } = loaded;
+            const issues = validateLoaded(loaded, { root });
             if (!bundle || issues.errors.length) {
               failed = true;
               out(`${courseId}: not pushed`);
@@ -2795,8 +2796,9 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
       for (const courseDir of discoverCourses(root)) {
         const courseId = courseDir.split(/[\\/]/).pop()!;
         if (rest[0] && rest[0] !== courseId) continue;
-        const { bundle, issues: loadIssues } = loadCourse(courseDir, root);
-        const issues = bundle ? validate(bundle, { root }) : loadIssues;
+        const loaded = loadCourse(courseDir, root);
+        const { bundle } = loaded;
+        const issues = validateLoaded(loaded, { root });
         if (!bundle || issues.errors.length) {
           failed = true;
           out(`${courseId}: not exported`);
@@ -5030,8 +5032,7 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
         );
         out(`wrote ${saved}  (identities, outside the repository)`);
 
-        const { bundle: reloaded, issues: loadIssues } = loadCourse(courseDir, root);
-        const issues = reloaded ? validate(reloaded, { root }) : loadIssues;
+        const issues = validateLoaded(loadCourse(courseDir, root), { root });
         if (issues.errors.length) {
           console.error("\nthe course no longer validates:");
           for (const issue of issues.errors) console.error(`    ${describe(issue)}`);

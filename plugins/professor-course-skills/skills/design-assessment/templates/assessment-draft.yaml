@@ -6,10 +6,10 @@
 #
 # Two fields here are claims and are the professor's, never yours:
 #
-#   weight    — what this is worth in the course. TODO until they state it, and
-#               a TODO you report rather than a gap you close. Adding an
-#               assessment that makes the run's weights stop summing to 1.0 is a
-#               warning to report, not a reason to adjust another assessment.
+#   weight    — what this is worth in the course. Not in this file: ask the
+#               professor, then propose it with `ainar grading propose`
+#               (/grading-proposal). `weight: TODO` makes the loader refuse the
+#               whole assessment.
 #   outcomes  — which learning outcomes it measures, and the same on every
 #               criterion's `outcome_id`. A criterion with no outcome produces
 #               marks but no evidence, which defeats the point of the model.
@@ -26,7 +26,6 @@ type: "{{ quiz / assignment / exam / project }}"
 description: "{{ one or two sentences }}"
 module_id: "{{ MODULE-ID }}"
 maximum_score: {{ n }}
-weight: TODO   # the professor's; ask, and leave this until they answer
 opens_at: "{{ YYYY-MM-DDTHH:MM:SS+05:00 }}"
 due_at: "{{ YYYY-MM-DDTHH:MM:SS+05:00 }}"
 outcomes: ["{{ LO-ID }}"]   # the professor's

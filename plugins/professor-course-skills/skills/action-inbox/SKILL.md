@@ -5,7 +5,7 @@ stage: analyse
 requires: []
 produces: [action_items]
 writes: drafts
-version: 2026.11.1
+version: 2026.12.1
 ---
 
 > **Non-negotiables.** This skill proposes; a person decides.
@@ -21,14 +21,16 @@ version: 2026.11.1
 > - **Claims come from the professor.** Never invent a learning outcome, a
 >   rubric criterion or an assessment weight — write `TODO` and say what is
 >   missing. Artefacts that serve an existing claim you may draft; that is the
->   job. Concepts and modules may be **proposed** from source material the
->   professor supplied, with `extensions.proposal.source` naming where each came
->   from — proposed, not invented, and inert until approved.
+>   job. Concepts and modules carry no `approval` and are live once written, so
+>   only `/propose-concepts` and `/plan-term` write them, from material the
+>   professor supplied and after they agreed to the shape.
 > - **Never accept your own work,** and never `ainar lms push --target canvas-api`
 >   or `--target sheets-api`. Do not write `approval: approved`, a
 >   `professor_decision`, or an approved status: accepting a draft, or posting a
 >   grade a student can see, is the one place a human enters. Say what is
->   waiting instead. `ainar publish … --confirm` publishes only what the
+>   waiting instead. The one exception is a draft named on a question card
+>   when the professor presses Accept on it (`/ainar-records`, *Ask on a
+>   card*); never a grade. `ainar publish … --confirm` publishes only what the
 >   professor has accepted; only `/publish` runs it, and only on the
 >   professor's explicit instruction in that request. The CLI checks that
 >   word itself (POL-3): without it the command is refused, and the refusal
@@ -184,7 +186,7 @@ add to what is there — with the item's final identifier and `approval: draft`:
 action_items:
   - action_id: ACTION-REVIEW-ASSESSMENT-04
     approval: draft
-    course_run_id: CSS-4008-2026-FALL
+    course_version_id: CSS-4008-2026-FALL
     assigned_to: USER-ARD-A01
     type: review_grades
     title: Review 1 suggested grade for the Model Evaluation Assignment
@@ -206,7 +208,7 @@ came from and to nothing else:
 ```yaml
   - action_id: ACTION-STATE-OUTCOMES
     approval: draft
-    course_run_id: CSS-4008-2026-FALL
+    course_version_id: CSS-4008-2026-FALL
     assigned_to: USER-ARD-A01
     type: build_course
     title: State the four learning outcomes for the run

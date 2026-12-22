@@ -70,7 +70,7 @@ citation. Write the identifier.
 | `ainar context <RUN>` | `course.yaml`, the version's `outcomes/concepts/modules`, and the run's `run/activities/resources` |
 | `ainar rubric <ASSESSMENT>` | `assessments/*.yaml` — the rubric is inline — plus any `items/*.yaml` naming that assessment |
 | `ainar stats` | count the entries |
-| `ainar student <ID>` | `records/*.yaml` and `samples/*.yaml`, filtered to that identifier |
+| `ainar student <ID>` | `records/*.yaml`, filtered to that identifier (the example course CSS-4008 also keeps some in `samples/`) |
 | `ainar inbox <RUN>` | assessment due dates in `assessments/`, plus whatever is missing from `records/` |
 | `ainar blueprint <RUN>` | `outcomes.yaml` for declared weights, `assessments/` for what exists, `concepts.yaml` for what is taught |
 

@@ -55,6 +55,7 @@ import { join } from "node:path";
 import { curveOf, gradeRows } from "./gradebook.ts";
 import { IssueList, type Issue } from "./issues.ts";
 import { lmsScale } from "./lms-scale.ts";
+import type { LoadResult } from "./loader.ts";
 
 /** Whether a repository-relative storage key names an existing file. */
 const isFile = (root: string, key: string): boolean => {
@@ -2845,6 +2846,18 @@ export const validate = (
 };
 
 /** The fixture shape: issues sorted the way `ainar golden` sorts them. */
+/**
+ * Everything wrong with a course as loaded: what the loader refused, then what
+ * the checks found in the rest. A record the model refuses is left out of the
+ * bundle, so `validate(bundle)` alone cannot see that it ever existed.
+ */
+export const validateLoaded = ({ bundle, issues }: LoadResult, options: { root?: string } = {}): IssueList => {
+  const all = new IssueList();
+  all.extend(issues);
+  if (bundle) all.extend(validate(bundle, options));
+  return all;
+};
+
 export const validatePayload = (b: CourseBundle): { issues: Issue[] } => ({
   issues: [...validate(b).items].sort(
     (a, c) =>

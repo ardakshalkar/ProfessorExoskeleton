@@ -14,7 +14,9 @@ writes: records
 >   every record you write `approval: draft` (a grade: `status: suggested`).
 >   Nothing is moved afterwards, and nothing student-facing reads a draft.
 > - **Never accept your own work.** Do not write `approval: approved`, a
->   `professor_decision`, or an approved status.
+>   `professor_decision`, or an approved status. The one exception is a draft named on
+>   a question card when the professor presses Accept on it
+>   (`/ainar-records`, *Ask on a card*); never a grade.
 > - **No student name, email or institutional number in any file under the
 >   workspace,** and none in your report either — name a paper by its file and
 >   page range, or by its pseudonym. Names live only in the private folder.
@@ -291,9 +293,10 @@ recorded `raw_response`, checked against the page itself when the transcript was
 Cite the scan by reference, never by copying it:
 
 ```yaml
-evidence:
-  - source_ref: private://submissions/CSS-4008-2026-FALL/ASSESSMENT-MIDTERM/STUDENT-4F2A7Q/scan.pdf
-    location: "p.3, question 3"
+ai_suggestion:
+  evidence:
+    - source_ref: private://submissions/CSS-4008-2026-FALL/ASSESSMENT-MIDTERM/STUDENT-4F2A7Q/scan.pdf
+      location: "p.3, question 3"
 ```
 
 (the `ref` on the student's submission is that path.)

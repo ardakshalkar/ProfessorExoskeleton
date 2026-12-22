@@ -16,7 +16,7 @@ action_items:
   # Something drafted, waiting on a decision.
   - action_id: ACTION-{{ WHAT-IT-CONCERNS }}
     approval: draft
-    course_run_id: "{{ COURSE_VERSION_ID }}"
+    course_version_id: "{{ COURSE_VERSION_ID }}"
     assigned_to: "{{ USER-… }}"
     type: "{{ review_grades / review_signal / … }}"
     title: "{{ what it is, in one line }}"
@@ -35,7 +35,7 @@ action_items:
   # nothing else. No `approve` — nothing has been drafted. No `due_at`.
   - action_id: ACTION-{{ THE-STEP }}
     approval: draft
-    course_run_id: "{{ COURSE_VERSION_ID }}"
+    course_version_id: "{{ COURSE_VERSION_ID }}"
     assigned_to: "{{ USER-… }}"
     type: build_course
     title: "{{ the step }}"

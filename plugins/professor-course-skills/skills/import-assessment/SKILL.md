@@ -5,7 +5,7 @@ stage: assess
 requires: [enrollments]
 produces: [assessments, items, documents]
 writes: drafts
-version: 2026.11.2
+version: 2026.12.1
 ---
 
 > **Non-negotiables.** This skill proposes; a person decides.
@@ -29,7 +29,9 @@ version: 2026.11.2
 >   marks printed on the paper. Nothing is graded against any of them until the
 >   professor has chosen and accepted one.
 > - **Never accept your own work.** Do not write `approval: approved`, a
->   `professor_decision`, or an approved status.
+>   `professor_decision`, or an approved status. The one exception is a draft named on
+>   a question card when the professor presses Accept on it
+>   (`/ainar-records`, *Ask on a card*); never a grade.
 > - **No student name, email or institutional number in any file under the
 >   workspace,** and none in your report — name a paper by its file and pages.
 >   A cover page is read for which exam it is; who wrote it is `/grade-scans`'s.

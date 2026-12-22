@@ -5,7 +5,7 @@ stage: design
 requires: [outcomes, concepts]
 produces: [assessments, items, item_models, documents]
 writes: drafts
-version: 2026.11.1
+version: 2026.12.1
 ---
 
 > **Non-negotiables.** This skill proposes; a person decides.
@@ -19,16 +19,18 @@ version: 2026.11.1
 >   `../ainar-records/templates/provenance.yaml`, filled with this skill's
 >   `version` above and the model this session runs on.
 > - **Claims come from the professor.** Never invent a learning outcome, a
->   rubric criterion or an assessment weight — write `TODO` and say what is
->   missing. Artefacts that serve an existing claim you may draft; that is the
->   job. Concepts and modules may be **proposed** from source material the
->   professor supplied, with `extensions.proposal.source` naming where each came
->   from — proposed, not invented, and inert until approved.
+>   rubric criterion or an assessment weight — leave it out of the record and
+>   say what is missing. Artefacts that serve an existing claim you may draft; that is the
+>   job. Concepts and modules carry no `approval` and are live once written, so
+>   only `/propose-concepts` and `/plan-term` write them, from material the
+>   professor supplied and after they agreed to the shape.
 > - **Never accept your own work,** and never `ainar lms push --target canvas-api`
 >   or `--target sheets-api`. Do not write `approval: approved`, a
 >   `professor_decision`, or an approved status: accepting a draft, or posting a
 >   grade a student can see, is the one place a human enters. Say what is
->   waiting instead. `ainar publish … --confirm` publishes only what the
+>   waiting instead. The one exception is a draft named on a question card
+>   when the professor presses Accept on it (`/ainar-records`, *Ask on a
+>   card*); never a grade. `ainar publish … --confirm` publishes only what the
 >   professor has accepted; only `/publish` runs it, and only on the
 >   professor's explicit instruction in that request. The CLI checks that
 >   word itself (POL-3): without it the command is refused, and the refusal
@@ -178,14 +180,13 @@ assessments:
   - assessment_id: ASSESSMENT-06
     approval: draft
     provenance: …   # ../ainar-records/templates/provenance.yaml
-    course_run_id: CSS-4008-2026-FALL
+    course_version_id: CSS-4008-2026-FALL
     title: Midterm Examination
     type: exam
     description: >-
       Closed-book, 90 minutes, covering weeks 1-8.
     module_id: MODULE-08
     maximum_score: 100
-    weight: 0.30
     due_at: 2026-11-05T14:00:00+05:00
     outcomes: [LO-01, LO-02]
     submission_type: [text]
@@ -348,7 +349,7 @@ documents:
     title: Midterm 2 — assignment brief
     storage_key: courses/CSS-4008/materials/midterm-2-brief/midterm-2-brief.md
     mime_type: text/markdown
-    course_run_id: CSS-4008-2026-FALL
+    course_version_id: CSS-4008-2026-FALL
     generated_by: …   # ../ainar-records/templates/provenance.yaml, citing [ASSESSMENT-06, LO-02, LO-04]
 ```
 
@@ -527,7 +528,7 @@ concepts, list what the items and criteria name, subtract.
 ## Rules
 
 - **The template gives the shape; the professor picks it.** From `templates/`
-  beside this skill. `weight` stays `TODO` in the draft however finished the rest
+  beside this skill. `weight` stays out of the draft however finished the rest
   of it looks.
 - **Measure existing outcomes; never add one.** If the assessment the professor
   describes cannot be mapped to an existing outcome, say which outcome is
@@ -555,28 +556,20 @@ concepts, list what the items and criteria name, subtract.
   `indicates_misconception_of`. A distractor nobody would pick teaches nothing.
 - **Do not re-ask a question that already exists.** Check `already_assessed_by`
   and read the existing items before writing new ones.
-- **Do not set the weight yourself.** Take it from the professor. If they have
-  not said, write `TODO` and ask — a weight is a claim about what matters.
-- **The block it counts in.** If the run has a `grading_scheme` (ВСК1/ВСК2/Final
-  at Narxoz, categories elsewhere), set `component:` to the block this falls in
-  — by its due date for a scheme divided by period — and say which, and what
-  that block's members then add up to against its weight.
-- **Not while the grading policy is locked.** Read `grading_scheme.locked` on
-  the run before writing `component:` or `weight:`. When it is `true`, leave
-  both out of the draft, change nothing under `grading_scheme`, and say, in
-  these words: *the grading policy is locked; unlock it in the Gradebook.* The
-  rest of the assessment can still be drafted. `ainar validate` notes the lock
-  (`grading.locked`) and warns about a change made around it
-  (`grading.locked_changed`).
-- **When it is not locked, keep the history.** Writing `component:` or
-  `weight:` appends one entry to `grading_scheme.extensions.history` on the
-  run (create the list when it is absent), in the shape the pane's writer uses
-  (`historyEntry`, `ainar-node/src/grading-policy.ts`): `at` (now), `action:
-  change`, `by: design-assessment-skill`, `summary` (one line, e.g.
-  `["ASSESSMENT-HW3 filed in VSK2 at 4%."]`), and `before` — the whole policy
-  as it was: `components` and `points` copied from the scheme, and
-  `assignments`, every assessment of the run as `{ ID: { component, weight } }`.
-  Append; never rewrite or drop an earlier entry.
+- **Do not set the weight yourself.** Take it from the professor, and if they have
+  not said, ask — a weight is a claim about what matters. Leave `weight:` out of
+  the draft either way: `weight: TODO` is not a number, and the loader refuses
+  the whole assessment.
+- **The weight and the block go through the grading policy.** If the run has a
+  `grading_scheme` with blocks (ВСК1/ВСК2/Final at Narxoz, categories elsewhere),
+  pick the block this falls in — by its due date for a scheme divided by period.
+  Once the draft is in the course, propose both with `bin/ainar grading propose`,
+  as `/grading-proposal` describes, and say what that block's members then add up
+  to against its weight. The professor applies it in the Gradebook, which keeps
+  the history. Never write `weight:`, `component:` or `grading_scheme` by hand.
+  If the policy is locked the command refuses; say, in these words: *the grading
+  policy is locked; unlock it in the Gradebook.* The assessment can still be
+  drafted.
 - **Do not invent context.** No fabricated datasets, citations, company names
   or scenarios presented as real. A constructed scenario is fine when it reads
   as constructed.

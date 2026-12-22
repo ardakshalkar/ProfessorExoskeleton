@@ -15,7 +15,7 @@ documents:
     title: "{{ material title }}"
     storage_key: courses/{{ COURSE }}/materials/{{ material }}/{{ filename }}
     mime_type: text/markdown
-    course_run_id: "{{ COURSE_VERSION_ID }}"
+    course_version_id: "{{ COURSE_VERSION_ID }}"
     module_id: "{{ MODULE-ID }}"
     concepts: ["{{ CONCEPT-ID }}"]
     generated_by: …   # ../ainar-records/templates/provenance.yaml, citing ["{{ MODULE-ID }}", "{{ LO-ID }}"]
@@ -44,7 +44,7 @@ documents:
     title: "{{ what the figure shows }}"
     storage_key: courses/{{ COURSE }}/materials/{{ material }}/figures/{{ figure filename }}
     mime_type: image/svg+xml
-    course_run_id: "{{ COURSE_VERSION_ID }}"
+    course_version_id: "{{ COURSE_VERSION_ID }}"
     module_id: "{{ MODULE-ID }}"
     concepts: ["{{ CONCEPT-ID }}"]
     generated_by: …   # ../ainar-records/templates/provenance.yaml, citing ["{{ MODULE-ID }}"]
@@ -54,7 +54,7 @@ resources:
     approval: draft
     title: "{{ material title }}"
     kind: "{{ slides / handout / notebook }}"
-    course_run_id: "{{ COURSE_VERSION_ID }}"
+    course_version_id: "{{ COURSE_VERSION_ID }}"
     document_id: DOC-{{ nnnn }}
     concepts: ["{{ CONCEPT-ID }}"]
     required: {{ true / false }}

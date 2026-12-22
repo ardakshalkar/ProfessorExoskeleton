@@ -16,7 +16,7 @@ is the fix for the first two, and is worth offering before any substitute.
 Marp renders straight to PDF and needs only a browser:
 
 ```bash
-npx @marp-team/marp-cli work/CSS-4008-2026-FALL/presentations/MODULE-06-slides.md --pdf --pdf-outlines -o output/MODULE-06-slides-review.pdf
+npx @marp-team/marp-cli courses/CSS-4008/materials/MODULE-06-slides/MODULE-06-slides.md --pdf --pdf-outlines -o output/MODULE-06-slides-review.pdf
 ```
 
 Say what it is: a **second rendering of the markdown**, not a conversion of the
@@ -32,7 +32,7 @@ better answer when one is installed.
 Marp will write a `.pptx` and it is worse than it looks:
 
 ```bash
-npx @marp-team/marp-cli work/.../MODULE-06-slides.md --pptx -o output/MODULE-06-slides.pptx
+npx @marp-team/marp-cli courses/CSS-4008/materials/MODULE-06-slides/MODULE-06-slides.md --pptx -o output/MODULE-06-slides.pptx
 ```
 
 Each slide is a flat image. Nothing in it can be edited or reused — no text to

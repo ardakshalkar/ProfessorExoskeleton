@@ -26,7 +26,7 @@ import type { Issue } from "../issues.ts";
 import { outlinePayload } from "../outline.ts";
 import { dashboardPayload, studentRecord } from "../progress.ts";
 import { alignmentMarkdown, syllabusMarkdown } from "../report.ts";
-import { coverage, validate } from "../validate.ts";
+import { coverage, validateLoaded } from "../validate.ts";
 import { SCHEMA_NAMES, shapeOf } from "../schema.ts";
 import {
   ToolError,
@@ -195,8 +195,9 @@ export const TOOLS: Tool[] = [
       workspace: workspace.store.label,
       courses: workspace.courseIds().map((courseId) => {
         try {
-          const { bundle } = workspace.load(courseId);
-          const issues = validate(bundle!, { root: workspace.root });
+          const loaded = workspace.load(courseId);
+          const { bundle } = loaded;
+          const issues = validateLoaded(loaded, { root: workspace.root });
           return {
             course_id: courseId,
             title: (bundle!.course as any).title,
@@ -260,8 +261,7 @@ export const TOOLS: Tool[] = [
     handler: (workspace, args) => {
       const courseId = String(args.course_id ?? "").trim();
       if (!courseId) throw new ToolError("course_id is required, e.g. 'CSS-4008'");
-      const { bundle } = workspace.load(courseId);
-      const issues = validate(bundle!, { root: workspace.root });
+      const issues = validateLoaded(workspace.load(courseId), { root: workspace.root });
       const describe = (issue: Issue) => ({
         code: issue.code,
         message: issue.message,

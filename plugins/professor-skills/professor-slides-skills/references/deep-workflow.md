@@ -249,7 +249,7 @@ module does not claim.** Say which one the session needs, and stop.
 ## 9. Check it
 
 ```bash
-pres outline check work/CSS-4008-2026-FALL/presentations/MODULE-06-slides.outline.yaml
+pres outline check courses/CSS-4008/materials/MODULE-06-slides/MODULE-06-slides.outline.yaml
 ```
 
 Two things run. The **soundness** checks — numbering, timing, `max_slides`,

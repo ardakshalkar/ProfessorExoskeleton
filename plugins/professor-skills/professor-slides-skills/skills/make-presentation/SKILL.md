@@ -123,7 +123,7 @@ than with a layout rota. `coverage.concepts_omitted` with a reason, because an
 unrecorded omission is indistinguishable from having forgotten.
 
 ```bash
-pres outline check work/.../MODULE-06-slides.outline.yaml
+pres outline check courses/CSS-4008/materials/MODULE-06-slides/MODULE-06-slides.outline.yaml
 ```
 
 Then **proceed**. Do not stop for approval — they asked for a deck.

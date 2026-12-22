@@ -167,7 +167,7 @@ is the reverse: **the outline may not add a concept the module does not claim.**
 ## 6. Check it, then hand over
 
 ```bash
-pres outline check work/CSS-4008-2026-FALL/presentations/MODULE-06-slides.outline.yaml
+pres outline check courses/CSS-4008/materials/MODULE-06-slides/MODULE-06-slides.outline.yaml
 ```
 
 Soundness — numbering, timing, `max_slides`, concepts inside the module, outcomes

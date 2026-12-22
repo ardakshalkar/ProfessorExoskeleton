@@ -17,14 +17,16 @@ writes: prose
 > - **Claims come from the professor.** Never invent a learning outcome, a
 >   rubric criterion or an assessment weight — write `TODO` and say what is
 >   missing. Artefacts that serve an existing claim you may draft; that is the
->   job. Concepts and modules may be **proposed** from source material the
->   professor supplied, with `extensions.proposal.source` naming where each came
->   from — proposed, not invented, and inert until approved.
+>   job. Concepts and modules carry no `approval` and are live once written, so
+>   only `/propose-concepts` and `/plan-term` write them, from material the
+>   professor supplied and after they agreed to the shape.
 > - **Never accept your own work,** and never `ainar lms push --target canvas-api`
 >   or `--target sheets-api`. Do not write `approval: approved`, a
 >   `professor_decision`, or an approved status: accepting a draft, or posting a
 >   grade a student can see, is the one place a human enters. Say what is
->   waiting instead. `ainar publish … --confirm` publishes only what the
+>   waiting instead. The one exception is a draft named on a question card
+>   when the professor presses Accept on it (`/ainar-records`, *Ask on a
+>   card*); never a grade. `ainar publish … --confirm` publishes only what the
 >   professor has accepted; only `/publish` runs it, and only on the
 >   professor's explicit instruction in that request. The CLI checks that
 >   word itself (POL-3): without it the command is refused, and the refusal
@@ -70,9 +72,8 @@ prerequisites, active assessments and class state.
   extra ones.
 - **Resources** — `resources.yaml`, matched on the module's
   concepts.
-- **Class state** — `samples/concept-states.yaml` and
-  `signals.yaml`. Recent output from `find-gaps` is in the same files
-  (`records/concept-states.yaml`, `records/signals.yaml`) marked
+- **Class state** — `records/concept-states.yaml` and
+  `records/signals.yaml`. Output from `find-gaps` is in the same files, marked
   `approval: draft` until the professor accepts it — use it, and say which
   findings were still drafts.
 
@@ -122,8 +123,8 @@ that actually need their attention.
 ## Without the CLI
 
 Everything here works by reading. Instead of `ainar context`, read
-`course.yaml`, the version's `outcomes/concepts/modules`, and the run's
-`run.yaml`, `activities.yaml` and `resources.yaml`. The brief is unchanged.
+`course.yaml`, `version.yaml`, `outcomes.yaml`, `concepts.yaml`, `modules.yaml`,
+`activities.yaml` and `resources.yaml`. The brief is unchanged.
 
 What is weaker: the class's concept states normally come from recorded
 evidence. If `records/` holds none, say so — you are preparing from the course

@@ -17,14 +17,16 @@ writes: site
 > - **Claims come from the professor.** Never invent a learning outcome, a
 >   rubric criterion or an assessment weight — write `TODO` and say what is
 >   missing. Artefacts that serve an existing claim you may draft; that is the
->   job. Concepts and modules may be **proposed** from source material the
->   professor supplied, with `extensions.proposal.source` naming where each came
->   from — proposed, not invented, and inert until approved.
+>   job. Concepts and modules carry no `approval` and are live once written, so
+>   only `/propose-concepts` and `/plan-term` write them, from material the
+>   professor supplied and after they agreed to the shape.
 > - **Never accept your own work,** and never `ainar lms push --target canvas-api`
 >   or `--target sheets-api`. Do not write `approval: approved`, a
 >   `professor_decision`, or an approved status: accepting a draft, or posting a
 >   grade a student can see, is the one place a human enters. Say what is
->   waiting instead. `ainar publish … --confirm` publishes only what the
+>   waiting instead. The one exception is a draft named on a question card
+>   when the professor presses Accept on it (`/ainar-records`, *Ask on a
+>   card*); never a grade. `ainar publish … --confirm` publishes only what the
 >   professor has accepted; only `/publish` runs it, and only on the
 >   professor's explicit instruction in that request. The CLI checks that
 >   word itself (POL-3): without it the command is refused, and the refusal

@@ -12,6 +12,11 @@
  * The exam has two variants whose copies of a question share its criterion,
  * as Midterm 1 does; that used to refuse the whole press ("marks more than one
  * question"), though no paper holds both copies.
+ *
+ * Accept all comes after the spot check (EVA-7): a few answers drawn at random
+ * and marked before their suggestion is shown. So the press here is the whole
+ * road — refused, drawn, one drawn answer marked, the others skipped, then all
+ * the rest.
  */
 
 import assert from "node:assert/strict";
@@ -36,6 +41,7 @@ process.env.AINAR_DECISIONS_DIR = mkdtempSync(join(SCRATCH, "decisions-"));
 import { Workspace } from "@ainar/core/src/workspace.ts";
 import { writeGroups } from "@ainar/core/src/grade-board.ts";
 import { scanPlace } from "@ainar/core/src/scans.ts";
+import { SPOT_CHECK_SIZE } from "@ainar/core/src/spot-check.ts";
 
 import { paneToken } from "../plugins/dsh-professor-pane/server/jobs.js";
 import { routes } from "../plugins/dsh-professor-pane/server/routes/grade.js";
@@ -164,20 +170,47 @@ test("Accept all on 3,510 suggestions decides every one", { timeout: 300000 }, a
   const doc = await call(c, `/api/grade?assessment=${EXAM}`);
   assert.equal(doc.error, undefined, doc.error);
   // What the Grade view's Accept all sends: every waiting answer at its suggestion.
-  const decisions = doc.items.flatMap((item) =>
-    item.answers.filter((a) => !a.decision && a.suggestion).map((a) => ({ item: item.item_id, student: a.student, score: a.suggestion.score })),
-  );
+  const suggested = (board) =>
+    board.items.flatMap((item) =>
+      item.answers.filter((a) => !a.decision && a.suggestion).map((a) => ({ item: item.item_id, student: a.student, score: a.suggestion.score })),
+    );
+  const decisions = suggested(doc);
   assert.equal(decisions.length, STUDENTS * QUESTIONS, "each paper once per question, on its own variant only");
   for (const item of doc.items) {
     const v = item.item_id.split("-")[2];
     assert.ok(item.answers.every((a) => variantOf(Number(a.student.slice(9)) - 1) === v), `${item.item_id} lists only variant ${v}'s papers`);
   }
-  assert.ok(JSON.stringify(decisions).length > 32767, "more than a Windows command line holds");
 
-  const result = await call(c, `/api/grade/decide?assessment=${EXAM}`, { via: "all", decisions });
+  const decide = (via, list) => call(c, `/api/grade/decide?assessment=${EXAM}`, { via, decisions: list });
+  const early = await decide("all", decisions);
+  assert.equal(early.ok, false);
+  assert.match(early.output, /comes after the spot check/);
+
+  const drawn = await call(c, `/api/grade/spot-check?assessment=${EXAM}`, {});
+  assert.equal(drawn.error, undefined, drawn.error);
+  assert.equal(drawn.ok, true, drawn.output);
+  const blind = await call(c, `/api/grade?assessment=${EXAM}`);
+  const picks = new Set(
+    blind.items.flatMap((item) => item.answers.filter((a) => a.spot === "waiting").map((a) => `${item.item_id} ${a.student}`)),
+  );
+  assert.equal(picks.size, SPOT_CHECK_SIZE);
+  assert.equal(suggested(blind).length, STUDENTS * QUESTIONS - SPOT_CHECK_SIZE, "a drawn answer does not show its suggestion");
+  // One mark a press: several at once are a group's, and measure nothing.
+  const marked = await decide("sample", [decisions.find((d) => picks.has(`${d.item} ${d.student}`))]);
+  assert.equal(marked.ok, true, marked.error ?? marked.output);
+  const waitingStill = await decide("all", suggested(blind));
+  assert.equal(waitingStill.ok, false);
+  assert.match(waitingStill.output, new RegExp(`waiting for ${SPOT_CHECK_SIZE - 1} mark`));
+  const skipped = await call(c, `/api/grade/spot-check?assessment=${EXAM}`, { skip: true });
+  assert.equal(skipped.ok, true, skipped.error ?? skipped.output);
+
+  const rest = suggested(await call(c, `/api/grade?assessment=${EXAM}`));
+  assert.equal(rest.length, STUDENTS * QUESTIONS - 1);
+  assert.ok(JSON.stringify(rest).length > 32767, "still more than a Windows command line holds");
+  const result = await decide("all", rest);
   assert.equal(result.error, undefined, result.error);
   assert.equal(result.ok, true, result.output);
-  assert.match(result.output, new RegExp(`^${STUDENTS * QUESTIONS} decided`, "m"));
+  assert.match(result.output, new RegExp(`^${rest.length} decided`, "m"));
 
   const after = await call(c, `/api/grade?assessment=${EXAM}`);
   const waiting = after.items.flatMap((item) => item.answers.filter((a) => !a.decision && a.suggestion));
@@ -186,7 +219,8 @@ test("Accept all on 3,510 suggestions decides every one", { timeout: 300000 }, a
     .filter((name) => /evaluation/i.test(String(name)) && String(name).endsWith(".yaml"))
     .map((name) => readFileSync(join(root, "courses", COURSE, String(name)), "utf-8"))
     .join("\n");
-  assert.equal((records.match(/decided_via: all/g) ?? []).length, STUDENTS * QUESTIONS);
+  assert.equal((records.match(/decided_via: all/g) ?? []).length, rest.length);
+  assert.equal((records.match(/decided_via: sample/g) ?? []).length, 1);
 });
 
 test("an empty press is still refused, and says so", async () => {

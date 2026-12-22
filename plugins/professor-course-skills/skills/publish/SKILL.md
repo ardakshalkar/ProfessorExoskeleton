@@ -25,7 +25,9 @@ writes: record
 >   has accepted, and names every `approval: draft` it left out. That is
 >   enforced by the command, not by your care. **Never accept your own work** —
 >   never write `approval: approved`, a `professor_decision` or an approved
->   status: accepting a suggestion is the one place a human enters.
+>   status: accepting a suggestion is the one place a human enters. The one exception is a draft named on
+>   a question card when the professor presses Accept on it
+>   (`/ainar-records`, *Ask on a card*); never a grade.
 >   `ainar publish … --confirm` publishes only what the professor has accepted,
 >   and only this skill runs it, on explicit instruction.
 > - **Never `ainar lms push --target canvas-api` or `--target sheets-api`.**

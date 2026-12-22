@@ -82,8 +82,9 @@ Two collections say it with `status` instead of `approval`:
 replaces it rather than adding a second one; a rebuild of the same material
 keeps whatever approval it had. A record that already lives in a hand-authored
 file is edited there, field by field, so its comments survive. That is also how
-a change to an existing record works — a due date, a weight, a title: edit it
-where it is and say what you changed.
+a change to an existing record works — a due date, a title: edit it
+where it is and say what you changed. A weight or a block is the exception: it
+goes through `ainar grading propose`.
 
 **Ask when an assessment starts.** `opens_at` is the day students actually got
 the task, and only the professor knows it. When you write or rewrite an

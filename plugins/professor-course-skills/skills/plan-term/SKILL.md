@@ -5,7 +5,7 @@ stage: design
 requires: [concepts]
 produces: [modules, activities, assessments]
 writes: records, drafts
-version: 2026.11.1
+version: 2026.12.1
 ---
 
 > **Non-negotiables.** This skill proposes; a person decides.
@@ -18,8 +18,8 @@ version: 2026.11.1
 >   `../ainar-records/templates/provenance.yaml`, filled with this skill's
 >   `version` above and the model this session runs on.
 > - **Claims come from the professor.** Never invent a learning outcome, a
->   rubric criterion or an assessment weight — write `TODO` and say what is
->   missing. Modules you now write into the record directly, which raises the
+>   rubric criterion or an assessment weight — leave it out of the record and
+>   say what is missing. Modules you now write into the record directly, which raises the
 >   bar rather than lowering it: nothing stands between your file and the course,
 >   so the shape you report in §3 and the professor's answer to it are the whole
 >   safeguard. Meetings and assessment shells are still artefacts and still wait
@@ -28,7 +28,9 @@ version: 2026.11.1
 >   or `--target sheets-api`. Do not write `approval: approved`, a
 >   `professor_decision`, or an approved status: accepting a draft, or posting a
 >   grade a student can see, is the one place a human enters. Say what is
->   waiting instead. `ainar publish … --confirm` publishes only what the
+>   waiting instead. The one exception is a draft named on a question card
+>   when the professor presses Accept on it (`/ainar-records`, *Ask on a
+>   card*); never a grade. `ainar publish … --confirm` publishes only what the
 >   professor has accepted; only `/publish` runs it, and only on the
 >   professor's explicit instruction in that request. The CLI checks that
 >   word itself (POL-3): without it the command is refused, and the refusal
@@ -78,7 +80,8 @@ bin/ainar stats CSS-4008
 You need four things before asking anything:
 
 - the run's `start_date` and `end_date`, from `version.yaml`
-- the `course_version_id` every module you draft must name
+- the `course_id` every module names, and the `course_version_id` every meeting
+  and assessment names
 - the approved concepts, **in prerequisite order** — a term plan that teaches a
   concept before its prerequisite is the one failure here that ruins the gap
   analysis later
@@ -181,7 +184,7 @@ activities:
   - activity_id: ACT-0701
     approval: draft
     provenance: …   # ../ainar-records/templates/provenance.yaml
-    course_run_id: CSS-4008-2026-FALL
+    course_version_id: CSS-4008-2026-FALL
     module_id: MODULE-07
     type: lecture
     title: Optimisation by gradient descent
@@ -194,7 +197,7 @@ activities:
   - activity_id: ACT-0702
     approval: draft
     provenance: …   # ../ainar-records/templates/provenance.yaml
-    course_run_id: CSS-4008-2026-FALL
+    course_version_id: CSS-4008-2026-FALL
     module_id: MODULE-07
     type: lab
     title: Tuning a learning rate
@@ -213,7 +216,8 @@ Rules for the draft:
   changes one word, not the id, so check it does not collide with an
   `activity_id` already in the course.
 - **`approval: draft` on every meeting.** Never `approved`, and never leave the
-  field off — a record with no `approval` counts as the professor's own.
+  field off — a record of yours without it is held as a draft and fails
+  `validate` (`approval.unmarked`).
 - **A meeting names the module it teaches.** A meeting with no `module_id`
   produces a warning, and rightly: nothing links it to what is taught. Leave it
   off only for a revision or consultation slot, and say so in the report.
@@ -244,82 +248,54 @@ assessments:
   - assessment_id: ASSESSMENT-MT1
     approval: draft
     provenance: …   # ../ainar-records/templates/provenance.yaml
-    course_run_id: CSS-4008-2026-FALL
+    course_version_id: CSS-4008-2026-FALL
     title: Midterm 1
     type: exam
     module_id: MODULE-07
     maximum_score: 100
-    weight: 0.3
     due_at: 2026-10-15T14:00:00+05:00
-    extensions:
-      proposal:
-        proposed_by: plan-term-skill
-        source: >-
-          Narxoz policy — midterm 1: 30, midterm 2: 30, final: 40. Institutional
-          policy, not a claim from this course's material.
-        weight_is_a_convention: true
 ```
 
-**The split is 30 / 30 / 40** — midterm 1, midterm 2, final. That is Narxoz
-policy, which is why it may be proposed at all: it is a source rather than a
-guess. It is still not a statement about *this* course, and a professor may
+The shell carries no `weight` and no `component`: those are the grading policy,
+and the policy changes in one place (below).
+
+**The split to propose is 30 / 30 / 40** — midterm 1, midterm 2, final. That is
+Narxoz policy, which is why it may be proposed at all: it is a source rather than
+a guess. It is still not a statement about *this* course, and a professor may
 depart from it.
 
-**When the run has a `grading_scheme`, it replaces that split.** The blocks and
-their weights are already the professor's, recorded on the run. Put every
-assessment you create — shells, and anything dated — in the block it falls in
-with `component:` (by period, for a scheme divided by period), and propose no
-weight that would make a block's members exceed it. `ainar validate` reports a
-block whose members do not add up to it (`grading.component_sum`) and an
-assessment in no block (`grading.unassigned`); read both out, never silence
-them by changing an existing weight. If a block has `points`, a shell's weight
-also decides what it is out of in Canvas: 0.06 inside a 0.3 block out of 100
-is out of 20. An assessment with no weight under `points` cannot be sent at
-all (`grading.unscaled`).
+**When the run has a `grading_scheme` with blocks, it replaces that split.** The
+blocks and their weights are already the professor's. Put every shell in the
+block it falls in (by period, for a scheme divided by period), and propose no
+weight that would make a block's members exceed it. If a block has `points`, a
+shell's weight also decides what it is out of in Canvas: 0.06 inside a 0.3 block
+out of 100 is out of 20. An assessment with no weight under `points` cannot be
+sent at all (`grading.unscaled`).
 
-**If the grading policy is locked, file nothing.** Read `grading_scheme.locked`
-on the run first. When it is `true`, write no `component:` and no `weight:` on
-any assessment — new shells included — and change nothing under
-`grading_scheme`. Draft the shells without those two fields and say, in these
-words: *the grading policy is locked; unlock it in the Gradebook.* `ainar
-validate` notes the lock (`grading.locked`) and warns about a change made
-around it (`grading.locked_changed`).
+**Propose it; do not write it.** Once the shells are in the course, start from the
+`policy` that `bin/ainar grading RUN --json` prints, add each shell's block and
+weight under `assignments`, and record the whole policy as `/grading-proposal`
+describes:
 
-**When it is not locked, keep the history.** Any write of `component:` or
-`weight:` — on a shell or an existing assessment — appends one entry to
-`grading_scheme.extensions.history` (create the list when it is absent), in
-the shape the pane's writer uses (`historyEntry`,
-`ainar-node/src/grading-policy.ts`):
-
-```yaml
-grading_scheme:
-  extensions:
-    history:
-      - at: 2026-09-05T09:00:00Z       # now
-        action: change
-        by: plan-term-skill
-        summary: ["3 assessment(s) change block: ASSESSMENT-MT1 none→VSK1, ASSESSMENT-MT2 none→VSK2, ASSESSMENT-FINAL none→FINAL."]
-        before:                        # the whole policy as it was before this write
-          components: [ ... ]          # the scheme's components, unchanged copies
-          points: null
-          assignments:                 # every assessment of the run as it was, not only those touched
-            ASSESSMENT-HW1: { component: VSK1, weight: 0.04 }
+```bash
+bin/ainar grading propose RUN --file <the policy, as JSON> --note "…" --request "…"
 ```
 
-One entry per write, appended; never rewrite or drop an earlier one. The
-Gradebook's "Last changes" reads them back and restores from `before`.
+The professor loads it in the Gradebook and applies it there, which also keeps
+the history. Never write `weight:`, `component:` or `grading_scheme` by hand. If
+the policy is locked the command refuses: leave the shells as they are and say,
+in these words: *the grading policy is locked; unlock it in the Gradebook.*
 
-The conditions on that, and none of them is optional:
+The conditions on proposing a split, and none of them is optional:
 
 - **Propose a split only when these three are the whole scheme.** Read the run's
   existing assessments. If any already carries a weight, propose **no** weight
-  at all — leave the field out, and ask. Three weights that make the run sum to
-  1.6 are not a proposal, they are arithmetic you can already see is wrong.
-- **`weight_is_a_convention: true` on every one of them.** It is the flag that
-  says a human never chose this number for this course.
+  at all, and ask. Three weights that make the run sum to 1.6 are not a proposal, they are arithmetic you can already see is wrong.
+- **Say in the proposal's `--note` that the split is a convention**, not a number
+  the professor chose for this course.
 - **Say it first in the report**, before anything else, in one sentence: *these
   three weights are Narxoz policy and not from your material; change them before
-  approving if this course differs.* A weight that is accepted unexamined
+  applying them if this course differs.* A weight that is accepted unexamined
   becomes the divisor in `ainar alignment` and the grade share in
   `ainar gradebook`.
 - **No rubric, no criteria.** Those are claims and they are not yours. Say the
@@ -386,7 +362,7 @@ record by changing `approval: draft` to `approval: approved` (or deleting the
 line), and reject one by deleting the record. Any subset works; nothing is
 moved.
 
-Also give them the snippet to paste into `run.yaml`, so next term is one
+Also give them the snippet to paste into `version.yaml`, so next term is one
 question shorter:
 
 ```yaml

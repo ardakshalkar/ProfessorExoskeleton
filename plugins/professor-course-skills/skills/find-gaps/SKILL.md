@@ -5,7 +5,7 @@ stage: analyse
 requires: [evidence]
 produces: [concept_states, signals]
 writes: drafts
-version: 2026.11.1
+version: 2026.12.1
 ---
 
 > **Non-negotiables.** This skill proposes; a person decides.
@@ -21,14 +21,16 @@ version: 2026.11.1
 > - **Claims come from the professor.** Never invent a learning outcome, a
 >   rubric criterion or an assessment weight — write `TODO` and say what is
 >   missing. Artefacts that serve an existing claim you may draft; that is the
->   job. Concepts and modules may be **proposed** from source material the
->   professor supplied, with `extensions.proposal.source` naming where each came
->   from — proposed, not invented, and inert until approved.
+>   job. Concepts and modules carry no `approval` and are live once written, so
+>   only `/propose-concepts` and `/plan-term` write them, from material the
+>   professor supplied and after they agreed to the shape.
 > - **Never accept your own work,** and never `ainar lms push --target canvas-api`
 >   or `--target sheets-api`. Do not write `approval: approved`, a
 >   `professor_decision`, or an approved status: accepting a draft, or posting a
 >   grade a student can see, is the one place a human enters. Say what is
->   waiting instead. `ainar publish … --confirm` publishes only what the
+>   waiting instead. The one exception is a draft named on a question card
+>   when the professor presses Accept on it (`/ainar-records`, *Ask on a
+>   card*); never a grade. `ainar publish … --confirm` publishes only what the
 >   professor has accepted; only `/publish` runs it, and only on the
 >   professor's explicit instruction in that request. The CLI checks that
 >   word itself (POL-3): without it the command is refused, and the refusal
@@ -59,12 +61,12 @@ bin/ainar context CSS-4008-2026-FALL --date 2026-10-08
 
 The `learning_model.concepts` array gives you the prerequisite graph. Then read:
 
-- `samples/evidence.yaml` — what students demonstrated, at what
+- `records/evidence.yaml` — what students demonstrated, at what
   level, from which source.
-- `samples/evaluations.yaml` — criterion-level results. An approved
+- `records/evaluations.yaml` — criterion-level results. An approved
   decision is fact; a suggestion is not.
-- `samples/concept-states.yaml` — the previous estimate, if any.
-- `items/` and `samples/item-responses.yaml` — **your sharpest
+- `records/concept-states.yaml` — the previous estimate, if any.
+- `items/` and `records/item-responses.yaml` — **your sharpest
   source.** See below.
 - records still marked `approval: draft`, and evaluations still at
   `status: suggested` — drafts from `grade-submission` that have not been
@@ -131,7 +133,7 @@ concept_states:
   - student_id: STUDENT-JNG7SN
     approval: draft
     concept_id: CONCEPT-OVERFITTING
-    course_run_id: CSS-4008-2026-FALL
+    course_version_id: CSS-4008-2026-FALL
     state: developing
     mastery_estimate: 0.58
     evidence_ids: [EVID-2801, EVID-3011]
@@ -143,7 +145,7 @@ signals:
   - signal_id: SIGNAL-TRAIN-TEST-SPLIT-001
     approval: draft
     student_id: STUDENT-JNG7SN        # omit entirely for a class-level signal
-    course_run_id: CSS-4008-2026-FALL
+    course_version_id: CSS-4008-2026-FALL
     type: repeated_concept_difficulty
     severity: medium
     description: >-

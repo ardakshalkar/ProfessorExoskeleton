@@ -16,7 +16,7 @@ nobody approved. If the session should be different, say so and stop.
 ## 1. The gate, which depends on the mode
 
 ```bash
-pres outline check work/CSS-4008-2026-FALL/presentations/MODULE-06-slides.outline.yaml
+pres outline check courses/CSS-4008/materials/MODULE-06-slides/MODULE-06-slides.outline.yaml
 ```
 
 - **The professor asked to approve first, or this is a deep-mode session** —
@@ -47,7 +47,12 @@ mode omits.
 
 ## 3. Write the deck
 
-`work/<COURSE_VERSION_ID>/presentations/<DECK>.md`, in **markdown, not a binary
+`courses/<COURSE>/materials/<DECK>/<DECK>.md`, one folder per deck with its
+outline, plan and `figures/` beside it. In a course, register the deck as a
+Document marked `approval: draft` (`/make-materials` has the record); that mark,
+not the folder, keeps it from students. With no course, ask where it should go.
+
+Write it in **markdown, not a binary
 format**: markdown diffs, reviews and converts, and a professor can see in a diff
 that the slide claiming three questions now claims four.
 
@@ -169,7 +174,7 @@ named in the outline's `title_slide`, not linked from the markdown.
 ## 5. Generate the render contract
 
 ```bash
-pres plan build work/CSS-4008-2026-FALL/presentations/MODULE-06-slides.md --mode standard
+pres plan build courses/CSS-4008/materials/MODULE-06-slides/MODULE-06-slides.md --mode standard
 ```
 
 **Do not write `<deck>.plan.yaml` by hand.** Every field in it is a copy of one
@@ -186,7 +191,7 @@ asked to approve before rendering.
 ## 6. Check it
 
 ```bash
-ainar deck check work/CSS-4008-2026-FALL/presentations/MODULE-06-slides.md
+ainar deck check courses/CSS-4008/materials/MODULE-06-slides/MODULE-06-slides.md
 ```
 
 The approval gate for this deck's mode, the plan matching the markdown in count,

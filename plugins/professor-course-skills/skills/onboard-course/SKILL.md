@@ -17,14 +17,16 @@ writes: records
 > - **Claims come from the professor.** Never invent a learning outcome, a
 >   rubric criterion or an assessment weight — write `TODO` and say what is
 >   missing. Artefacts that serve an existing claim you may draft; that is the
->   job. Concepts and modules may be **proposed** from source material the
->   professor supplied, with `extensions.proposal.source` naming where each came
->   from — proposed, not invented, and inert until approved.
+>   job. Concepts and modules carry no `approval` and are live once written, so
+>   only `/propose-concepts` and `/plan-term` write them, from material the
+>   professor supplied and after they agreed to the shape.
 > - **Never accept your own work,** and never `ainar lms push --target canvas-api`
 >   or `--target sheets-api`. Do not write `approval: approved`, a
 >   `professor_decision`, or an approved status: accepting a draft, or posting a
 >   grade a student can see, is the one place a human enters. Say what is
->   waiting instead. `ainar publish … --confirm` publishes only what the
+>   waiting instead. The one exception is a draft named on a question card
+>   when the professor presses Accept on it (`/ainar-records`, *Ask on a
+>   card*); never a grade. `ainar publish … --confirm` publishes only what the
 >   professor has accepted; only `/publish` runs it, and only on the
 >   professor's explicit instruction in that request. The CLI checks that
 >   word itself (POL-3): without it the command is refused, and the refusal
@@ -149,7 +151,7 @@ to move it for them.
 into periods, categories, or not at all. At Narxoz it is **ВСК1 30, ВСК2 30,
 final 40**, each a block every assessment of that period counts in; offer that
 as the starting point and let them confirm or replace it. Whatever they say is
-written once, on the run, as its `grading_scheme` — one component per block,
+proposed once, as the run's `grading_scheme` — one component per block,
 `weight` its share of the whole grade, `parent` for a block inside a block:
 
 ```yaml
@@ -169,40 +171,23 @@ Marks are always recorded out of the assessment's own maximum. `points` only
 changes what is sent, and the block totals the gradebook reports.
 
 No scheme is a valid answer: the grade is then the flat sum of assessment
-weights. Do not write any assessment weight now — assessments do not exist yet;
-`/plan-term` creates the shells and puts each in its component. If the run has a
+weights. Do not propose any assessment weight now — assessments do not exist yet;
+`/plan-term` creates the shells and proposes each one's component. If the run has a
 Canvas course, `bin/ainar lms groups RUN` then shows its assignment groups beside
 these components, and `--accept` records the pairing once the professor agrees.
 
-**A run that already has a policy may have locked it.** Read
-`grading_scheme.locked` in the run's `version.yaml` before writing anything
-under `grading_scheme`. When it is `true`, write nothing there — not a block,
-a weight, `points` or a fix to a sum — and say, in these words: *the grading
-policy is locked; unlock it in the Gradebook.* Go on with the rest of the
-onboarding. `ainar validate` notes the lock (`grading.locked`) and warns about
-a change made around it (`grading.locked_changed`).
+**Propose it; do not write it.** Once §3 has created the run, record the policy
+as `/grading-proposal` describes, with `assignments` left empty:
 
-**When it is not locked, keep the history.** Writing or changing the scheme
-appends one entry to `grading_scheme.extensions.history` (create the list when
-it is absent), in the shape the pane's writer uses (`historyEntry`,
-`ainar-node/src/grading-policy.ts`):
-
-```yaml
-grading_scheme:
-  extensions:
-    history:
-      - at: 2026-09-01T09:00:00Z       # now
-        action: change
-        by: onboard-course-skill
-        summary: ["New blocks: VSK1, VSK2, FINAL."]
-        before:                        # the whole policy as it was before this write
-          components: []               # empty for a run that had no scheme
-          points: null
-          assignments: {}              # every assessment of the run: { ID: { component, weight } }
+```bash
+bin/ainar grading propose RUN --file <the policy, as JSON> --note "…" --request "…"
 ```
 
-Append; never rewrite or drop an earlier entry. The Gradebook's "Last changes"
-reads them back and restores from `before`.
+The professor loads it in the Gradebook and applies it there, which also keeps
+the history. Tell them to do that before `/plan-term`, which files each
+assessment in a block. Never write `grading_scheme` by hand. If the run already
+has a locked policy the command refuses: say, in these words: *the grading
+policy is locked; unlock it in the Gradebook*, and go on with the rest.
 
 **The term's shape.** How many teaching weeks and meetings per week; 15 weeks with
 one lecture and one practice is the local norm. You need this so `/plan-term` does

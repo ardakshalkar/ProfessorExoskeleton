@@ -55,7 +55,7 @@ A deck is a **folder**: the deck and its plan and outline on top, its figures in
 `figures/`, linked relative to the deck:
 
 ```text
-work/CSS-4008-2026-FALL/materials/MODULE-06-slides/
+courses/CSS-4008/materials/MODULE-06-slides/
   MODULE-06-slides.md
   MODULE-06-slides.outline.yaml
   MODULE-06-slides.plan.yaml
@@ -114,7 +114,7 @@ slide always crops it.
 
 ```bash
 pres find-image --search "confusion matrix" --pick 2 \
-    --into work/CSS-4008-2026-FALL/presentations \
+    --into courses/CSS-4008/materials/MODULE-06-slides \
     --name MODULE-06-slides-fig-02-matrix
 ```
 

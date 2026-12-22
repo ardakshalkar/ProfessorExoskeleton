@@ -215,6 +215,14 @@ export class MirroredCourseStore implements CourseStore {
           this.say(message);
           continue;
         }
+        // A record the loader refused is missing from the bundle, and the send
+        // removes rows the bundle does not hold: it would be deleted there.
+        if (issues.errors.length) {
+          const message = `${courseId} holds ${issues.errors.length} record error(s), so it was not mirrored: ${issues.errors[0]!.message}`;
+          this.replicated.set(courseId, { at, ok: false, message });
+          this.say(message);
+          continue;
+        }
         try {
           await this.replica.replicate(courseId, bundle);
           this.replicated.set(courseId, { at, ok: true, message: `${courseId} mirrored to ${this.replica.label}` });

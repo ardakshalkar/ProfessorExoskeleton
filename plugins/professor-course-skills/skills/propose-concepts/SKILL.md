@@ -26,7 +26,9 @@ writes: records
 >   or `--target sheets-api`. Do not write `approval: approved`, a
 >   `professor_decision`, or an approved status: accepting a draft, or posting a
 >   grade a student can see, is the one place a human enters. Say what is
->   waiting instead. `ainar publish … --confirm` publishes only what the
+>   waiting instead. The one exception is a draft named on a question card
+>   when the professor presses Accept on it (`/ainar-records`, *Ask on a
+>   card*); never a grade. `ainar publish … --confirm` publishes only what the
 >   professor has accepted; only `/publish` runs it, and only on the
 >   professor's explicit instruction in that request. The CLI checks that
 >   word itself (POL-3): without it the command is refused, and the refusal
@@ -75,7 +77,8 @@ proposing anything. The single most damaging output here is a second concept
 for something the course already names — evidence then splits across two
 identifiers and neither shows the truth.
 
-Note the `course_version_id` you are proposing into. Every draft needs it.
+Note the `course_id`. Concepts and modules belong to the course, not to one
+term, so every one carries `course_id` and none carries `course_version_id`.
 
 ## 2. Read the source
 
@@ -156,7 +159,7 @@ an overwrite loses whatever the professor authored by hand.
 ```yaml
 concepts:
   - concept_id: CONCEPT-GRADIENT-DESCENT
-    course_version_id: CSS-4008-v3
+    course_id: CSS-4008
     title: Gradient descent
     description: >-
       Iteratively adjusting parameters against the gradient of a loss
@@ -169,11 +172,12 @@ concepts:
     # `extensions.proposal` — a proposal with no approval beside it raises
     # `claim.unapproved_proposal`, and these are not pending claims any more.
     # The source still belongs in your REPORT, in full.
-    source_note: syllabus-2026-fall.pdf, week 7, "optimisation by gradient descent"
+    extensions:
+      source_note: syllabus-2026-fall.pdf, week 7, "optimisation by gradient descent"
 
 modules:
   - module_id: MODULE-07
-    course_version_id: CSS-4008-v3
+    course_id: CSS-4008
     title: Optimisation
     week: 7
     outcomes: [LO-02]
@@ -181,7 +185,8 @@ modules:
       - CONCEPT-LOSS-FUNCTIONS
       - CONCEPT-GRADIENT-DESCENT
     estimated_hours: 6
-    source_note: syllabus-2026-fall.pdf, week 7 heading
+    extensions:
+      source_note: syllabus-2026-fall.pdf, week 7 heading
 ```
 
 Rules for what you write:
@@ -190,7 +195,7 @@ Rules for what you write:
   choose is the permanent one and nothing will rewrite it later, so choose it as
   if it were — because it is.
 - **Say where each came from, and keep saying it.** The record has no field for
-  a pending claim, so the trace lives in `description`, in a `source_note`, and
+  a pending claim, so the trace lives in `description`, in `extensions.source_note`, and
   above all in your report to the professor. A concept they cannot trace back is
   one they have to re-derive, which is worse than not having it.
 - **Prerequisites within the batch reference the final ids.** There is no

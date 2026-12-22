@@ -19,7 +19,9 @@ writes: record
 > - **Claims come from the professor.** Correcting a typo is yours; changing a
 >   weight, a deadline, an outcome or a mark is theirs. Propose, show, wait.
 > - **Never accept your own work** — never write `approval: approved`, a
->   `professor_decision` or an approved status — and never `ainar lms push
+>   `professor_decision` or an approved status, except on a draft named on a
+>   question card when the professor presses Accept on it (`/ainar-records`,
+>   *Ask on a card*), never a grade — and never `ainar lms push
 >   --target canvas-api` or `--target sheets-api`. `ainar publish … --confirm`
 >   publishes only what the professor has accepted; only `/publish` runs it, on
 >   explicit instruction.
@@ -129,7 +131,7 @@ plan. If the edit changed a slide's title, the plan in the record has to match.
 
 ## 4. A field, not a file
 
-A deadline, a weight, a room, an assessment's title, a question's text: these
+A deadline, a room, an assessment's title, a question's text: these
 are records and there is no material to edit. The change is a change to the
 record where it lives, and nothing about it needs accepting a second time.
 
@@ -162,33 +164,13 @@ grading scheme stay with `ainar grading propose`. A slide's text is in its
 deck file, not a record field: §3, as before. `bin/ainar propose list RUN`
 shows what is waiting; `propose drop` takes your own back.
 
-**A weight, a block or the grading scheme is the grading policy.** The
-Gradebook is its control: point there first. Before any edit to an
-assessment's `weight` or `component`, or to anything under the run's
-`grading_scheme`, read `grading_scheme.locked` on the run. When it is `true`,
-do not edit — not even when asked — and say, in these words: *the grading
-policy is locked; unlock it in the Gradebook.* `ainar validate` notes the lock
-(`grading.locked`) and warns about a change made around it
-(`grading.locked_changed`).
-
-When it is not locked and you are asked to make the edit yourself, append one
-entry to `grading_scheme.extensions.history` (create the list when it is
-absent), in the shape the pane's writer uses (`historyEntry`,
-`ainar-node/src/grading-policy.ts`), so the Gradebook can show and undo it:
-
-```yaml
-- at: 2026-10-15T09:00:00Z         # now
-  action: change
-  by: revise-skill
-  summary: ["ASSESSMENT-HW2 weight 4% → 5%."]
-  before:                          # the whole policy as it was before this edit
-    components: [ ... ]            # the scheme's components, copied as they were
-    points: null
-    assignments:                   # every assessment of the run, not only the one touched
-      ASSESSMENT-HW2: { component: VSK1, weight: 0.04 }
-```
-
-Append; never rewrite or drop an earlier entry.
+**A weight, a block or the grading scheme is the grading policy.** The Gradebook
+is its control: point there first. When you are asked to make the change
+yourself, record it with `bin/ainar grading propose`, as `/grading-proposal`
+describes; the professor applies it in the Gradebook, which keeps the history.
+Never edit `weight`, `component` or `grading_scheme` in the record, not even when
+asked. If the policy is locked the command refuses; say, in these words: *the
+grading policy is locked; unlock it in the Gradebook.*
 
 ## 5. Hand over what follows
 

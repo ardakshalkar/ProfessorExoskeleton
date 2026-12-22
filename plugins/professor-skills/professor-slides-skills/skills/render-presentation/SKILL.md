@@ -14,7 +14,7 @@ and `sharp` (`npm install` in `ainar-node/`); the PDF needs LibreOffice. The
 renderer is the harness's — `pres render` still works and is the same command.
 
 ```bash
-ainar deck render work/CSS-4008-2026-FALL/presentations/MODULE-06-slides.md --pdf
+ainar deck render courses/CSS-4008/materials/MODULE-06-slides/MODULE-06-slides.md --pdf
 ```
 
 It reads the markdown, the plan beside it and the figures beside that, and writes
@@ -26,7 +26,7 @@ the deck is, and the command decides, not you:
   its own folder, beside the markdown — that is where its `.pptx` and PDF are
   recorded. The command says when it replaced a recorded rendering;
   `ainar publish` restamps the record before it sends anything.
-- **Anything else** — a deck in `work/`, a deck anywhere on disk, and every
+- **Anything else** — a deck anywhere else on disk, and every
   `--draft` — goes to `output/<DECK>/`, which is gitignored scratch.
 - **The rasterized PNGs always go to `output/<DECK>/`,** never into the course.
 
