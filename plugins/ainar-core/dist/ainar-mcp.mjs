@@ -32031,6 +32031,12 @@ var validate = (b, options = {}) => {
   checkApproval(b, issues);
   return issues;
 };
+var validateLoaded = ({ bundle, issues }, options = {}) => {
+  const all = new IssueList();
+  all.extend(issues);
+  if (bundle) all.extend(validate(bundle, options));
+  return all;
+};
 
 // src/schema.ts
 var SCHEMA_MODELS = { course: COURSE_MODEL, ...COLLECTION_SCHEMAS };
@@ -32420,8 +32426,9 @@ var TOOLS = [
       workspace: workspace2.store.label,
       courses: workspace2.courseIds().map((courseId) => {
         try {
-          const { bundle } = workspace2.load(courseId);
-          const issues = validate(bundle, { root: workspace2.root });
+          const loaded = workspace2.load(courseId);
+          const { bundle } = loaded;
+          const issues = validateLoaded(loaded, { root: workspace2.root });
           return {
             course_id: courseId,
             title: bundle.course.title,
@@ -32482,8 +32489,7 @@ var TOOLS = [
     handler: (workspace2, args) => {
       const courseId = String(args.course_id ?? "").trim();
       if (!courseId) throw new ToolError("course_id is required, e.g. 'CSS-4008'");
-      const { bundle } = workspace2.load(courseId);
-      const issues = validate(bundle, { root: workspace2.root });
+      const issues = validateLoaded(workspace2.load(courseId), { root: workspace2.root });
       const describe3 = (issue2) => ({
         code: issue2.code,
         message: issue2.message,

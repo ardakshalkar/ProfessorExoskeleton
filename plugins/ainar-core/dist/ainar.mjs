@@ -34454,11 +34454,12 @@ var localDate = (stamp, timezone) => {
   const shifted = new Date(at + zoneOffsetMinutes(timezone, new Date(at)) * 6e4);
   return shifted.toISOString().slice(0, 10);
 };
-var startOfDay = (day, timezone) => {
-  const utcMidnight = Date.parse(`${day}T00:00:00Z`);
-  const guess = utcMidnight - zoneOffsetMinutes(timezone, new Date(utcMidnight)) * 6e4;
-  return utcMidnight - zoneOffsetMinutes(timezone, new Date(guess)) * 6e4;
+var localInstant = (day, time, timezone) => {
+  const asUtc = Date.parse(`${day}T${time}:00Z`);
+  const guess = asUtc - zoneOffsetMinutes(timezone, new Date(asUtc)) * 6e4;
+  return asUtc - zoneOffsetMinutes(timezone, new Date(guess)) * 6e4;
 };
+var startOfDay = (day, timezone) => localInstant(day, "00:00", timezone);
 
 // src/bundle.ts
 var dropNulls = (value) => {
@@ -50535,6 +50536,12 @@ var validate = (b, options = {}) => {
   checkCoverage(b, issues);
   checkApproval(b, issues);
   return issues;
+};
+var validateLoaded = ({ bundle, issues }, options = {}) => {
+  const all = new IssueList();
+  all.extend(issues);
+  if (bundle) all.extend(validate(bundle, options));
+  return all;
 };
 
 // src/record-proposals.ts
@@ -80467,6 +80474,12 @@ var MirroredCourseStore = class {
           this.say(message2);
           continue;
         }
+        if (issues.errors.length) {
+          const message2 = `${courseId} holds ${issues.errors.length} record error(s), so it was not mirrored: ${issues.errors[0].message}`;
+          this.replicated.set(courseId, { at, ok: false, message: message2 });
+          this.say(message2);
+          continue;
+        }
         try {
           await this.replica.replicate(courseId, bundle);
           this.replicated.set(courseId, { at, ok: true, message: `${courseId} mirrored to ${this.replica.label}` });
@@ -81877,8 +81890,7 @@ try {
       for (const courseDir of discoverCourses(root)) {
         const courseId = courseDir.split(/[\\/]/).pop();
         if (rest[0] && rest[0] !== courseId) continue;
-        const { bundle, issues: loadIssues } = loadCourse(courseDir, root);
-        const issues = bundle ? validate(bundle, { root }) : loadIssues;
+        const issues = validateLoaded(loadCourse(courseDir, root), { root });
         errors += issues.errors.length;
         warnings += issues.warnings.length;
         console.log(`  ${courseId}: ${issues.errors.length} error(s), ${issues.warnings.length} warning(s)`);
@@ -83008,8 +83020,9 @@ ${failures} of ${jobs.length} destination(s) did not go out. The rest did, and t
       let failed3 = false;
       for (const courseDir of selected) {
         const courseId = courseDir.split(/[\\/]/).pop();
-        const { bundle, issues: loadIssues } = loadCourse(courseDir, root);
-        const issues = bundle ? validate(bundle, { root }) : loadIssues;
+        const loaded = loadCourse(courseDir, root);
+        const { bundle } = loaded;
+        const issues = validateLoaded(loaded, { root });
         if (!bundle || issues.errors.length) {
           failed3 = true;
           out(`${courseId}: not exported`);
@@ -83086,8 +83099,9 @@ Apply with:
           let failed3 = false;
           for (const courseDir of selected) {
             const courseId = courseDir.split(/[\\/]/).pop();
-            const { bundle, issues: loadIssues } = loadCourse(courseDir, root);
-            const issues = bundle ? validate(bundle, { root }) : loadIssues;
+            const loaded = loadCourse(courseDir, root);
+            const { bundle } = loaded;
+            const issues = validateLoaded(loaded, { root });
             if (!bundle || issues.errors.length) {
               failed3 = true;
               out(`${courseId}: not pushed`);
@@ -83130,8 +83144,9 @@ Apply with:
       for (const courseDir of discoverCourses(root)) {
         const courseId = courseDir.split(/[\\/]/).pop();
         if (rest[0] && rest[0] !== courseId) continue;
-        const { bundle, issues: loadIssues } = loadCourse(courseDir, root);
-        const issues = bundle ? validate(bundle, { root }) : loadIssues;
+        const loaded = loadCourse(courseDir, root);
+        const { bundle } = loaded;
+        const issues = validateLoaded(loaded, { root });
         if (!bundle || issues.errors.length) {
           failed3 = true;
           out(`${courseId}: not exported`);
@@ -84997,8 +85012,7 @@ ${relative13(root, path).split(/[\\/]/).join("/")} unchanged`);
 wrote ${relative13(root, path).split(/[\\/]/).join("/")}  (${merged2.enrollments.length} enrollments for ${resolvedRun}, ${active2} active, pseudonyms only)`
         );
         out(`wrote ${saved}  (identities, outside the repository)`);
-        const { bundle: reloaded, issues: loadIssues } = loadCourse(courseDir, root);
-        const issues = reloaded ? validate(reloaded, { root }) : loadIssues;
+        const issues = validateLoaded(loadCourse(courseDir, root), { root });
         if (issues.errors.length) {
           console.error("\nthe course no longer validates:");
           for (const issue of issues.errors) console.error(`    ${describe2(issue)}`);
