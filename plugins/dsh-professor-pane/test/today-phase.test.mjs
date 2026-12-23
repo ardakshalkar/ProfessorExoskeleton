@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { closingOf, readinessOf } from "../server/today.js";
+import { closingOf, phaseOf, readinessOf } from "../server/today.js";
 
 const byId = (list) => Object.fromEntries(list.map((item) => [item.id, item]));
 
@@ -29,6 +29,19 @@ test("before the term: a planned course is ready", () => {
   };
   const syncs = { syncs: [{ service: "canvas", enabled: true }] };
   assert.ok(readinessOf({ outline, enrolled: 30, syncs }).every((item) => item.done));
+});
+
+test("the phase is the calendar's: a term can be yet to start, or over", () => {
+  const run = { start_date: "2027-01-18", end_date: "2027-05-08" };
+  assert.equal(phaseOf(run, "2026-12-23"), "before");
+  assert.equal(phaseOf(run, "2027-01-18"), "teaching");
+  assert.equal(phaseOf(run, "2027-05-08"), "teaching");
+  assert.equal(phaseOf(run, "2027-05-09"), "after");
+});
+
+test("before the term: the scaffold's TODO outcome is not a stated one", () => {
+  const list = byId(readinessOf({ outline: { outcomes: [{ outcome_id: "LO-01", title: "TODO" }], weeks: [] }, enrolled: 0, syncs: null }));
+  assert.equal(list.outcomes.done, false);
 });
 
 test("after the term: what is still open is not done; reflection and archive are the professor's", () => {

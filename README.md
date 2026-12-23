@@ -16,6 +16,10 @@ questions about it, and about thirty skills that draft against it. The
 [roadmap](#roadmap) below says plainly which parts are finished and which are
 still an intention.
 
+**New here?** [`docs/GETTING-STARTED.md`](docs/GETTING-STARTED.md) takes a
+professor from installing it to a first course
+([по-русски](docs/GETTING-STARTED.ru.md)).
+
 ## The idea
 
 Three moves, and the third is the point.

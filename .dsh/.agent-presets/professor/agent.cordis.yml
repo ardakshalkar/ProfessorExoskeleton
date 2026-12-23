@@ -212,6 +212,11 @@
       `~/.ainar/connections.json`: the first maps pseudonyms to real people, and
       every answer you need about a student works on the pseudonym.
 
+# Where `bin/ainar` is, as an absolute path: the persona above and the skills
+# name it, and the session stands in a course folder that has no `bin/`.
+- id: ainar-cli-path
+  name: dsh-ainar-course-model/cli-path.js
+
 - id: agent-instructions
   name: '@deepseek-ai/dsh-agent-instructions'
   config:

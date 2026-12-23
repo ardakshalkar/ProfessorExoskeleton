@@ -349,9 +349,12 @@ export const readinessOf = ({ outline, enrolled, syncs }) => {
   const weeks = (outline && outline.weeks) || [];
   const first = weeks.find((week) => week.meetings && week.meetings.length) || null;
   const firstDeck = first ? !(first.gaps || []).some((gap) => gap.kind === "deck") : false;
-  const outcomes = (outline && outline.outcomes) || [];
+  // `ainar new course` writes one outcome and one concept titled TODO, to be
+  // replaced: a placeholder is not a stated outcome.
+  const stated = (entry) => entry.title !== "TODO";
+  const outcomes = ((outline && outline.outcomes) || []).filter(stated);
   // The concepts the term's topics teach: the outline has no list of its own.
-  const concepts = [...new Set(weeks.flatMap((week) => (week.modules || []).flatMap((module) => (module.concepts || []).map((concept) => concept.id))))];
+  const concepts = [...new Set(weeks.flatMap((week) => (week.modules || []).flatMap((module) => (module.concepts || []).filter(stated).map((concept) => concept.id))))];
   const canvas = Boolean(syncs && !syncs.error && (syncs.syncs || []).some((sync) => sync.service === "canvas" && sync.enabled));
   const weekWord = (n) => plural(n, "week", "weeks");
   return [
@@ -391,14 +394,12 @@ export const closingOf = ({ inbox, unpublished, held }) => {
 
 /**
  * Where the term is: `before`, `teaching` or `after`, from the run's own
- * dates against the inbox's today (the machine's, when there is no inbox).
- * Computed every time, never stored — WORKFLOWS.md §2.
+ * dates against the machine's calendar. Not against the inbox's `as_of`: the
+ * model holds that inside the term (`referenceDate`), so by it no term is
+ * ever yet to start or over. Computed every time, never stored —
+ * WORKFLOWS.md §2.
  */
-const phaseOf = (run, inbox) => {
-  const now = new Date();
-  const today =
-    (inbox && inbox.as_of) ||
-    now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+export const phaseOf = (run, today = todayIso()) => {
   if (run.start_date && today < run.start_date) return "before";
   if (run.end_date && today > run.end_date) return "after";
   return "teaching";
@@ -433,7 +434,7 @@ export const todayDocument = (workspace, root, askedRun, askedPhase = null) => {
   const later = all.filter((item) => snoozed[item.id]).map((item) => Object.assign({}, item, { until: snoozed[item.id] }));
 
   const readiness = inbox && inbox.readiness ? inbox.readiness : null;
-  const real = phaseOf(nav.run, inbox);
+  const real = phaseOf(nav.run);
   const phase = askedPhase === "before" || askedPhase === "after" || askedPhase === "teaching" ? askedPhase : real;
   const enrolled = safely(() => enrolledIn(loadedRun(workspace, runId).bundle, runId).length, 0);
   return {
