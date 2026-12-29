@@ -129,12 +129,15 @@ workspace/                                  the folder that contains courses/
 │                                           the review queue of unsure matches
 ├─ sync/                                    LMS and Telegram ledger (ids, tokens);
 │                                           each sync's values as last synced
-├─ submissions/<RUN>/<ASSESSMENT>/
+├─ submissions/<RUN>/<ASSESSMENT>/          the working copy of every private file
 │  ├─ _inbox/                               scans as you upload them, before matching
 │  └─ <STUDENT>/                            one student's work: a fork, an upload, a scan
 ├─ integrity/<RUN>/                         an integrity case's evidence: papers side
 │                                           by side, notes of the meeting
 
+├─ archive/<RUN>.json                       what `ainar files push` copied to the run's
+│                                           store: ref, sha256, size, when, which
+│                                           connection, whether still here
 └─ reports/<RUN>/                           anything with a real name in it
 ```
 
@@ -534,6 +537,18 @@ that go with it are not:
 | which student a row is — a name pin, an anchor tag, a Canvas user id — and the matches waiting for review | `~/.ainar/links/<RUN>.json` | a link ties a name as written to a pseudonym |
 | the values as last synced, the base of the three-way comparison | `~/.ainar/sync/<RUN>.json` | they are gradebook values held for the far side |
 | a difference with Canvas the professor settled with "keep Canvas" — both sides as they stood | `~/.ainar/sync/<RUN>.json`, `syncs["canvas-keep"]` | the same values, and a choice about them rather than a fact of the course |
+| what of the run's private files is on its store, and its checksum | `~/.ainar/archive/<RUN>.json` | it lists every private file the run has |
+
+Private files take the same road. A `storage` connection (`driver: folder`,
+`s3` or `rclone`, `encrypt: true|false`) says where; a `syncs:` entry with
+`service: storage`, `role: target`, `stream: private-files` and its
+`connection` says this run goes there; `ainar files push RUN` copies what the
+store lacks and `ainar files status RUN` says what is here, archived, held or
+evicted. `~/.ainar/submissions/` stays the working copy, and a `private://`
+ref whose file is gone is fetched back and checked against the manifest
+(`src/storage/resolve.ts`). Files that carry names — `_inbox/`,
+`_recordings/`, `uploads.json`, `plan.yaml`, `fork-activity.json` — never go to
+a store that is not encrypted, and a folder store inside a course workspace is refused.
 
 The older places — `extensions.lms`, `extensions.telegram`,
 `~/.ainar/sheets/<RUN>.json` — are still read, as *implied* syncs, until

@@ -41,6 +41,7 @@ import {
   connectionAsJson,
   hintFor,
   loadRegistry,
+  needsToken,
   readConnection,
   registryPath,
   saveRegistry,
@@ -106,6 +107,14 @@ const destination = (connection: Connection): string => {
     return connection.account ? `Google · ${connection.account}` : "Google sign-in";
   }
   if (connection.type === "sheets") return connection.keyFile ?? "(token only)";
+  if (connection.type === "storage") {
+    const where =
+      connection.driver === "folder" ? connection.path
+      : connection.driver === "s3" ? `s3://${connection.bucket ?? "?"}${connection.baseUrl ? ` at ${connection.baseUrl}` : ""}`
+      : connection.remote;
+    const prefix = connection.prefix ? `/${connection.prefix}` : "";
+    return `${connection.driver ?? "?"} ${where ?? "—"}${prefix}${connection.encrypt ? " · encrypted" : ""}`;
+  }
   const host = connection.baseUrl ?? "—";
   return connection.courseId ? `${host} · course ${connection.courseId}` : host;
 };
@@ -128,6 +137,7 @@ const credential = (connection: Connection): string => {
   if (source === "env") return `${connection.tokenEnv} ✓ (shell)`;
   if (source === "file") return `${connection.tokenEnv} ✓ (saved)`;
   if (connection.type === "sheets" && connection.keyFile) return "(service-account key)";
+  if (!needsToken(connection)) return connection.driver === "rclone" ? "(rclone's own sign-in)" : "(none needed)";
   return `${connection.tokenEnv} — not set`;
 };
 
@@ -285,6 +295,7 @@ const migrationReport = (
     sink.out("Variables still to set:");
     for (const connection of needed) {
       if (connection.type === "sheets" && connection.keyFile) continue;
+      if (!needsToken(connection)) continue;
       sink.out(`  ${connection.tokenEnv.padEnd(26)} for ${connection.name}`);
     }
   }
@@ -410,6 +421,16 @@ export const runConnections = async (
         pricePerMinute: args.pricePerMinute ?? existing?.pricePerMinute ?? null,
         credential: args.credential ?? existing?.credential ?? null,
         account: args.account ?? existing?.account ?? null,
+        // A storage connection is written by hand (BACKLOG E31); an update
+        // through here must not drop where its archive is.
+        driver: existing?.driver ?? null,
+        path: existing?.path ?? null,
+        bucket: existing?.bucket ?? null,
+        prefix: existing?.prefix ?? null,
+        region: existing?.region ?? null,
+        remote: existing?.remote ?? null,
+        encrypt: existing?.encrypt ?? undefined,
+        keyEnv: existing?.keyEnv ?? null,
       });
 
       if (!usable(merged)) {

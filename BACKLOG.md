@@ -1749,17 +1749,19 @@ is worth building.
 > inside it), names-bearing files on an unencrypted store, and a store as
 > the only copy of something not yet verified there.
 
-- [ ] **STO-1** `storage` connection type: `driver` (`folder` | `s3` |
+- [x] **STO-1** `storage` connection type: `driver` (`folder` | `s3` |
       `rclone`), `path` / `bucket` + `prefix` + `region` + `baseUrl` (R2,
       MinIO, Oracle) / `remote`, `encrypt: true|false`, `keyEnv`; S3 secret
       via `tokenEnv` as now. `probe.ts` writes, reads back and deletes a
       marker object. `S` · depends: —
-- [ ] **STO-2** `ainar files status|push RUN [--dry-run]`: walk the run's
+      Built 2026-10-13, merged 2026-12-29. The connection is written by hand
+      in the registry; the pane does not offer it.
+- [x] **STO-2** `ainar files status|push RUN [--dry-run]`: walk the run's
       private tree, hash, upload what the store lacks, write the manifest;
       idempotent, resumable, and a `syncs:` entry names the connection.
       STORAGE.md gains `~/.ainar/archive/` in §3 and the road in §7. `M` ·
       depends: STO-1
-- [ ] **STO-3** Folder driver: any mounted path — external disk, NAS, a
+- [x] **STO-3** Folder driver: any mounted path — external disk, NAS, a
       OneDrive or Dropbox synced folder (which is OneDrive with no API work).
       Atomic write by rename. `S` · depends: STO-1
 - [ ] **STO-4** S3 driver, native: SigV4 over `fetch`, no SDK; multipart
@@ -1775,6 +1777,10 @@ is worth building.
       fetching and verifying the checksum when the file is gone. `scans.ts`,
       `defence.ts`, `recordings.ts` and the pane's `scans.js` /
       `defence-desk.js` read through it. `M` · depends: STO-2
+      Partly: the resolver, scan reading, scan status and defence
+      transcription (merged 2026-12-29). Left: the pane's own readers
+      (`server/files.js`, `grade.js`, `routes/defence.js`), which must be done
+      before STO-7 may evict anything.
 - [ ] **STO-7** `ainar files evict RUN`: drop local copies the manifest
       shows verified on the store; never an unfiled `_inbox/` item;
       `archive-run` offers it. `S` · depends: STO-6
