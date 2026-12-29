@@ -190,6 +190,14 @@ export interface Publication {
   /** `document_id` to the checksum that went out, for the materials that did. */
   materials: Record<string, string>;
   /**
+   * For a starter repository: each file's path in the repository to the
+   * checksum that went out (`starterChecksums`). A repository carries its
+   * folder, not the run's documents, so `materials` stays empty for one.
+   * Absent on a repository published before 2026-10-13, whose `materials`
+   * held every document in the run — which is no answer about the folder.
+   */
+  files?: Record<string, string>;
+  /**
    * A checksum of the payload, for a target whose content is text rather than
    * files. An announcement has no source in the record — it is what the
    * professor typed — so this is the only way a later plan can say whether it

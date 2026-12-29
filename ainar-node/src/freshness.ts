@@ -112,6 +112,15 @@ export interface Freshness {
   unstamped: Fingerprint[];
 }
 
+/** The answer for a question not asked: nothing in scope, so nothing moved. */
+export const noFreshness = (): Freshness => ({
+  changed: [],
+  drifted: [],
+  rebuilt: [],
+  stale: [],
+  unstamped: [],
+});
+
 export const nothingChanged = (found: Freshness): boolean =>
   !found.changed.length &&
   !found.drifted.length &&

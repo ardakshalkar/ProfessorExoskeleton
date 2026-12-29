@@ -58,6 +58,22 @@ export const isUpdate = (target: Target): boolean => target === "update";
 export const UPDATABLE: readonly Target[] = ["page", "canvas", "homework"];
 
 /**
+ * Whether a target carries the run's documents, and so whether "changed since
+ * it was last recorded" — and the `--confirm` restamp that answers it — is
+ * about this publication at all.
+ *
+ * A starter repository is not: it carries one folder,
+ * `extensions.github.local_path`, which has no Document records, and its own
+ * comparison is `starterChecksums`. Listing the run's edited decks under a
+ * homework plan, and re-stamping their records on its confirm, was another
+ * publication's work done behind this one's press. A page, a Canvas brief and
+ * an update are built from the documents; an announcement is not, but its
+ * plan is where a professor about to tell students "the slides are up" learns
+ * that they changed, so it keeps the section.
+ */
+export const carriesDocuments = (target: Target): boolean => target !== "homework";
+
+/**
  * The collections a publication carries to students, and so the ones whose
  * drafts a plan names as left out.
  */
@@ -198,8 +214,9 @@ export const describePublication = (
   const moved: string[] = [];
   for (const [id, checksum] of now) {
     const before = last.materials[id];
-    if (before === undefined) moved.push(`${id} is new since then — ${titles.get(id) ?? ""}`.trim());
-    else if (before !== checksum) moved.push(`${id} changed since then — ${titles.get(id) ?? ""}`.trim());
+    const title = titles.get(id) ? ` — ${titles.get(id)}` : "";
+    if (before === undefined) moved.push(`${id} is new since then${title}`);
+    else if (before !== checksum) moved.push(`${id} changed since then${title}`);
   }
   for (const id of Object.keys(last.materials)) {
     if (!now.has(id)) moved.push(`${id} was published then and is not in the course now`);
@@ -211,6 +228,36 @@ export const describePublication = (
   }
   lines.push(`  ${moved.length} thing(s) have changed since:`);
   for (const line of moved.sort()) lines.push(`    ${line}`);
+  return lines;
+};
+
+/**
+ * The same question for a starter repository, asked of its folder.
+ *
+ * `now` is `starterChecksums` — the repository's files by path — and the last
+ * publication's `files` is the same thing as it went out. A publication from
+ * before `files` existed recorded every document in the run instead, so it can
+ * say when and where but not what has changed in the folder since; it says so
+ * rather than comparing a midterm paper against a README.
+ */
+export const describeRepositoryPublication = (
+  last: Publication | null,
+  now: Map<string, string>,
+): string[] => {
+  if (last === null || last.files !== undefined) {
+    const lines = describePublication(
+      last === null ? null : { ...last, materials: last.files ?? {} },
+      now,
+      new Map(),
+    );
+    return lines.map((line) => line.replace(/ is not in the course now$/, " is not in the folder now"));
+  }
+  const lines = [`Last published ${last.at} to ${last.where}.`];
+  if (last.reference) lines.push(`  it came back as ${last.reference}`);
+  lines.push(
+    "  that publication recorded the run's documents rather than the starter's files, " +
+      "so what has changed in the folder since cannot be told from it — GitHub's answer below is the one to read",
+  );
   return lines;
 };
 
