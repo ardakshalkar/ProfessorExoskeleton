@@ -6934,10 +6934,10 @@ var require_identity = __commonJS({
     var NODE_TYPE = /* @__PURE__ */ Symbol.for("yaml.node.type");
     var isAlias = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === ALIAS;
     var isDocument = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === DOC;
-    var isMap = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === MAP;
+    var isMap2 = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === MAP;
     var isPair = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === PAIR;
-    var isScalar = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SCALAR;
-    var isSeq = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SEQ;
+    var isScalar2 = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SCALAR;
+    var isSeq2 = (node) => !!node && typeof node === "object" && node[NODE_TYPE] === SEQ;
     function isCollection(node) {
       if (node && typeof node === "object")
         switch (node[NODE_TYPE]) {
@@ -6947,7 +6947,7 @@ var require_identity = __commonJS({
         }
       return false;
     }
-    function isNode(node) {
+    function isNode2(node) {
       if (node && typeof node === "object")
         switch (node[NODE_TYPE]) {
           case ALIAS:
@@ -6958,7 +6958,7 @@ var require_identity = __commonJS({
         }
       return false;
     }
-    var hasAnchor = (node) => (isScalar(node) || isCollection(node)) && !!node.anchor;
+    var hasAnchor = (node) => (isScalar2(node) || isCollection(node)) && !!node.anchor;
     exports.ALIAS = ALIAS;
     exports.DOC = DOC;
     exports.MAP = MAP;
@@ -6970,11 +6970,11 @@ var require_identity = __commonJS({
     exports.isAlias = isAlias;
     exports.isCollection = isCollection;
     exports.isDocument = isDocument;
-    exports.isMap = isMap;
-    exports.isNode = isNode;
+    exports.isMap = isMap2;
+    exports.isNode = isNode2;
     exports.isPair = isPair;
-    exports.isScalar = isScalar;
-    exports.isSeq = isSeq;
+    exports.isScalar = isScalar2;
+    exports.isSeq = isSeq2;
   }
 });
 
@@ -6986,7 +6986,7 @@ var require_visit = __commonJS({
     var BREAK2 = /* @__PURE__ */ Symbol("break visit");
     var SKIP = /* @__PURE__ */ Symbol("skip children");
     var REMOVE = /* @__PURE__ */ Symbol("remove node");
-    function visit(node, visitor) {
+    function visit2(node, visitor) {
       const visitor_ = initVisitor(visitor);
       if (identity.isDocument(node)) {
         const cd = visit_(null, node.contents, visitor_, Object.freeze([node]));
@@ -6995,9 +6995,9 @@ var require_visit = __commonJS({
       } else
         visit_(null, node, visitor_, Object.freeze([]));
     }
-    visit.BREAK = BREAK2;
-    visit.SKIP = SKIP;
-    visit.REMOVE = REMOVE;
+    visit2.BREAK = BREAK2;
+    visit2.SKIP = SKIP;
+    visit2.REMOVE = REMOVE;
     function visit_(key2, node, visitor, path) {
       const ctrl = callVisitor(key2, node, visitor, path);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
@@ -7131,7 +7131,7 @@ var require_visit = __commonJS({
         throw new Error(`Cannot replace node with ${pt} parent`);
       }
     }
-    exports.visit = visit;
+    exports.visit = visit2;
     exports.visitAsync = visitAsync;
   }
 });
@@ -7141,7 +7141,7 @@ var require_directives = __commonJS({
   "node_modules/yaml/dist/doc/directives.js"(exports) {
     "use strict";
     var identity = require_identity();
-    var visit = require_visit();
+    var visit2 = require_visit();
     var escapeChars = {
       "!": "%21",
       ",": "%2C",
@@ -7285,7 +7285,7 @@ var require_directives = __commonJS({
         let tagNames;
         if (doc && tagEntries.length > 0 && identity.isNode(doc.contents)) {
           const tags = {};
-          visit.visit(doc.contents, (_key, node) => {
+          visit2.visit(doc.contents, (_key, node) => {
             if (identity.isNode(node) && node.tag)
               tags[node.tag] = true;
           });
@@ -7312,7 +7312,7 @@ var require_anchors = __commonJS({
   "node_modules/yaml/dist/doc/anchors.js"(exports) {
     "use strict";
     var identity = require_identity();
-    var visit = require_visit();
+    var visit2 = require_visit();
     function anchorIsValid(anchor) {
       if (/[\x00-\x19\s,[\]{}]/.test(anchor)) {
         const sa = JSON.stringify(anchor);
@@ -7323,7 +7323,7 @@ var require_anchors = __commonJS({
     }
     function anchorNames(root2) {
       const anchors = /* @__PURE__ */ new Set();
-      visit.visit(root2, {
+      visit2.visit(root2, {
         Value(_key, node) {
           if (node.anchor)
             anchors.add(node.anchor);
@@ -7503,7 +7503,7 @@ var require_Alias = __commonJS({
   "node_modules/yaml/dist/nodes/Alias.js"(exports) {
     "use strict";
     var anchors = require_anchors();
-    var visit = require_visit();
+    var visit2 = require_visit();
     var identity = require_identity();
     var Node = require_Node();
     var toJS = require_toJS();
@@ -7529,7 +7529,7 @@ var require_Alias = __commonJS({
           nodes = ctx.aliasResolveCache;
         } else {
           nodes = [];
-          visit.visit(doc, {
+          visit2.visit(doc, {
             Node: (_key, node) => {
               if (identity.isAlias(node) || identity.hasAnchor(node))
                 nodes.push(node);
@@ -8914,7 +8914,7 @@ var require_YAMLMap = __commonJS({
       }
       return void 0;
     }
-    var YAMLMap = class extends Collection.Collection {
+    var YAMLMap2 = class extends Collection.Collection {
       static get tagName() {
         return "tag:yaml.org,2002:map";
       }
@@ -9031,7 +9031,7 @@ var require_YAMLMap = __commonJS({
         });
       }
     };
-    exports.YAMLMap = YAMLMap;
+    exports.YAMLMap = YAMLMap2;
     exports.findPair = findPair;
   }
 });
@@ -9041,18 +9041,18 @@ var require_map = __commonJS({
   "node_modules/yaml/dist/schema/common/map.js"(exports) {
     "use strict";
     var identity = require_identity();
-    var YAMLMap = require_YAMLMap();
+    var YAMLMap2 = require_YAMLMap();
     var map = {
       collection: "map",
       default: true,
-      nodeClass: YAMLMap.YAMLMap,
+      nodeClass: YAMLMap2.YAMLMap,
       tag: "tag:yaml.org,2002:map",
       resolve(map2, onError) {
         if (!identity.isMap(map2))
           onError("Expected a mapping for this tag");
         return map2;
       },
-      createNode: (schema2, obj, ctx) => YAMLMap.YAMLMap.from(schema2, obj, ctx)
+      createNode: (schema2, obj, ctx) => YAMLMap2.YAMLMap.from(schema2, obj, ctx)
     };
     exports.map = map;
   }
@@ -9068,7 +9068,7 @@ var require_YAMLSeq = __commonJS({
     var identity = require_identity();
     var Scalar = require_Scalar();
     var toJS = require_toJS();
-    var YAMLSeq = class extends Collection.Collection {
+    var YAMLSeq2 = class extends Collection.Collection {
       static get tagName() {
         return "tag:yaml.org,2002:seq";
       }
@@ -9170,7 +9170,7 @@ var require_YAMLSeq = __commonJS({
         idx = Number(idx);
       return typeof idx === "number" && Number.isInteger(idx) && idx >= 0 ? idx : null;
     }
-    exports.YAMLSeq = YAMLSeq;
+    exports.YAMLSeq = YAMLSeq2;
   }
 });
 
@@ -9179,18 +9179,18 @@ var require_seq = __commonJS({
   "node_modules/yaml/dist/schema/common/seq.js"(exports) {
     "use strict";
     var identity = require_identity();
-    var YAMLSeq = require_YAMLSeq();
+    var YAMLSeq2 = require_YAMLSeq();
     var seq = {
       collection: "seq",
       default: true,
-      nodeClass: YAMLSeq.YAMLSeq,
+      nodeClass: YAMLSeq2.YAMLSeq,
       tag: "tag:yaml.org,2002:seq",
       resolve(seq2, onError) {
         if (!identity.isSeq(seq2))
           onError("Expected a sequence for this tag");
         return seq2;
       },
-      createNode: (schema2, obj, ctx) => YAMLSeq.YAMLSeq.from(schema2, obj, ctx)
+      createNode: (schema2, obj, ctx) => YAMLSeq2.YAMLSeq.from(schema2, obj, ctx)
     };
     exports.seq = seq;
   }
@@ -9543,7 +9543,7 @@ var require_pairs = __commonJS({
     var identity = require_identity();
     var Pair = require_Pair();
     var Scalar = require_Scalar();
-    var YAMLSeq = require_YAMLSeq();
+    var YAMLSeq2 = require_YAMLSeq();
     function resolvePairs(seq, onError) {
       if (identity.isSeq(seq)) {
         for (let i = 0; i < seq.items.length; ++i) {
@@ -9572,7 +9572,7 @@ ${cn.comment}` : item.comment;
     }
     function createPairs(schema2, iterable, ctx) {
       const { replacer } = ctx;
-      const pairs2 = new YAMLSeq.YAMLSeq(schema2);
+      const pairs2 = new YAMLSeq2.YAMLSeq(schema2);
       pairs2.tag = "tag:yaml.org,2002:pairs";
       let i = 0;
       if (iterable && Symbol.iterator in Object(iterable))
@@ -9620,17 +9620,17 @@ var require_omap = __commonJS({
     "use strict";
     var identity = require_identity();
     var toJS = require_toJS();
-    var YAMLMap = require_YAMLMap();
-    var YAMLSeq = require_YAMLSeq();
+    var YAMLMap2 = require_YAMLMap();
+    var YAMLSeq2 = require_YAMLSeq();
     var pairs = require_pairs();
-    var YAMLOMap = class _YAMLOMap extends YAMLSeq.YAMLSeq {
+    var YAMLOMap = class _YAMLOMap extends YAMLSeq2.YAMLSeq {
       constructor() {
         super();
-        this.add = YAMLMap.YAMLMap.prototype.add.bind(this);
-        this.delete = YAMLMap.YAMLMap.prototype.delete.bind(this);
-        this.get = YAMLMap.YAMLMap.prototype.get.bind(this);
-        this.has = YAMLMap.YAMLMap.prototype.has.bind(this);
-        this.set = YAMLMap.YAMLMap.prototype.set.bind(this);
+        this.add = YAMLMap2.YAMLMap.prototype.add.bind(this);
+        this.delete = YAMLMap2.YAMLMap.prototype.delete.bind(this);
+        this.get = YAMLMap2.YAMLMap.prototype.get.bind(this);
+        this.has = YAMLMap2.YAMLMap.prototype.has.bind(this);
+        this.set = YAMLMap2.YAMLMap.prototype.set.bind(this);
         this.tag = _YAMLOMap.tag;
       }
       /**
@@ -9858,8 +9858,8 @@ var require_set = __commonJS({
     "use strict";
     var identity = require_identity();
     var Pair = require_Pair();
-    var YAMLMap = require_YAMLMap();
-    var YAMLSet = class _YAMLSet extends YAMLMap.YAMLMap {
+    var YAMLMap2 = require_YAMLMap();
+    var YAMLSet = class _YAMLSet extends YAMLMap2.YAMLMap {
       constructor(schema2) {
         super(schema2);
         this.tag = _YAMLSet.tag;
@@ -9872,7 +9872,7 @@ var require_set = __commonJS({
           pair = new Pair.Pair(key2.key, null);
         else
           pair = new Pair.Pair(key2, null);
-        const prev = YAMLMap.findPair(this.items, pair.key);
+        const prev = YAMLMap2.findPair(this.items, pair.key);
         if (!prev)
           this.items.push(pair);
       }
@@ -9881,13 +9881,13 @@ var require_set = __commonJS({
        * Otherwise, returns the value of that Pair's key.
        */
       get(key2, keepPair) {
-        const pair = YAMLMap.findPair(this.items, key2);
+        const pair = YAMLMap2.findPair(this.items, key2);
         return !keepPair && identity.isPair(pair) ? identity.isScalar(pair.key) ? pair.key.value : pair.key : pair;
       }
       set(key2, value) {
         if (typeof value !== "boolean")
           throw new Error(`Expected boolean value for set(key, value) in a YAML set, not ${typeof value}`);
-        const prev = YAMLMap.findPair(this.items, key2);
+        const prev = YAMLMap2.findPair(this.items, key2);
         if (prev && !value) {
           this.items.splice(this.items.indexOf(prev), 1);
         } else if (!prev && value) {
@@ -10294,7 +10294,7 @@ var require_Document = __commonJS({
     var applyReviver = require_applyReviver();
     var createNode = require_createNode();
     var directives = require_directives();
-    var Document3 = class _Document {
+    var Document4 = class _Document {
       constructor(value, replacer, options) {
         this.commentBefore = null;
         this.comment = null;
@@ -10584,7 +10584,7 @@ var require_Document = __commonJS({
         return true;
       throw new Error("Expected a YAML collection as document contents");
     }
-    exports.Document = Document3;
+    exports.Document = Document4;
   }
 });
 
@@ -10868,14 +10868,14 @@ var require_resolve_block_map = __commonJS({
   "node_modules/yaml/dist/compose/resolve-block-map.js"(exports) {
     "use strict";
     var Pair = require_Pair();
-    var YAMLMap = require_YAMLMap();
+    var YAMLMap2 = require_YAMLMap();
     var resolveProps = require_resolve_props();
     var utilContainsNewline = require_util_contains_newline();
     var utilFlowIndentCheck = require_util_flow_indent_check();
     var utilMapIncludes = require_util_map_includes();
     var startColMsg = "All mapping items must start at the same column";
     function resolveBlockMap({ composeNode, composeEmptyNode }, ctx, bm, onError, tag) {
-      const NodeClass = tag?.nodeClass ?? YAMLMap.YAMLMap;
+      const NodeClass = tag?.nodeClass ?? YAMLMap2.YAMLMap;
       const map = new NodeClass(ctx.schema);
       if (ctx.atRoot)
         ctx.atRoot = false;
@@ -10975,11 +10975,11 @@ var require_resolve_block_map = __commonJS({
 var require_resolve_block_seq = __commonJS({
   "node_modules/yaml/dist/compose/resolve-block-seq.js"(exports) {
     "use strict";
-    var YAMLSeq = require_YAMLSeq();
+    var YAMLSeq2 = require_YAMLSeq();
     var resolveProps = require_resolve_props();
     var utilFlowIndentCheck = require_util_flow_indent_check();
     function resolveBlockSeq({ composeNode, composeEmptyNode }, ctx, bs, onError, tag) {
-      const NodeClass = tag?.nodeClass ?? YAMLSeq.YAMLSeq;
+      const NodeClass = tag?.nodeClass ?? YAMLSeq2.YAMLSeq;
       const seq = new NodeClass(ctx.schema);
       if (ctx.atRoot)
         ctx.atRoot = false;
@@ -11071,8 +11071,8 @@ var require_resolve_flow_collection = __commonJS({
     "use strict";
     var identity = require_identity();
     var Pair = require_Pair();
-    var YAMLMap = require_YAMLMap();
-    var YAMLSeq = require_YAMLSeq();
+    var YAMLMap2 = require_YAMLMap();
+    var YAMLSeq2 = require_YAMLSeq();
     var resolveEnd = require_resolve_end();
     var resolveProps = require_resolve_props();
     var utilContainsNewline = require_util_contains_newline();
@@ -11080,9 +11080,9 @@ var require_resolve_flow_collection = __commonJS({
     var blockMsg = "Block collections are not allowed within flow collections";
     var isBlock = (token) => token && (token.type === "block-map" || token.type === "block-seq");
     function resolveFlowCollection({ composeNode, composeEmptyNode }, ctx, fc, onError, tag) {
-      const isMap = fc.start.source === "{";
-      const fcName = isMap ? "flow map" : "flow sequence";
-      const NodeClass = tag?.nodeClass ?? (isMap ? YAMLMap.YAMLMap : YAMLSeq.YAMLSeq);
+      const isMap2 = fc.start.source === "{";
+      const fcName = isMap2 ? "flow map" : "flow sequence";
+      const NodeClass = tag?.nodeClass ?? (isMap2 ? YAMLMap2.YAMLMap : YAMLSeq2.YAMLSeq);
       const coll = new NodeClass(ctx.schema);
       coll.flow = true;
       const atRoot = ctx.atRoot;
@@ -11118,7 +11118,7 @@ var require_resolve_flow_collection = __commonJS({
             offset = props.end;
             continue;
           }
-          if (!isMap && ctx.options.strict && utilContainsNewline.containsNewline(key2))
+          if (!isMap2 && ctx.options.strict && utilContainsNewline.containsNewline(key2))
             onError(
               key2,
               // checked by containsNewline()
@@ -11158,7 +11158,7 @@ var require_resolve_flow_collection = __commonJS({
             }
           }
         }
-        if (!isMap && !sep2 && !props.found) {
+        if (!isMap2 && !sep2 && !props.found) {
           const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep2, null, props, onError);
           coll.items.push(valueNode);
           offset = valueNode.range[2];
@@ -11181,7 +11181,7 @@ var require_resolve_flow_collection = __commonJS({
             startOnNewline: false
           });
           if (valueProps.found) {
-            if (!isMap && !props.found && ctx.options.strict) {
+            if (!isMap2 && !props.found && ctx.options.strict) {
               if (sep2)
                 for (const st of sep2) {
                   if (st === valueProps.found)
@@ -11213,13 +11213,13 @@ var require_resolve_flow_collection = __commonJS({
           const pair = new Pair.Pair(keyNode, valueNode);
           if (ctx.options.keepSourceTokens)
             pair.srcToken = collItem;
-          if (isMap) {
+          if (isMap2) {
             const map = coll;
             if (utilMapIncludes.mapIncludes(ctx, map.items, keyNode))
               onError(keyStart, "DUPLICATE_KEY", "Map keys must be unique");
             map.items.push(pair);
           } else {
-            const map = new YAMLMap.YAMLMap(ctx.schema);
+            const map = new YAMLMap2.YAMLMap(ctx.schema);
             map.flow = true;
             map.items.push(pair);
             const endRange = (valueNode ?? keyNode).range;
@@ -11229,7 +11229,7 @@ var require_resolve_flow_collection = __commonJS({
           offset = valueNode ? valueNode.range[2] : valueProps.end;
         }
       }
-      const expectedEnd = isMap ? "}" : "]";
+      const expectedEnd = isMap2 ? "}" : "]";
       const [ce, ...ee] = fc.end;
       let cePos = offset;
       if (ce?.source === expectedEnd)
@@ -11265,8 +11265,8 @@ var require_compose_collection = __commonJS({
     "use strict";
     var identity = require_identity();
     var Scalar = require_Scalar();
-    var YAMLMap = require_YAMLMap();
-    var YAMLSeq = require_YAMLSeq();
+    var YAMLMap2 = require_YAMLMap();
+    var YAMLSeq2 = require_YAMLSeq();
     var resolveBlockMap = require_resolve_block_map();
     var resolveBlockSeq = require_resolve_block_seq();
     var resolveFlowCollection = require_resolve_flow_collection();
@@ -11293,7 +11293,7 @@ var require_compose_collection = __commonJS({
         }
       }
       const expType = token.type === "block-map" ? "map" : token.type === "block-seq" ? "seq" : token.start.source === "{" ? "map" : "seq";
-      if (!tagToken || !tagName || tagName === "!" || tagName === YAMLMap.YAMLMap.tagName && expType === "map" || tagName === YAMLSeq.YAMLSeq.tagName && expType === "seq") {
+      if (!tagToken || !tagName || tagName === "!" || tagName === YAMLMap2.YAMLMap.tagName && expType === "map" || tagName === YAMLSeq2.YAMLSeq.tagName && expType === "seq") {
         return resolveCollection(CN, ctx, token, onError, tagName);
       }
       let tag = ctx.schema.tags.find((t) => t.tag === tagName && t.collection === expType);
@@ -11948,13 +11948,13 @@ var require_compose_node = __commonJS({
 var require_compose_doc = __commonJS({
   "node_modules/yaml/dist/compose/compose-doc.js"(exports) {
     "use strict";
-    var Document3 = require_Document();
+    var Document4 = require_Document();
     var composeNode = require_compose_node();
     var resolveEnd = require_resolve_end();
     var resolveProps = require_resolve_props();
     function composeDoc(options, directives, { offset, start, value, end }, onError) {
       const opts = Object.assign({ _directives: directives }, options);
-      const doc = new Document3.Document(void 0, opts);
+      const doc = new Document4.Document(void 0, opts);
       const ctx = {
         atKey: false,
         atRoot: true,
@@ -11993,7 +11993,7 @@ var require_composer = __commonJS({
     "use strict";
     var node_process = __require("process");
     var directives = require_directives();
-    var Document3 = require_Document();
+    var Document4 = require_Document();
     var errors = require_errors2();
     var identity = require_identity();
     var composeDoc = require_compose_doc();
@@ -12182,7 +12182,7 @@ ${end.comment}` : end.comment;
           this.doc = null;
         } else if (forceDoc) {
           const opts = Object.assign({ _directives: this.directives }, this.options);
-          const doc = new Document3.Document(void 0, opts);
+          const doc = new Document4.Document(void 0, opts);
           if (this.atDirectives)
             this.onError(endOffset, "MISSING_CHAR", "Missing directives-end indicator line");
           doc.range = [0, endOffset, endOffset];
@@ -12448,15 +12448,15 @@ var require_cst_visit = __commonJS({
     var BREAK2 = /* @__PURE__ */ Symbol("break visit");
     var SKIP = /* @__PURE__ */ Symbol("skip children");
     var REMOVE = /* @__PURE__ */ Symbol("remove item");
-    function visit(cst, visitor) {
+    function visit2(cst, visitor) {
       if ("type" in cst && cst.type === "document")
         cst = { start: cst.start, value: cst.value };
       _visit(Object.freeze([]), cst, visitor);
     }
-    visit.BREAK = BREAK2;
-    visit.SKIP = SKIP;
-    visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path) => {
+    visit2.BREAK = BREAK2;
+    visit2.SKIP = SKIP;
+    visit2.REMOVE = REMOVE;
+    visit2.itemAtPath = (cst, path) => {
       let item = cst;
       for (const [field, index3] of path) {
         const tok = item?.[field];
@@ -12467,8 +12467,8 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path) => {
-      const parent = visit.itemAtPath(cst, path.slice(0, -1));
+    visit2.parentCollection = (cst, path) => {
+      const parent = visit2.itemAtPath(cst, path.slice(0, -1));
       const field = path[path.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
@@ -12499,7 +12499,7 @@ var require_cst_visit = __commonJS({
       }
       return typeof ctrl === "function" ? ctrl(item, path) : ctrl;
     }
-    exports.visit = visit;
+    exports.visit = visit2;
   }
 });
 
@@ -12515,7 +12515,7 @@ var require_cst = __commonJS({
     var FLOW_END = "";
     var SCALAR = "";
     var isCollection = (token) => !!token && "items" in token;
-    var isScalar = (token) => !!token && (token.type === "scalar" || token.type === "single-quoted-scalar" || token.type === "double-quoted-scalar" || token.type === "block-scalar");
+    var isScalar2 = (token) => !!token && (token.type === "scalar" || token.type === "single-quoted-scalar" || token.type === "double-quoted-scalar" || token.type === "block-scalar");
     function prettyToken(token) {
       switch (token) {
         case BOM:
@@ -12599,7 +12599,7 @@ var require_cst = __commonJS({
     exports.FLOW_END = FLOW_END;
     exports.SCALAR = SCALAR;
     exports.isCollection = isCollection;
-    exports.isScalar = isScalar;
+    exports.isScalar = isScalar2;
     exports.prettyToken = prettyToken;
     exports.tokenType = tokenType;
   }
@@ -14104,7 +14104,7 @@ var require_public_api = __commonJS({
   "node_modules/yaml/dist/public-api.js"(exports) {
     "use strict";
     var composer = require_composer();
-    var Document3 = require_Document();
+    var Document4 = require_Document();
     var errors = require_errors2();
     var log = require_log();
     var identity = require_identity();
@@ -14187,7 +14187,7 @@ var require_public_api = __commonJS({
       }
       if (identity.isDocument(value) && !_replacer)
         return value.toString(options);
-      return new Document3.Document(value, _replacer, options).toString(options);
+      return new Document4.Document(value, _replacer, options).toString(options);
     }
     exports.parse = parse5;
     exports.parseAllDocuments = parseAllDocuments2;
@@ -14201,23 +14201,23 @@ var require_dist2 = __commonJS({
   "node_modules/yaml/dist/index.js"(exports) {
     "use strict";
     var composer = require_composer();
-    var Document3 = require_Document();
+    var Document4 = require_Document();
     var Schema = require_Schema();
     var errors = require_errors2();
     var Alias = require_Alias();
     var identity = require_identity();
     var Pair = require_Pair();
     var Scalar = require_Scalar();
-    var YAMLMap = require_YAMLMap();
-    var YAMLSeq = require_YAMLSeq();
+    var YAMLMap2 = require_YAMLMap();
+    var YAMLSeq2 = require_YAMLSeq();
     var cst = require_cst();
     var lexer = require_lexer();
     var lineCounter = require_line_counter();
     var parser = require_parser();
     var publicApi = require_public_api();
-    var visit = require_visit();
+    var visit2 = require_visit();
     exports.Composer = composer.Composer;
-    exports.Document = Document3.Document;
+    exports.Document = Document4.Document;
     exports.Schema = Schema.Schema;
     exports.YAMLError = errors.YAMLError;
     exports.YAMLParseError = errors.YAMLParseError;
@@ -14233,8 +14233,8 @@ var require_dist2 = __commonJS({
     exports.isSeq = identity.isSeq;
     exports.Pair = Pair.Pair;
     exports.Scalar = Scalar.Scalar;
-    exports.YAMLMap = YAMLMap.YAMLMap;
-    exports.YAMLSeq = YAMLSeq.YAMLSeq;
+    exports.YAMLMap = YAMLMap2.YAMLMap;
+    exports.YAMLSeq = YAMLSeq2.YAMLSeq;
     exports.CST = cst;
     exports.Lexer = lexer.Lexer;
     exports.LineCounter = lineCounter.LineCounter;
@@ -14243,8 +14243,8 @@ var require_dist2 = __commonJS({
     exports.parseAllDocuments = publicApi.parseAllDocuments;
     exports.parseDocument = publicApi.parseDocument;
     exports.stringify = publicApi.stringify;
-    exports.visit = visit.visit;
-    exports.visitAsync = visit.visitAsync;
+    exports.visit = visit2.visit;
+    exports.visitAsync = visit2.visitAsync;
   }
 });
 
@@ -26065,7 +26065,7 @@ var activeProfile = () => (active ??= resolveProfile()).profile;
 
 // src/model/sync.ts
 var SyncId = external_exports.string().regex(/^[a-z][a-z0-9-]{0,39}$/);
-var SyncService = external_exports.enum(["canvas", "sheets", "telegram", "github", "moodle", "file"]);
+var SyncService = external_exports.enum(["canvas", "sheets", "telegram", "github", "moodle", "file", "storage"]);
 var SyncRole = external_exports.enum(["source", "target", "both"]);
 var SyncStream = external_exports.enum([
   "roster",
@@ -26075,7 +26075,10 @@ var SyncStream = external_exports.enum([
   "assignment",
   "announcement",
   "repo",
-  "page"
+  "page",
+  // The run's private files (scans, defence audio, forks) to an archive store:
+  // `ainar files push`, BACKLOG E31.
+  "private-files"
 ]);
 var SyncMatch = external_exports.enum([
   "link",
@@ -27035,7 +27038,7 @@ var toRegExp = (pattern) => new RegExp(
 );
 var walk = (base) => {
   const found = [];
-  const visit = (directory) => {
+  const visit2 = (directory) => {
     let entries2;
     try {
       entries2 = readdirSync(directory, { withFileTypes: true });
@@ -27044,11 +27047,11 @@ var walk = (base) => {
     }
     for (const entry of entries2) {
       const full = join3(directory, entry.name);
-      if (entry.isDirectory()) visit(full);
+      if (entry.isDirectory()) visit2(full);
       else found.push(full);
     }
   };
-  visit(base);
+  visit2(base);
   return found;
 };
 var glob = (base, pattern) => {
@@ -27271,6 +27274,7 @@ var loadCourse = (courseDir, root2) => {
 var import_yaml4 = __toESM(require_dist2(), 1);
 import { existsSync as existsSync4, readFileSync as readFileSync4, readdirSync as readdirSync2, writeFileSync as writeFileSync2 } from "node:fs";
 import { join as join5 } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 // src/records-write.ts
 var import_yaml3 = __toESM(require_dist2(), 1);
@@ -27745,7 +27749,15 @@ var editRecords = (options) => {
       rendered = HEADER + dump(document.toJS(), (path_) => floats.has(path_.join(".")));
     } else {
       const indentSeq = !/^( *)[^\s#-][^\n]*:[ \t]*\n\1- /m.test(normalised);
-      rendered = document.toString({ flowCollectionPadding: padded, indentSeq });
+      const style = { flowCollectionPadding: padded, indentSeq };
+      const whole = document.toString(style);
+      rendered = spliceEdits(normalised, document, style, whole) ?? whole;
+    }
+    const reread = (0, import_yaml4.parseDocument)(rendered);
+    if (reread.errors?.length || !isDeepStrictEqual(reread.toJS(), document.toJS())) {
+      throw new Error(
+        `the edit to ${path} did not read back as the values it set. Nothing was written.`
+      );
     }
     const text2 = /\r\n/.test(original) ? rendered.replace(/\r?\n/g, "\r\n") : rendered;
     writeFileSync2(path, text2, "utf-8");
@@ -27753,6 +27765,170 @@ var editRecords = (options) => {
     written.push(path);
   }
   return { written, count };
+};
+var spliceEdits = (text2, edited, style, whole) => {
+  const pristine = (0, import_yaml4.parseDocument)(text2);
+  if (pristine.errors?.length) return null;
+  let aliased = false;
+  for (const doc of [pristine, edited]) {
+    (0, import_yaml4.visit)(doc, {
+      Alias() {
+        aliased = true;
+        return import_yaml4.visit.BREAK;
+      }
+    });
+  }
+  if (aliased) return null;
+  const lines = text2.split("\n");
+  const starts = [];
+  let offset = 0;
+  for (const line of lines) {
+    starts.push(offset);
+    offset += line.length + 1;
+  }
+  const lineOf = (at) => {
+    let low = 0;
+    let high = starts.length - 1;
+    while (low < high) {
+      const mid = low + high + 1 >> 1;
+      if (starts[mid] <= at) low = mid;
+      else high = mid - 1;
+    }
+    return low;
+  };
+  const after = (end) => lineOf(Math.max(0, end - 1)) + 1;
+  const columnOf = (at) => at - starts[lineOf(at)];
+  const splices = [];
+  const js = (node, doc) => (0, import_yaml4.isNode)(node) ? node.toJS(doc) : node;
+  const block2 = (node) => ((0, import_yaml4.isMap)(node) || (0, import_yaml4.isSeq)(node)) && !node.flow && node.items.length > 0;
+  const strip = (node) => {
+    if (!(0, import_yaml4.isNode)(node)) return;
+    node.commentBefore = void 0;
+    node.spaceBefore = false;
+    if ((0, import_yaml4.isMap)(node) && node.items[0]) strip(node.items[0].key);
+  };
+  const render = (contents, column) => {
+    const doc = new import_yaml4.Document(null);
+    doc.contents = contents;
+    const out2 = doc.toString({ ...style, lineWidth: Math.max(40, 80 - column) });
+    return out2.replace(/\n$/, "").split("\n").map((line) => line === "" ? line : " ".repeat(column) + line);
+  };
+  const renderPairs = (pairs, column) => {
+    const map = new import_yaml4.YAMLMap(edited.schema);
+    for (const pair of pairs) {
+      const clone2 = pair.clone();
+      strip(clone2.key);
+      if ((0, import_yaml4.isMap)(clone2.value) || (0, import_yaml4.isSeq)(clone2.value)) clone2.value.comment = void 0;
+      map.items.push(clone2);
+    }
+    return render(map, column);
+  };
+  const keyOf = (pair) => String((0, import_yaml4.isScalar)(pair.key) ? pair.key.value : pair.key);
+  const pairLines = (pair) => {
+    const end = Math.max(pair.key.range[1], (0, import_yaml4.isNode)(pair.value) ? pair.value.range?.[1] ?? 0 : 0);
+    return [lineOf(pair.key.range[0]), after(end)];
+  };
+  const diffValue = (p, e) => {
+    if ((0, import_yaml4.isMap)(p) && (0, import_yaml4.isMap)(e) && block2(p) && block2(e)) return diffMap(p, e);
+    if ((0, import_yaml4.isSeq)(p) && (0, import_yaml4.isSeq)(e) && block2(p) && block2(e)) return diffSeq(p, e);
+    return false;
+  };
+  const diffMap = (p, e) => {
+    if (!p.items.every((pair) => (0, import_yaml4.isNode)(pair.key) && pair.key.range)) return false;
+    const pKeys = p.items.map(keyOf);
+    const eKeys = e.items.map(keyOf);
+    if (new Set(pKeys).size !== pKeys.length || new Set(eKeys).size !== eKeys.length) return false;
+    const kept = eKeys.filter((key2) => pKeys.includes(key2));
+    if (kept.join("\0") !== pKeys.filter((key2) => eKeys.includes(key2)).join("\0")) return false;
+    const added = eKeys.findIndex((key2) => !pKeys.includes(key2));
+    if (added !== -1 && eKeys.slice(added).some((key2) => pKeys.includes(key2))) return false;
+    if (!kept.length) return false;
+    const firstKey = p.items[0].key;
+    const column = columnOf(firstKey.range[0]);
+    for (const pair of p.items) {
+      if (columnOf(pair.key.range[0]) !== column) return false;
+      const [from, to] = pairLines(pair);
+      const prefix = lines[from].slice(0, column);
+      const twin = e.items.find((other) => keyOf(other) === keyOf(pair));
+      if (!twin) {
+        if (prefix.trim()) return false;
+        let start = from;
+        if (pair.key.commentBefore) {
+          while (start > 0 && new RegExp(`^ {${column}}#`).test(lines[start - 1])) start -= 1;
+        }
+        splices.push({ from: start, to, lines: [] });
+        continue;
+      }
+      if (isDeepStrictEqual(js(pair.value, pristine), js(twin.value, edited))) continue;
+      if (diffValue(pair.value, twin.value)) continue;
+      const rendered = renderPairs([twin], column);
+      rendered[0] = prefix + rendered[0].slice(column);
+      splices.push({ from, to, lines: rendered });
+    }
+    if (added !== -1) {
+      const at = pairLines(p.items[p.items.length - 1])[1];
+      splices.push({ from: at, to: at, lines: renderPairs(e.items.slice(added), column) });
+    }
+    return true;
+  };
+  const diffSeq = (p, e) => {
+    let column = -1;
+    for (const item of p.items) {
+      if (!(0, import_yaml4.isNode)(item) || !item.range) return false;
+      const prefix = lines[lineOf(item.range[0])].slice(0, columnOf(item.range[0]));
+      if (!/^ *- +$/.test(prefix)) return false;
+      if (column === -1) column = prefix.indexOf("-");
+      else if (prefix.indexOf("-") !== column) return false;
+    }
+    const same = (a, b) => isDeepStrictEqual(js(a, pristine), js(b, edited));
+    let head = 0;
+    while (head < p.items.length && head < e.items.length && same(p.items[head], e.items[head])) {
+      head += 1;
+    }
+    let tail = 0;
+    while (tail < p.items.length - head && tail < e.items.length - head && same(p.items[p.items.length - 1 - tail], e.items[e.items.length - 1 - tail])) {
+      tail += 1;
+    }
+    const was = p.items.slice(head, p.items.length - tail);
+    const now = e.items.slice(head, e.items.length - tail);
+    if (!was.length && !now.length) return true;
+    if (was.length === 1 && now.length === 1 && diffValue(was[0], now[0])) return true;
+    let from;
+    let to;
+    if (was.length) {
+      from = lineOf(was[0].range[0]);
+      to = after(was[was.length - 1].range[1]);
+    } else if (head > 0) {
+      from = to = after(p.items[head - 1].range[1]);
+    } else {
+      from = to = lineOf(p.items[0].range[0]);
+    }
+    let rendered = [];
+    if (now.length) {
+      const seq = new import_yaml4.YAMLSeq(edited.schema);
+      seq.items = now.map((item) => (0, import_yaml4.isNode)(item) ? item.clone() : item);
+      strip(seq.items[0]);
+      rendered = render(seq, column);
+    }
+    splices.push({ from, to, lines: rendered });
+    return true;
+  };
+  if (!diffValue(pristine.contents, edited.contents)) return null;
+  const ordered = splices.map((splice, index3) => ({ ...splice, index: index3 })).sort((a, b) => a.from - b.from || a.index - b.index);
+  const out = [];
+  let cursor = 0;
+  for (const splice of ordered) {
+    if (splice.from < cursor) return null;
+    out.push(...lines.slice(cursor, splice.from), ...splice.lines);
+    cursor = splice.to;
+  }
+  out.push(...lines.slice(cursor));
+  const result2 = out.join("\n");
+  const reread = (0, import_yaml4.parseDocument)(result2);
+  if (reread.errors?.length || !isDeepStrictEqual(reread.toJS(), edited.toJS())) return null;
+  const comments = (source) => source.split("\n").map((line) => line.trim()).filter((line) => line.startsWith("#")).sort();
+  if (!isDeepStrictEqual(comments(result2), comments(whole))) return null;
+  return result2;
 };
 var setRecordFields = (options) => {
   const { root: root2, courseId, patterns, idField, collection, edits } = options;
@@ -30005,7 +30181,7 @@ var checkCycles = (b, issues) => {
   const WHITE = 0, GREY = 1, BLACK = 2;
   const colour = new Map([...graph.keys()].map((k) => [k, WHITE]));
   const reported = /* @__PURE__ */ new Set();
-  const visit = (node, path) => {
+  const visit2 = (node, path) => {
     colour.set(node, GREY);
     path.push(node);
     for (const successor of graph.get(node)) {
@@ -30017,13 +30193,13 @@ var checkCycles = (b, issues) => {
           issues.error("graph.cycle", `prerequisite cycle: ${cycle.join(" -> ")}`, cycle[0]);
         }
       } else if (colour.get(successor) === WHITE) {
-        visit(successor, path);
+        visit2(successor, path);
       }
     }
     path.pop();
     colour.set(node, BLACK);
   };
-  for (const node of graph.keys()) if (colour.get(node) === WHITE) visit(node, []);
+  for (const node of graph.keys()) if (colour.get(node) === WHITE) visit2(node, []);
 };
 var checkPresentationPlans = (b, issues) => {
   const outcomes = outcomeById(b);
@@ -31136,7 +31312,9 @@ var RUNNABLE_SYNCS = /* @__PURE__ */ new Set([
   "canvas|grades|target",
   "canvas|assignment|target",
   "telegram|announcement|target",
-  "github|repo|target"
+  "github|repo|target",
+  // Run by `ainar files push`, which reads the connection off this entry.
+  "storage|private-files|target"
 ]);
 var checkSyncs = (b, issues) => {
   for (const run of b.versions) {

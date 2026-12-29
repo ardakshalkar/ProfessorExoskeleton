@@ -320,7 +320,8 @@
         "telegram",
         "github",
         "moodle",
-        "file"
+        "file",
+        "storage"
       ],
       "title": "SyncService",
       "type": "string"
@@ -334,7 +335,8 @@
         "assignment",
         "announcement",
         "repo",
-        "page"
+        "page",
+        "private-files"
       ],
       "title": "SyncStream",
       "type": "string"

@@ -45,12 +45,13 @@ import {
   runById,
   enrolledIn,
   assessmentsOf,
+  type CourseBundle,
 } from "../src/bundle.ts";
 import { blueprintPayload } from "../src/blueprint.ts";
 import { gradebookPayload } from "../src/gradebook.ts";
 import { calibrationPayload, pendingPayload, rubricPayload } from "../src/grading.ts";
 import { inboxPayload } from "../src/inbox.ts";
-import { type CourseBundle, COLLECTIONS, discoverCourses, loadCourse } from "../src/loader.ts";
+import { COLLECTIONS, discoverCourses, loadCourse } from "../src/loader.ts";
 import { dashboardPayload, rollUpCapabilities, studentRecord } from "../src/progress.ts";
 import { extractEvidence } from "../src/evidence.ts";
 import { bundleStats, exportBundle } from "../src/export.ts";
