@@ -93,3 +93,99 @@ test("a hand-authored file keeps its comments and its list indentation", () => {
   assert.match(after, /^ {2}- LO-01$/m, "the list stays at its key's column");
   assert.equal(changedLines(original, after), 1, after);
 });
+
+// A hand-written record with lines the library would fold differently: 104
+// characters, and a block scalar folded at 60. Re-emitting the whole document
+// rewraps both, so any edit that does is visible below as extra lines.
+const handWritten = [
+  "assessments:",
+  "  # the first quiz",
+  "  - assessment_id: ASSESSMENT-QUIZ-01",
+  "    title: Quiz 1",
+  "    description: Week 1 material (tokens, tokenization, next-token prediction, sampling, cost) and more",
+  "    notes: >-",
+  "      folded by hand at sixty columns, which is narrower than",
+  "      the library would fold it",
+  "    extensions:",
+  "      lms:",
+  "        canvas_id: 101 # pointer",
+  "        target: TODO",
+  "      history:",
+  "        - at: 2026-10-01",
+  "          action: change",
+  "    outcomes: [LO-01, LO-02]",
+  "",
+].join("\n");
+
+const lineDiff = (before: string, after: string) => {
+  const a = before.split(/\r?\n/);
+  const b = after.split(/\r?\n/);
+  return {
+    removed: a.filter((line) => !b.includes(line)),
+    added: b.filter((line) => !a.includes(line)),
+  };
+};
+
+test("a nested set changes only the lines of that key's value", () => {
+  const { root, path } = course(handWritten);
+  edit(root, (node) => node.setIn(["extensions", "lms", "canvas_id"], 202));
+  const after = readFileSync(path, "utf-8");
+  assert.deepEqual(lineDiff(handWritten, after), {
+    removed: ["        canvas_id: 101 # pointer"],
+    added: ["        canvas_id: 202 # pointer"],
+  });
+});
+
+test("a new nested key is added after its siblings and nothing else moves", () => {
+  const { root, path } = course(handWritten);
+  edit(root, (node) => node.setIn(["extensions", "lms", "sections"], [{ id: 11 }, { id: 12 }]));
+  const after = readFileSync(path, "utf-8");
+  assert.deepEqual(lineDiff(handWritten, after), {
+    removed: [],
+    added: ["        sections:", "          - id: 11", "          - id: 12"],
+  });
+  assert.ok(after.indexOf("sections:") > after.indexOf("target: TODO"), after);
+  assert.ok(after.indexOf("sections:") < after.indexOf("history:"), after);
+});
+
+test("a nested delete removes only that key's lines", () => {
+  const { root, path } = course(handWritten);
+  edit(root, (node) => node.deleteIn(["extensions", "lms", "target"]));
+  const after = readFileSync(path, "utf-8");
+  assert.equal(after, handWritten.replace("        target: TODO\n", ""));
+});
+
+test("an appended list item is the lines of that item", () => {
+  const { root, path } = course(handWritten);
+  edit(root, (node) =>
+    node.getIn(["extensions", "history"]).add({ at: "2026-10-16", action: "lock" }),
+  );
+  const after = readFileSync(path, "utf-8");
+  assert.deepEqual(lineDiff(handWritten, after), {
+    removed: [],
+    added: ["        - at: 2026-10-16", "          action: lock"],
+  });
+});
+
+test("a set on the key that opens a list item keeps its dash", () => {
+  const { root, path } = course(handWritten);
+  edit(root, (node) => node.setIn(["extensions", "history", 0, "at"], "2026-10-02"));
+  const after = readFileSync(path, "utf-8");
+  assert.equal(after, handWritten.replace("- at: 2026-10-01", "- at: 2026-10-02"));
+});
+
+test("Windows line endings come back as they went in", () => {
+  const crlf = handWritten.replace(/\n/g, "\r\n");
+  const { root, path } = course(crlf);
+  edit(root, (node) => node.setIn(["extensions", "lms", "target"], "canvas"));
+  const after = readFileSync(path, "utf-8");
+  assert.equal(after, crlf.replace("target: TODO", "target: canvas"));
+});
+
+test("an edit through a flow collection still lands, by rendering the whole file", () => {
+  const { root, path } = course(handWritten);
+  edit(root, (node) => node.setIn(["outcomes", 2], "LO-03"));
+  const after = readFileSync(path, "utf-8");
+  assert.match(after, /outcomes: \[LO-01, LO-02, LO-03\]/);
+  assert.match(after, /# the first quiz/);
+});

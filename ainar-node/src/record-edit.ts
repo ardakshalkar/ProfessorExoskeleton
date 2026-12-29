@@ -30,7 +30,18 @@
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { parseDocument } from "yaml";
+import { isDeepStrictEqual } from "node:util";
+import {
+  Document,
+  YAMLMap,
+  YAMLSeq,
+  isMap,
+  isNode,
+  isScalar,
+  isSeq,
+  parseDocument,
+  visit,
+} from "yaml";
 import { AGENT_WRITABLE } from "./approval.ts";
 // A cycle — records-write imports this file — that is safe because neither
 // side uses the other at load time, only inside functions.
@@ -196,8 +207,9 @@ export const editRecords = (options: {
     // collections at all: the hand-authored files are the only ones with an
     // opinion here.
     //
-    // Line wrapping is left at the default, which is the lesser of two evils
-    // and the reason `setRecordFields` exists below. See its header.
+    // Line wrapping is left at the default. It only reaches the lines
+    // `spliceEdits` below renders, and the whole file only when the splice
+    // cannot be proved — see its header.
     const padded = / \S/.test(original.match(/\[\s?\S/)?.[0] ?? "");
     // A file the record writer produced — it opens with its header — is
     // written again by the same emitter, `yaml-out.ts`, which reproduces every
@@ -218,7 +230,16 @@ export const editRecords = (options: {
       rendered = HEADER + dump(document.toJS(), (path_: string[]) => floats.has(path_.join(".")));
     } else {
       const indentSeq = !/^( *)[^\s#-][^\n]*:[ \t]*\n\1- /m.test(normalised);
-      rendered = document.toString({ flowCollectionPadding: padded, indentSeq });
+      const style = { flowCollectionPadding: padded, indentSeq };
+      const whole = document.toString(style);
+      rendered = spliceEdits(normalised, document, style, whole) ?? whole;
+    }
+    // Whichever way it was rendered, it is read back before it is written.
+    const reread = parseDocument(rendered);
+    if (reread.errors?.length || !isDeepStrictEqual(reread.toJS(), document.toJS())) {
+      throw new Error(
+        `the edit to ${path} did not read back as the values it set. Nothing was written.`,
+      );
     }
     const text = /\r\n/.test(original) ? rendered.replace(/\r?\n/g, "\r\n") : rendered;
     writeFileSync(path, text, "utf-8");
@@ -227,6 +248,247 @@ export const editRecords = (options: {
   }
 
   return { written, count };
+};
+
+// --------------------------------------------------------------------------
+// Re-emitting only what an edit changed
+// --------------------------------------------------------------------------
+
+/**
+ * The edited document as the original text with only the changed values
+ * re-rendered, or `null` when that cannot be proved.
+ *
+ * `document.toString()` re-emits every line, and no width reproduces a hand-
+ * written file: setting `extensions.lms.canvas_sections` on the real course's
+ * `version.yaml` re-folded forty-two lines of grading history nobody touched.
+ * So the original is parsed a second time, the two trees are walked side by
+ * side, and only where they differ is anything rendered:
+ *
+ * * a key whose value changed has its lines — from the key to the end of its
+ *   value — replaced by that one key rendered on its own, at its column;
+ * * a key that went away loses those lines, and the comment directly above it,
+ *   which is where the document API keeps that comment too;
+ * * a key that is new is rendered after the map's last key;
+ * * in a list, the items both versions share at the start and at the end stay,
+ *   and the ones between are rendered in their place — an appended history
+ *   entry is the lines of that entry.
+ *
+ * Two maps, or one changed list item that is a map, are walked into rather
+ * than rendered, so a nested set reaches down to the line it sets.
+ *
+ * Anything this does not model — a flow collection on the way down, an alias,
+ * keys that changed order, a deletion that would empty a map — gives up, and
+ * the caller renders the whole document as before. And the result is proved
+ * before it is returned: it must parse, read back as exactly the edited
+ * document's values, and hold the same comment lines the whole-document
+ * rendering (`whole`) holds. A splice that fails any of those is `null`.
+ */
+const spliceEdits = (
+  text: string,
+  edited: Document,
+  style: { flowCollectionPadding: boolean; indentSeq: boolean },
+  whole: string,
+): string | null => {
+  const pristine = parseDocument(text);
+  if (pristine.errors?.length) return null;
+  let aliased = false;
+  for (const doc of [pristine, edited]) {
+    visit(doc, {
+      Alias() {
+        aliased = true;
+        return visit.BREAK;
+      },
+    });
+  }
+  if (aliased) return null;
+
+  const lines = text.split("\n");
+  const starts: number[] = [];
+  let offset = 0;
+  for (const line of lines) {
+    starts.push(offset);
+    offset += line.length + 1;
+  }
+  const lineOf = (at: number): number => {
+    let low = 0;
+    let high = starts.length - 1;
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if (starts[mid]! <= at) low = mid;
+      else high = mid - 1;
+    }
+    return low;
+  };
+  /** The line after the one an end offset closes. */
+  const after = (end: number): number => lineOf(Math.max(0, end - 1)) + 1;
+  const columnOf = (at: number): number => at - starts[lineOf(at)]!;
+
+  const splices: { from: number; to: number; lines: string[] }[] = [];
+  const js = (node: unknown, doc: Document): unknown =>
+    isNode(node) ? node.toJS(doc) : node;
+  const block = (node: unknown): node is YAMLMap | YAMLSeq =>
+    (isMap(node) || isSeq(node)) && !node.flow && node.items.length > 0;
+
+  /** Comments directly before a node stay where they were, so they are not rendered again. */
+  const strip = (node: unknown) => {
+    if (!isNode(node)) return;
+    node.commentBefore = undefined;
+    node.spaceBefore = false;
+    if (isMap(node) && node.items[0]) strip(node.items[0].key);
+  };
+  const render = (contents: YAMLMap | YAMLSeq, column: number): string[] => {
+    const doc = new Document(null);
+    doc.contents = contents;
+    // The width the whole-document rendering would have folded at, here.
+    const out = doc.toString({ ...style, lineWidth: Math.max(40, 80 - column) });
+    return out
+      .replace(/\n$/, "")
+      .split("\n")
+      .map((line) => (line === "" ? line : " ".repeat(column) + line));
+  };
+  const renderPairs = (pairs: any[], column: number): string[] => {
+    const map = new YAMLMap(edited.schema);
+    for (const pair of pairs) {
+      const clone = pair.clone();
+      strip(clone.key);
+      // A collection's trailing comment sits after the lines being replaced.
+      if (isMap(clone.value) || isSeq(clone.value)) clone.value.comment = undefined;
+      map.items.push(clone);
+    }
+    return render(map, column);
+  };
+
+  const keyOf = (pair: any): string => String(isScalar(pair.key) ? pair.key.value : pair.key);
+  /** The lines a pair occupies, from its key to the end of its value. */
+  const pairLines = (pair: any): [number, number] => {
+    const end = Math.max(pair.key.range[1], isNode(pair.value) ? (pair.value.range?.[1] ?? 0) : 0);
+    return [lineOf(pair.key.range[0]), after(end)];
+  };
+
+  const diffValue = (p: unknown, e: unknown): boolean => {
+    if (isMap(p) && isMap(e) && block(p) && block(e)) return diffMap(p, e);
+    if (isSeq(p) && isSeq(e) && block(p) && block(e)) return diffSeq(p, e);
+    return false;
+  };
+
+  const diffMap = (p: YAMLMap, e: YAMLMap): boolean => {
+    if (!p.items.every((pair: any) => isNode(pair.key) && pair.key.range)) return false;
+    const pKeys = p.items.map(keyOf);
+    const eKeys = e.items.map(keyOf);
+    if (new Set(pKeys).size !== pKeys.length || new Set(eKeys).size !== eKeys.length) return false;
+    // Kept keys keep their order, and new keys come after all of them.
+    const kept = eKeys.filter((key) => pKeys.includes(key));
+    if (kept.join("\0") !== pKeys.filter((key) => eKeys.includes(key)).join("\0")) return false;
+    const added = eKeys.findIndex((key) => !pKeys.includes(key));
+    if (added !== -1 && eKeys.slice(added).some((key) => pKeys.includes(key))) return false;
+    if (!kept.length) return false;
+
+    const firstKey = (p.items[0] as any).key;
+    const column = columnOf(firstKey.range[0]);
+    for (const pair of p.items as any[]) {
+      if (columnOf(pair.key.range[0]) !== column) return false;
+      const [from, to] = pairLines(pair);
+      const prefix = lines[from]!.slice(0, column);
+      const twin = (e.items as any[]).find((other) => keyOf(other) === keyOf(pair));
+      if (!twin) {
+        // The `- ` of a list item cannot go with its first key.
+        if (prefix.trim()) return false;
+        let start = from;
+        if (pair.key.commentBefore) {
+          while (start > 0 && new RegExp(`^ {${column}}#`).test(lines[start - 1]!)) start -= 1;
+        }
+        splices.push({ from: start, to, lines: [] });
+        continue;
+      }
+      if (isDeepStrictEqual(js(pair.value, pristine), js(twin.value, edited))) continue;
+      if (diffValue(pair.value, twin.value)) continue;
+      const rendered = renderPairs([twin], column);
+      rendered[0] = prefix + rendered[0]!.slice(column);
+      splices.push({ from, to, lines: rendered });
+    }
+    if (added !== -1) {
+      const at = pairLines(p.items[p.items.length - 1])[1];
+      splices.push({ from: at, to: at, lines: renderPairs(e.items.slice(added), column) });
+    }
+    return true;
+  };
+
+  const diffSeq = (p: YAMLSeq, e: YAMLSeq): boolean => {
+    // Every item on its own `- ` line, all at one column.
+    let column = -1;
+    for (const item of p.items as any[]) {
+      if (!isNode(item) || !item.range) return false;
+      const prefix = lines[lineOf(item.range[0])]!.slice(0, columnOf(item.range[0]));
+      if (!/^ *- +$/.test(prefix)) return false;
+      if (column === -1) column = prefix.indexOf("-");
+      else if (prefix.indexOf("-") !== column) return false;
+    }
+    const same = (a: unknown, b: unknown) => isDeepStrictEqual(js(a, pristine), js(b, edited));
+    let head = 0;
+    while (head < p.items.length && head < e.items.length && same(p.items[head], e.items[head])) {
+      head += 1;
+    }
+    let tail = 0;
+    while (
+      tail < p.items.length - head &&
+      tail < e.items.length - head &&
+      same(p.items[p.items.length - 1 - tail], e.items[e.items.length - 1 - tail])
+    ) {
+      tail += 1;
+    }
+    const was = p.items.slice(head, p.items.length - tail) as any[];
+    const now = e.items.slice(head, e.items.length - tail);
+    if (!was.length && !now.length) return true;
+    if (was.length === 1 && now.length === 1 && diffValue(was[0], now[0])) return true;
+
+    let from: number;
+    let to: number;
+    if (was.length) {
+      from = lineOf(was[0].range[0]);
+      to = after(was[was.length - 1].range[1]);
+    } else if (head > 0) {
+      from = to = after((p.items[head - 1] as any).range[1]);
+    } else {
+      from = to = lineOf((p.items[0] as any).range[0]);
+    }
+    let rendered: string[] = [];
+    if (now.length) {
+      const seq = new YAMLSeq(edited.schema);
+      seq.items = now.map((item) => (isNode(item) ? item.clone() : item));
+      strip(seq.items[0]);
+      rendered = render(seq, column);
+    }
+    splices.push({ from, to, lines: rendered });
+    return true;
+  };
+
+  if (!diffValue(pristine.contents, edited.contents)) return null;
+
+  // In order of position; at one position, in the order they were found,
+  // which puts a nested map's new key before its parent's.
+  const ordered = splices
+    .map((splice, index) => ({ ...splice, index }))
+    .sort((a, b) => a.from - b.from || a.index - b.index);
+  const out: string[] = [];
+  let cursor = 0;
+  for (const splice of ordered) {
+    if (splice.from < cursor) return null;
+    out.push(...lines.slice(cursor, splice.from), ...splice.lines);
+    cursor = splice.to;
+  }
+  out.push(...lines.slice(cursor));
+  const result = out.join("\n");
+
+  const reread = parseDocument(result);
+  if (reread.errors?.length || !isDeepStrictEqual(reread.toJS(), edited.toJS())) return null;
+  const comments = (source: string) =>
+    source
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line.startsWith("#"))
+      .sort();
+  if (!isDeepStrictEqual(comments(result), comments(whole))) return null;
+  return result;
 };
 
 // --------------------------------------------------------------------------
@@ -244,7 +506,9 @@ export const editRecords = (options: {
  * re-wraps the long ones, `lineWidth: 0` joins the folded ones, and 88 — the
  * width `yaml-out.ts` emits at — does both somewhere. The first time this was
  * used to stamp two checksums, it rewrote twenty-four lines nobody had asked
- * it to touch.
+ * it to touch. (`editRecords` now splices only what changed — `spliceEdits` —
+ * and re-emits the whole document only when it cannot prove the splice, which
+ * is the case this text edit still never reaches.)
  *
  * Setting a scalar needs none of that. The line is found, the line is
  * replaced, and every other byte of the file is the byte it was — including
