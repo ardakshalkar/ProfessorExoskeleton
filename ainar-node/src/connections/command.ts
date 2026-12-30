@@ -394,7 +394,7 @@ export const runConnections = async (
     case "add": {
       if (!args.name) {
         sink.out(
-          "usage: connections add NAME --type canvas|sheets|moodle|telegram|github|transcription [--base-url URL]",
+          "usage: connections add NAME --type canvas|sheets|moodle|telegram|github|transcription|live|student-pages [--base-url URL]",
         );
         return 1;
       }

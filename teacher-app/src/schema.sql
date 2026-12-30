@@ -1,6 +1,6 @@
 -- The teachers' app (E48): its own schema, in its own database.
 --
--- Three ways in, and no fourth:
+-- Four ways in, and no fifth:
 --
 --   * `ainar_app`, the role every teacher's transaction runs as (store.ts,
 --     `asTeacher`). It owns nothing, so row-level security holds for it, and it
@@ -8,6 +8,8 @@
 --   * `ainar_student`, for one student in one class (`asStudent`). It sees the
 --     title and the deadlines of that class, once let in, and its own words to
 --     the assistant. No teacher's transaction can read those words.
+--   * `ainar_page`, for one signed-in address on the students' site (`asReader`):
+--     that student's own rows of the courses a harness sent, read only.
 --   * the owner, for the few things that come before a person is known or that
 --     they may not do to themself: accounts, joining, the allowance.
 --
@@ -21,6 +23,9 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ainar_app') THEN
     CREATE ROLE ainar_app NOLOGIN;
   END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ainar_page') THEN
+    CREATE ROLE ainar_page NOLOGIN;
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ainar_student') THEN
     CREATE ROLE ainar_student NOLOGIN;
   END IF;
@@ -29,6 +34,9 @@ BEGIN
   -- From 16 on, who creates a role is its member without being able to SET it.
   IF NOT pg_has_role(current_user, 'ainar_app', may) THEN
     EXECUTE format('GRANT ainar_app TO %I', current_user);
+  END IF;
+  IF NOT pg_has_role(current_user, 'ainar_page', may) THEN
+    EXECUTE format('GRANT ainar_page TO %I', current_user);
   END IF;
   IF NOT pg_has_role(current_user, 'ainar_student', may) THEN
     EXECUTE format('GRANT ainar_student TO %I', current_user);
@@ -277,6 +285,108 @@ CREATE TABLE IF NOT EXISTS app.settings (
     value          TEXT NOT NULL
 );
 
+-- ------------------------------------------------- a student's own page (MYC-4)
+--
+-- Apart from the classes above: a course here comes from the professor's
+-- harness, which sends who may sign in. No name: a pseudonym and an address.
+CREATE TABLE IF NOT EXISTS app.courses (
+    run_id         TEXT PRIMARY KEY,
+    title          TEXT NOT NULL
+);
+-- A professor's harness that may send courses here, by its key (MYC-5).
+CREATE TABLE IF NOT EXISTS app.harnesses (
+    id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    name           TEXT NOT NULL UNIQUE,
+    key_hash       TEXT NOT NULL UNIQUE
+);
+-- Whose course it is; NULL for one put in from a file. Only its own harness replaces it.
+ALTER TABLE app.courses ADD COLUMN IF NOT EXISTS harness_id UUID REFERENCES app.harnesses(id) ON DELETE CASCADE;
+ALTER TABLE app.courses ADD COLUMN IF NOT EXISTS sent_at TIMESTAMPTZ;
+CREATE TABLE IF NOT EXISTS app.course_people (
+    run_id         TEXT NOT NULL REFERENCES app.courses(run_id) ON DELETE CASCADE,
+    student_id     TEXT NOT NULL,
+    -- Lower case, as `addressOf` writes it.
+    email          TEXT NOT NULL,
+    PRIMARY KEY (run_id, student_id),
+    UNIQUE (run_id, email)
+);
+-- What the student is shown (`MyCourse` in the core), and the sender's own mark
+-- for telling a changed one.
+ALTER TABLE app.course_people ADD COLUMN IF NOT EXISTS snapshot JSONB;
+ALTER TABLE app.course_people ADD COLUMN IF NOT EXISTS digest TEXT;
+CREATE INDEX IF NOT EXISTS course_people_email ON app.course_people (email);
+
+-- A code sent, by the browser that asked: another browser asking for the same
+-- address neither ends this one nor can use it.
+CREATE TABLE IF NOT EXISTS app.sign_in_codes (
+    browser_hash   TEXT PRIMARY KEY,
+    email          TEXT NOT NULL,
+    code_hash      TEXT NOT NULL,
+    until          TIMESTAMPTZ NOT NULL,
+    tries          INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS app.sessions (
+    token_hash     TEXT PRIMARY KEY,
+    email          TEXT NOT NULL,
+    until          TIMESTAMPTZ NOT NULL
+);
+-- Opened from a messenger, by which account of it; NULL for a browser.
+ALTER TABLE app.sessions ADD COLUMN IF NOT EXISTS via TEXT;
+-- Which messenger account opens whose page. Without an address it is only being
+-- asked for one, until `asking_until`; `browser` is that code's own secret.
+CREATE TABLE IF NOT EXISTS app.page_links (
+    channel        TEXT NOT NULL,
+    person         TEXT NOT NULL,
+    email          TEXT,
+    asking_until   TIMESTAMPTZ,
+    browser        TEXT,
+    PRIMARY KEY (channel, person),
+    UNIQUE (channel, email)
+);
+
+-- The assistant on the students' pages (page-assistant.ts): how many questions a
+-- day each student may ask it, NULL while the professor has it off.
+ALTER TABLE app.courses ADD COLUMN IF NOT EXISTS daily_questions INTEGER CHECK (daily_questions BETWEEN 1 AND 50);
+-- By address and not by course_people: a send writes that table anew.
+CREATE TABLE IF NOT EXISTS app.page_turns (
+    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    run_id         TEXT NOT NULL REFERENCES app.courses(run_id) ON DELETE CASCADE,
+    email          TEXT NOT NULL,
+    asked          TEXT NOT NULL,
+    answered       TEXT,
+    state          TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'done', 'failed')),
+    at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS page_turns_whose ON app.page_turns (run_id, email, id);
+CREATE TABLE IF NOT EXISTS app.page_checks (
+    id             UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    run_id         TEXT NOT NULL REFERENCES app.courses(run_id) ON DELETE CASCADE,
+    email          TEXT NOT NULL,
+    topic          TEXT NOT NULL,
+    week           INTEGER NOT NULL,
+    sure           INTEGER NOT NULL,
+    questions      JSONB,
+    answers        JSONB,
+    score          INTEGER,
+    state          TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'ready', 'done', 'failed')),
+    at             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS page_checks_whose ON app.page_checks (run_id, email, at);
+CREATE TABLE IF NOT EXISTS app.page_use (
+    run_id         TEXT NOT NULL REFERENCES app.courses(run_id) ON DELETE CASCADE,
+    email          TEXT NOT NULL,
+    day            DATE NOT NULL,
+    used           INTEGER NOT NULL,
+    PRIMARY KEY (run_id, email, day)
+);
+-- Not tied to the course's row: taken down and sent again, a course has spent what it spent.
+CREATE TABLE IF NOT EXISTS app.page_spend (
+    run_id         TEXT NOT NULL,
+    month          TEXT NOT NULL,
+    tokens         BIGINT NOT NULL,
+    PRIMARY KEY (run_id, month)
+);
+
 GRANT USAGE ON SCHEMA app TO ainar_app;
 GRANT SELECT, INSERT, UPDATE, DELETE
     ON app.classes, app.students, app.deadlines, app.cards, app.told, app.turns, app.batches, app.deliveries TO ainar_app;
@@ -312,6 +422,16 @@ BEGIN
   ALTER TABLE app.mails ENABLE ROW LEVEL SECURITY;
   ALTER TABLE app.day_use ENABLE ROW LEVEL SECURITY;
   ALTER TABLE app.student_turns ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE app.harnesses ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE app.courses ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE app.course_people ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE app.sign_in_codes ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE app.sessions ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE app.page_links ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE app.page_turns ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE app.page_checks ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE app.page_use ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE app.page_spend ENABLE ROW LEVEL SECURITY;
 END $$;
 
 -- One student. The class policies look through app.members, which shows this
@@ -325,6 +445,20 @@ DROP POLICY IF EXISTS own_class ON app.deadlines;
 CREATE POLICY own_class ON app.deadlines FOR SELECT TO ainar_student USING (class_id IN (SELECT class_id FROM app.members));
 DROP POLICY IF EXISTS own_words ON app.student_turns;
 CREATE POLICY own_words ON app.student_turns TO ainar_student USING (member_id IN (SELECT id FROM app.members));
+
+-- One signed-in address on the students' site (`asReader`): its own courses and
+-- its own snapshot in each. A query that forgets its WHERE shows no one else's.
+GRANT USAGE ON SCHEMA app TO ainar_page;
+GRANT SELECT ON app.courses, app.course_people, app.page_turns, app.page_checks TO ainar_page;
+DROP POLICY IF EXISTS own_page ON app.page_turns;
+CREATE POLICY own_page ON app.page_turns FOR SELECT TO ainar_page USING (email = NULLIF(current_setting('ainar.email', true), ''));
+DROP POLICY IF EXISTS own_page ON app.page_checks;
+CREATE POLICY own_page ON app.page_checks FOR SELECT TO ainar_page USING (email = NULLIF(current_setting('ainar.email', true), ''));
+DROP POLICY IF EXISTS own_page ON app.course_people;
+CREATE POLICY own_page ON app.course_people FOR SELECT TO ainar_page
+    USING (email = NULLIF(current_setting('ainar.email', true), ''));
+DROP POLICY IF EXISTS own_page ON app.courses;
+CREATE POLICY own_page ON app.courses FOR SELECT TO ainar_page USING (run_id IN (SELECT run_id FROM app.course_people));
 
 ALTER TABLE app.teachers ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS own_rows ON app.teachers;

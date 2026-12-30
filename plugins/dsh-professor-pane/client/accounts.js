@@ -348,13 +348,40 @@ export function Accounts(props) {
     ),
   );
 
+  // ---- The students' site (MYC-5) ----------------------------------------
+  const sites = ofType("student-pages");
+  const sitesRow = h(
+    AccountRow,
+    {
+      service: "file",
+      mark: "St",
+      name: "Students' own pages",
+      key: "student-pages",
+      connected: sites.some((entry) => configured(entry.tokenEnv) || entry.tokenInEnv),
+      status: sites.length
+        ? sites.map((entry) => bareHost(entry.baseUrl) + (configured(entry.tokenEnv) || entry.tokenInEnv ? "" : " · no key")).join("; ")
+        : "not set up · students cannot see their own marks and deadlines",
+      action: sites.length ? "Change" : "How to connect",
+      open: open === "student-pages",
+      onToggle: () => toggle("student-pages"),
+      error: errors["student-pages"],
+    },
+    sites.map((entry) => h("div", { key: entry.name }, secret("student-pages", entry.tokenEnv))),
+    h(
+      "p",
+      { className: "pp-as" },
+      "The site students sign in to. Add it with ainar connections add student-pages --type student-pages --base-url https://…, " +
+        "then paste the key its server printed (teacher-app harness NAME). Nothing is sent until you press Send in Publish.",
+    ),
+  );
+
   // ---- everything else the registry names -------------------------------
   const covered = new Set(
     [
       canvas.tokenEnv,
       google.tokenEnv,
       github.tokenEnv,
-      ...connections.filter((entry) => ["telegram", "moodle", "transcription", "live"].includes(entry.type)).map((entry) => entry.tokenEnv),
+      ...connections.filter((entry) => ["telegram", "moodle", "transcription", "live", "student-pages"].includes(entry.type)).map((entry) => entry.tokenEnv),
     ].filter(Boolean),
   );
   const others = Object.keys(refs)
@@ -380,7 +407,7 @@ export function Accounts(props) {
     // Connected first, in their own order; then the rest, under a label, so
     // the services this computer actually uses are the top of the list.
     (() => {
-      const all = [canvasRow, googleRow, githubRow, telegramRow, moodleRow, transcriptionRow, liveRow];
+      const all = [canvasRow, googleRow, githubRow, telegramRow, moodleRow, transcriptionRow, liveRow, sitesRow];
       const on = all.filter((row) => row.props.connected);
       const off = all.filter((row) => !row.props.connected);
       return h(

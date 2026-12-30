@@ -25412,6 +25412,7 @@ var EvaluationId = id("EVAL-[A-Z0-9][A-Z0-9-]*");
 var EvidenceId = id("EVID-[A-Z0-9][A-Z0-9-]*");
 var SignalId = id("SIGNAL-[A-Z0-9][A-Z0-9-]*");
 var InterventionId = id("INT-[A-Z0-9][A-Z0-9-]*");
+var FeedbackId = id("FEEDBACK-[A-Z0-9][A-Z0-9-]*");
 var IntegrityCaseId = id("INTEGRITY-[A-Z0-9][A-Z0-9-]*");
 var ActionId = id("ACTION-[A-Z0-9][A-Z0-9-]*");
 var EventId = id("EVENT-[A-Z0-9][A-Z0-9-]*");
@@ -26350,6 +26351,27 @@ var Intervention = entity({
   effectiveness_note: external_exports.string().nullish(),
   provenance: Provenance.nullish()
 });
+var FeedbackPoint = entity({
+  criterion_id: CriterionId,
+  /** The decision it rests on; absent when the mark came from scored items. */
+  evaluation_id: EvaluationId.nullish(),
+  /** The mark as it was when this was written, so a later change shows. */
+  score: external_exports.number().min(0),
+  /** Where in the student's work: `p.1, question 1`. */
+  location: external_exports.string().nullish(),
+  text: external_exports.string().min(1)
+});
+var StudentFeedback = entity({
+  feedback_id: FeedbackId,
+  approval: Approval.optional(),
+  student_id: StudentId,
+  course_version_id: CourseVersionId,
+  assessment_id: AssessmentId,
+  submission_id: SubmissionId,
+  points: external_exports.array(FeedbackPoint).min(1),
+  next_step: external_exports.string().min(1),
+  provenance: Provenance.nullish()
+});
 
 // src/collections.ts
 var ASSESSMENT_FILE = "assessments/*/assessment.yaml";
@@ -26383,6 +26405,7 @@ var COLLECTION_SPECS = {
   capability_states: spec(StudentCapabilityState, records("capability-states"), null, "student_capability_state", true),
   signals: spec(StudentSignal, records("signals"), "signal_id", "student_signal", true),
   interventions: spec(Intervention, records("interventions"), "intervention_id", "intervention", true),
+  feedback: spec(StudentFeedback, records("feedback"), "feedback_id", "student_feedback", true),
   // The professor's alone: an agent never opens or decides one (model/assessment.ts).
   integrity_cases: spec(IntegrityCase, records("integrity"), "case_id", "integrity_case"),
   events: spec(CourseEvent, records("events"), "event_id", "course_event", true),
@@ -27458,6 +27481,7 @@ var RECORD_FILES = {
   capability_states: "records/capability-states.yaml",
   signals: "records/signals.yaml",
   interventions: "records/interventions.yaml",
+  feedback: "records/feedback.yaml",
   integrity_cases: "records/integrity.yaml",
   events: "records/events.yaml",
   action_items: "records/action-items.yaml"
@@ -27880,13 +27904,13 @@ var spliceEdits = (text2, edited, style, whole) => {
       if (column === -1) column = prefix.indexOf("-");
       else if (prefix.indexOf("-") !== column) return false;
     }
-    const same = (a, b) => isDeepStrictEqual(js(a, pristine), js(b, edited));
+    const same2 = (a, b) => isDeepStrictEqual(js(a, pristine), js(b, edited));
     let head = 0;
-    while (head < p.items.length && head < e.items.length && same(p.items[head], e.items[head])) {
+    while (head < p.items.length && head < e.items.length && same2(p.items[head], e.items[head])) {
       head += 1;
     }
     let tail = 0;
-    while (tail < p.items.length - head && tail < e.items.length - head && same(p.items[p.items.length - 1 - tail], e.items[e.items.length - 1 - tail])) {
+    while (tail < p.items.length - head && tail < e.items.length - head && same2(p.items[p.items.length - 1 - tail], e.items[e.items.length - 1 - tail])) {
       tail += 1;
     }
     const was = p.items.slice(head, p.items.length - tail);
@@ -28603,7 +28627,7 @@ var gradebookPayload = (b, courseVersionId, options = {}) => {
   const { assessmentId = null, allowPartial = false } = options;
   const groups = (options.groups ?? []).map((group) => group.trim()).filter(Boolean);
   const run = runById(b).get(courseVersionId);
-  const rowsByAssessment = gradeRows(b, courseVersionId, { assessmentId, allowPartial, groups });
+  const rowsByAssessment = gradeRows(b, courseVersionId, { assessmentId, allowPartial, groups, now: options.now });
   const assessments = new Map(assessmentsOf(b, courseVersionId).map((a) => [a.assessment_id, a]));
   const payloadAssessments = [...rowsByAssessment.entries()].map(([aid, rows]) => {
     const assessment = assessments.get(aid);
@@ -29977,6 +30001,21 @@ Course version \`${versionId}\`, run \`${courseVersionId}\`. Every row must be c
 // src/validate.ts
 import { statSync as statSync3 } from "node:fs";
 import { join as join7 } from "node:path";
+
+// src/feedback.ts
+var TOLERANCE2 = 0.01;
+var same = (a, b) => Math.abs(a - b) < TOLERANCE2;
+var feedbackOf = (b) => b.feedback ?? [];
+var pointStands = (point, evaluations) => {
+  if (!point.evaluation_id) return true;
+  const evaluation = evaluations.get(point.evaluation_id);
+  return Boolean(
+    evaluation && isApproved("evaluations", evaluation) && same(Number(evaluation.professor_decision?.score), Number(point.score))
+  );
+};
+var stalePoints = (record2, evaluations) => (record2.points ?? []).filter((point) => !pointStands(point, evaluations));
+
+// src/validate.ts
 var isFile = (root2, key2) => {
   try {
     return statSync3(join7(root2, key2)).isFile();
@@ -30083,6 +30122,9 @@ var IMPLEMENTED = [
 var TOTAL_CODES = 94;
 var ADDED = [
   "approval.unmarked",
+  "feedback.someone_elses_paper",
+  "feedback.stale",
+  "feedback.wrong_evaluation",
   "grading.component_sum",
   "grading.curve_caps",
   "grading.curve_exclude_unknown",
@@ -30752,6 +30794,7 @@ var checkStudentIdentifiers = (b, issues) => {
     ...b.evidence.map((e) => [e.student_id, e.evidence_id]),
     ...b.signals.filter((s) => s.student_id).map((s) => [s.student_id, s.signal_id]),
     ...b.interventions.filter((i) => i.student_id).map((i) => [i.student_id, i.intervention_id]),
+    ...feedbackOf(b).map((f2) => [f2.student_id, f2.feedback_id]),
     ...b.concept_states.map(
       (c) => [c.student_id, `${c.student_id}/${c.concept_id}`]
     )
@@ -32048,6 +32091,39 @@ var checkRuntime = (b, issues) => {
       );
     }
   }
+  const evaluations = index2(b.evaluations, "evaluation_id");
+  for (const feedback of feedbackOf(b)) {
+    const where = feedback.feedback_id;
+    if (!runs.has(feedback.course_version_id)) {
+      issues.error("ref.course_run", `unknown course_version_id ${feedback.course_version_id}`, where);
+    }
+    if (!assessments.has(feedback.assessment_id)) issues.error("ref.assessment", `unknown assessment ${feedback.assessment_id}`, where);
+    const submission = submissions.get(feedback.submission_id);
+    if (!submission) issues.error("ref.submission", `unknown submission ${feedback.submission_id}`, where);
+    else if (submission.student_id !== feedback.student_id || submission.assessment_id !== feedback.assessment_id) {
+      issues.error(
+        "feedback.someone_elses_paper",
+        `${feedback.submission_id} is ${submission.student_id}'s ${submission.assessment_id}, not ${feedback.student_id}'s ${feedback.assessment_id}`,
+        where
+      );
+    }
+    for (const point of feedback.points) {
+      if (!criteria.has(point.criterion_id)) issues.error("ref.criterion", `unknown criterion ${point.criterion_id}`, where);
+      if (!point.evaluation_id) continue;
+      const evaluation = evaluations.get(point.evaluation_id);
+      if (evaluation?.submission_id !== feedback.submission_id || evaluation?.criterion_id !== point.criterion_id) {
+        issues.error("feedback.wrong_evaluation", `${point.evaluation_id} is not the mark of ${feedback.submission_id} on ${point.criterion_id}`, where);
+      }
+    }
+    const changed = stalePoints(feedback, evaluations);
+    if (changed.length) {
+      issues.warn(
+        "feedback.stale",
+        `the mark on ${changed.map((point) => point.criterion_id).join(", ")} changed after this was written \u2014 read it again before it is sent`,
+        where
+      );
+    }
+  }
   for (const integrity of b.integrity_cases ?? []) {
     const where = integrity.case_id;
     if (!runs.has(integrity.course_version_id)) {
@@ -33034,6 +33110,29 @@ var ACTIONS = [
     },
     mcp: [{ tool: "publish_telegram", args: { confirm: true } }],
     trigger: { on: { after: "accepted.changed" }, then: "prepares" }
+  },
+  // MYC-5: marks and addresses leave this machine, so no word from chat.
+  {
+    id: "my_course.send",
+    level: "word",
+    enforced: "press",
+    title: "Send every student's own page to the students' site",
+    cli: { command: ["my-course", "send"], flags: ["--confirm"] }
+  },
+  {
+    id: "my_course.withdraw",
+    level: "word",
+    enforced: "press",
+    title: "Take a course's student pages off the students' site",
+    cli: { command: ["my-course", "withdraw"], flags: ["--confirm"] }
+  },
+  // MYC-8: with it on, a student's marks go to a model provider when they ask.
+  {
+    id: "my_course.assistant",
+    level: "word",
+    enforced: "press",
+    title: "Turn the assistant on the students' own pages on or off",
+    cli: { command: ["my-course", "assistant"], flags: ["--confirm"] }
   },
   {
     id: "homework.publish",

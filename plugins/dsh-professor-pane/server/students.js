@@ -1549,6 +1549,15 @@ export const studentsDocument = (
         (named ? '<code class="pid">' + escapeText(id) + "</code>" : "") +
         // Every concept for this student, in course mode's Concepts grid.
         ' <button type="button" class="chip" data-concepts="' + escapeAttribute(id) + '" title="Every concept, with the evidence for each">Concepts</button>' +
+        // Their own page as they will see it (MYC-2), in the pane's overlay.
+        (!["student", "auditor"].includes(entry.role ?? "student")
+          ? ""
+          : ' <a class="chip" href="' +
+            escapeAttribute(
+              `${origin}${BASE}/my-course?run=` + encodeURIComponent(runId) + "&student=" + encodeURIComponent(id) +
+                "&session=" + encodeURIComponent(sessionId),
+            ) +
+            '" target="_blank" rel="noopener" data-view="As the student sees it" title="Preview this student\'s own page. Nothing is sent">As the student sees it</a>') +
         "</p>" +
         (lms ? '<p class="dim">' + escapeText(lms.note) + "</p>" : "") +
         (standing ? standingBlock(id, standing) : "") +

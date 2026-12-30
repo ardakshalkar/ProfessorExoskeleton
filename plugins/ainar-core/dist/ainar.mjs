@@ -616,8 +616,8 @@ var require_Node = __commonJS({
         };
         const res = toJS.toJS(this, "", ctx);
         if (typeof onAnchor === "function")
-          for (const { count: count2, res: res2 } of ctx.anchors.values())
-            onAnchor(res2, count2);
+          for (const { count: count3, res: res2 } of ctx.anchors.values())
+            onAnchor(res2, count3);
         return typeof reviver === "function" ? applyReviver.applyReviver(reviver, { "": res }, "", res) : res;
       }
     };
@@ -723,13 +723,13 @@ var require_Alias = __commonJS({
         const anchor = anchors2 && source && anchors2.get(source);
         return anchor ? anchor.count * anchor.aliasCount : 0;
       } else if (identity.isCollection(node)) {
-        let count2 = 0;
+        let count3 = 0;
         for (const item of node.items) {
           const c = getAliasCount(doc, item, anchors2);
-          if (c > count2)
-            count2 = c;
+          if (c > count3)
+            count3 = c;
         }
-        return count2;
+        return count3;
       } else if (identity.isPair(node)) {
         const kc = getAliasCount(doc, node.key, anchors2);
         const vc = getAliasCount(doc, node.value, anchors2);
@@ -3682,8 +3682,8 @@ var require_Document = __commonJS({
         };
         const res = toJS.toJS(this.contents, jsonArg ?? "", ctx);
         if (typeof onAnchor === "function")
-          for (const { count: count2, res: res2 } of ctx.anchors.values())
-            onAnchor(res2, count2);
+          for (const { count: count3, res: res2 } of ctx.anchors.values())
+            onAnchor(res2, count3);
         return typeof reviver === "function" ? applyReviver.applyReviver(reviver, { "": res }, "", res) : res;
       }
       /**
@@ -3760,12 +3760,12 @@ var require_errors = __commonJS({
         lineStr = prev + lineStr;
       }
       if (/[^ ]/.test(lineStr)) {
-        let count2 = 1;
+        let count3 = 1;
         const end = error2.linePos[1];
         if (end?.line === line2 && end.col > col) {
-          count2 = Math.max(1, Math.min(end.col - col, 80 - ci));
+          count3 = Math.max(1, Math.min(end.col - col, 80 - ci));
         }
-        const pointer = " ".repeat(ci) + "^".repeat(count2);
+        const pointer = " ".repeat(ci) + "^".repeat(count3);
         error2.message += `:
 
 ${lineStr}
@@ -8790,7 +8790,7 @@ var require_trees = __commonJS({
       var prevlen = -1;
       var curlen;
       var nextlen = tree[0 * 2 + 1];
-      var count2 = 0;
+      var count3 = 0;
       var max_count = 7;
       var min_count = 4;
       if (nextlen === 0) {
@@ -8801,21 +8801,21 @@ var require_trees = __commonJS({
       for (n = 0; n <= max_code; n++) {
         curlen = nextlen;
         nextlen = tree[(n + 1) * 2 + 1];
-        if (++count2 < max_count && curlen === nextlen) {
+        if (++count3 < max_count && curlen === nextlen) {
           continue;
-        } else if (count2 < min_count) {
-          s.bl_tree[curlen * 2] += count2;
+        } else if (count3 < min_count) {
+          s.bl_tree[curlen * 2] += count3;
         } else if (curlen !== 0) {
           if (curlen !== prevlen) {
             s.bl_tree[curlen * 2]++;
           }
           s.bl_tree[REP_3_6 * 2]++;
-        } else if (count2 <= 10) {
+        } else if (count3 <= 10) {
           s.bl_tree[REPZ_3_10 * 2]++;
         } else {
           s.bl_tree[REPZ_11_138 * 2]++;
         }
-        count2 = 0;
+        count3 = 0;
         prevlen = curlen;
         if (nextlen === 0) {
           max_count = 138;
@@ -8834,7 +8834,7 @@ var require_trees = __commonJS({
       var prevlen = -1;
       var curlen;
       var nextlen = tree[0 * 2 + 1];
-      var count2 = 0;
+      var count3 = 0;
       var max_count = 7;
       var min_count = 4;
       if (nextlen === 0) {
@@ -8844,27 +8844,27 @@ var require_trees = __commonJS({
       for (n = 0; n <= max_code; n++) {
         curlen = nextlen;
         nextlen = tree[(n + 1) * 2 + 1];
-        if (++count2 < max_count && curlen === nextlen) {
+        if (++count3 < max_count && curlen === nextlen) {
           continue;
-        } else if (count2 < min_count) {
+        } else if (count3 < min_count) {
           do {
             send_code(s, curlen, s.bl_tree);
-          } while (--count2 !== 0);
+          } while (--count3 !== 0);
         } else if (curlen !== 0) {
           if (curlen !== prevlen) {
             send_code(s, curlen, s.bl_tree);
-            count2--;
+            count3--;
           }
           send_code(s, REP_3_6, s.bl_tree);
-          send_bits(s, count2 - 3, 2);
-        } else if (count2 <= 10) {
+          send_bits(s, count3 - 3, 2);
+        } else if (count3 <= 10) {
           send_code(s, REPZ_3_10, s.bl_tree);
-          send_bits(s, count2 - 3, 3);
+          send_bits(s, count3 - 3, 3);
         } else {
           send_code(s, REPZ_11_138, s.bl_tree);
-          send_bits(s, count2 - 11, 7);
+          send_bits(s, count3 - 11, 7);
         }
-        count2 = 0;
+        count3 = 0;
         prevlen = curlen;
         if (nextlen === 0) {
           max_count = 138;
@@ -10846,20 +10846,20 @@ var require_inftrees = __commonJS({
       var base = null;
       var base_index = 0;
       var end;
-      var count2 = new utils.Buf16(MAXBITS + 1);
+      var count3 = new utils.Buf16(MAXBITS + 1);
       var offs = new utils.Buf16(MAXBITS + 1);
       var extra = null;
       var extra_index = 0;
       var here_bits, here_op, here_val;
       for (len = 0; len <= MAXBITS; len++) {
-        count2[len] = 0;
+        count3[len] = 0;
       }
       for (sym = 0; sym < codes; sym++) {
-        count2[lens[lens_index + sym]]++;
+        count3[lens[lens_index + sym]]++;
       }
       root2 = bits;
       for (max = MAXBITS; max >= 1; max--) {
-        if (count2[max] !== 0) {
+        if (count3[max] !== 0) {
           break;
         }
       }
@@ -10873,7 +10873,7 @@ var require_inftrees = __commonJS({
         return 0;
       }
       for (min = 1; min < max; min++) {
-        if (count2[min] !== 0) {
+        if (count3[min] !== 0) {
           break;
         }
       }
@@ -10883,7 +10883,7 @@ var require_inftrees = __commonJS({
       left = 1;
       for (len = 1; len <= MAXBITS; len++) {
         left <<= 1;
-        left -= count2[len];
+        left -= count3[len];
         if (left < 0) {
           return -1;
         }
@@ -10893,7 +10893,7 @@ var require_inftrees = __commonJS({
       }
       offs[1] = 0;
       for (len = 1; len < MAXBITS; len++) {
-        offs[len + 1] = offs[len] + count2[len];
+        offs[len + 1] = offs[len] + count3[len];
       }
       for (sym = 0; sym < codes; sym++) {
         if (lens[lens_index + sym] !== 0) {
@@ -10956,7 +10956,7 @@ var require_inftrees = __commonJS({
           huff = 0;
         }
         sym++;
-        if (--count2[len] === 0) {
+        if (--count3[len] === 0) {
           if (len === max) {
             break;
           }
@@ -10970,7 +10970,7 @@ var require_inftrees = __commonJS({
           curr = len - drop;
           left = 1 << curr;
           while (curr + drop < max) {
-            left -= count2[curr + drop];
+            left -= count3[curr + drop];
             if (left <= 0) {
               break;
             }
@@ -33431,6 +33431,7 @@ var EvaluationId = id("EVAL-[A-Z0-9][A-Z0-9-]*");
 var EvidenceId = id("EVID-[A-Z0-9][A-Z0-9-]*");
 var SignalId = id("SIGNAL-[A-Z0-9][A-Z0-9-]*");
 var InterventionId = id("INT-[A-Z0-9][A-Z0-9-]*");
+var FeedbackId = id("FEEDBACK-[A-Z0-9][A-Z0-9-]*");
 var IntegrityCaseId = id("INTEGRITY-[A-Z0-9][A-Z0-9-]*");
 var ActionId = id("ACTION-[A-Z0-9][A-Z0-9-]*");
 var EventId = id("EVENT-[A-Z0-9][A-Z0-9-]*");
@@ -33978,9 +33979,9 @@ var HERE = dirname(fileURLToPath(import.meta.url));
 var MARKER = join("vendor", "datalayer");
 var cached;
 var candidates = () => {
-  const named2 = (process.env.AINAR_INSTALL_ROOT ?? "").trim();
+  const named3 = (process.env.AINAR_INSTALL_ROOT ?? "").trim();
   return [
-    ...named2 ? [resolve(named2)] : [],
+    ...named3 ? [resolve(named3)] : [],
     resolve(HERE, "..", ".."),
     resolve(HERE, "share"),
     resolve(HERE, "..", "share")
@@ -34022,10 +34023,10 @@ var mergeLayers = (under, over) => {
   }
   if (Array.isArray(under) && Array.isArray(over) && byId(under) && byId(over)) {
     const lower = new Map(under.map((entry2) => [entry2.id, entry2]));
-    const named2 = new Set(over.map((entry2) => entry2.id));
+    const named3 = new Set(over.map((entry2) => entry2.id));
     return [
       ...over.map((entry2) => mergeLayers(lower.get(entry2.id), entry2)),
-      ...under.filter((entry2) => !named2.has(entry2.id))
+      ...under.filter((entry2) => !named3.has(entry2.id))
     ];
   }
   return over;
@@ -34056,9 +34057,9 @@ var resolveProfile = (options = {}) => {
   let institution = "";
   let institutionSource = "none";
   for (const [scope, values2] of upper) {
-    const named2 = values2?.institution;
-    if (typeof named2 === "string" && named2.trim()) {
-      institution = named2.trim();
+    const named3 = values2?.institution;
+    if (typeof named3 === "string" && named3.trim()) {
+      institution = named3.trim();
       institutionSource = scope;
     }
   }
@@ -34377,6 +34378,27 @@ var Intervention = entity({
   effectiveness_note: external_exports.string().nullish(),
   provenance: Provenance.nullish()
 });
+var FeedbackPoint = entity({
+  criterion_id: CriterionId,
+  /** The decision it rests on; absent when the mark came from scored items. */
+  evaluation_id: EvaluationId.nullish(),
+  /** The mark as it was when this was written, so a later change shows. */
+  score: external_exports.number().min(0),
+  /** Where in the student's work: `p.1, question 1`. */
+  location: external_exports.string().nullish(),
+  text: external_exports.string().min(1)
+});
+var StudentFeedback = entity({
+  feedback_id: FeedbackId,
+  approval: Approval.optional(),
+  student_id: StudentId,
+  course_version_id: CourseVersionId,
+  assessment_id: AssessmentId,
+  submission_id: SubmissionId,
+  points: external_exports.array(FeedbackPoint).min(1),
+  next_step: external_exports.string().min(1),
+  provenance: Provenance.nullish()
+});
 
 // src/collections.ts
 var ASSESSMENT_FILE = "assessments/*/assessment.yaml";
@@ -34410,6 +34432,7 @@ var COLLECTION_SPECS = {
   capability_states: spec(StudentCapabilityState, records("capability-states"), null, "student_capability_state", true),
   signals: spec(StudentSignal, records("signals"), "signal_id", "student_signal", true),
   interventions: spec(Intervention, records("interventions"), "intervention_id", "intervention", true),
+  feedback: spec(StudentFeedback, records("feedback"), "feedback_id", "student_feedback", true),
   // The professor's alone: an agent never opens or decides one (model/assessment.ts).
   integrity_cases: spec(IntegrityCase, records("integrity"), "case_id", "integrity_case"),
   events: spec(CourseEvent, records("events"), "event_id", "course_event", true),
@@ -34477,7 +34500,7 @@ var dropNulls = (value) => {
   }
   return value;
 };
-var OMIT_WHEN_EMPTY = /* @__PURE__ */ new Set(["integrity_cases"]);
+var OMIT_WHEN_EMPTY = /* @__PURE__ */ new Set(["integrity_cases", "feedback"]);
 var bundlePayload = (bundle) => {
   const payload = dropNulls(bundle);
   for (const name of OMIT_WHEN_EMPTY) {
@@ -34531,8 +34554,8 @@ var activitiesOf = (b, courseVersionId) => b.activities.filter((activity) => act
 var enrollmentsOf = (b, courseVersionId) => b.enrollments.filter((enrollment) => enrollment.course_version_id === courseVersionId);
 var ROSTER_ROLES = /* @__PURE__ */ new Set(["student", "auditor"]);
 var asSet = (groups) => {
-  const named2 = (groups ?? []).map((group3) => group3.trim()).filter(Boolean);
-  return named2.length ? new Set(named2) : null;
+  const named3 = (groups ?? []).map((group3) => group3.trim()).filter(Boolean);
+  return named3.length ? new Set(named3) : null;
 };
 var enrolledIn = (b, courseVersionId, options = {}) => {
   const roles = options.roles ?? ROSTER_ROLES;
@@ -34562,16 +34585,16 @@ var groupsOf = (b, courseVersionId) => {
   return [...labels].sort();
 };
 var requireGroups = (b, courseVersionId, groups) => {
-  const named2 = (groups ?? []).map((group3) => group3.trim()).filter(Boolean);
-  if (!named2.length) return [];
+  const named3 = (groups ?? []).map((group3) => group3.trim()).filter(Boolean);
+  if (!named3.length) return [];
   const known = groupsOf(b, courseVersionId);
-  const unknown = named2.filter((group3) => !known.includes(group3));
+  const unknown = named3.filter((group3) => !known.includes(group3));
   if (unknown.length) {
     throw new Error(
       `${courseVersionId} has no group ${unknown.map((group3) => `'${group3}'`).join(", ")}. ` + (known.length ? `Groups in this run: ${known.join(", ")}` : "This run has no subgroups: no enrollment or activity carries a group.")
     );
   }
-  return named2;
+  return named3;
 };
 var daysBetween = (from, to) => Math.floor((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 864e5);
 var currentModule = (b, courseVersionId, on) => {
@@ -35551,6 +35574,7 @@ var RECORD_FILES = {
   capability_states: "records/capability-states.yaml",
   signals: "records/signals.yaml",
   interventions: "records/interventions.yaml",
+  feedback: "records/feedback.yaml",
   integrity_cases: "records/integrity.yaml",
   events: "records/events.yaml",
   action_items: "records/action-items.yaml"
@@ -35830,7 +35854,7 @@ var editRecords = (options) => {
     );
   }
   const written = [];
-  let count2 = 0;
+  let count3 = 0;
   for (const [path, ids] of byFile) {
     const original = readFileSync4(path, "utf-8");
     if (/^---\s*$/m.test(original.replace(/^---\s*\n/, ""))) {
@@ -35853,7 +35877,7 @@ var editRecords = (options) => {
         );
       }
       edits.get(id2)(node, document2);
-      count2 += 1;
+      count3 += 1;
     }
     const padded2 = / \S/.test(original.match(/\[\s?\S/)?.[0] ?? "");
     const normalised = original.replace(/\r\n/g, "\n");
@@ -35879,7 +35903,7 @@ var editRecords = (options) => {
     noteCourseWrite();
     written.push(path);
   }
-  return { written, count: count2 };
+  return { written, count: count3 };
 };
 var spliceEdits = (text2, edited, style, whole) => {
   const pristine = (0, import_yaml4.parseDocument)(text2);
@@ -35995,13 +36019,13 @@ var spliceEdits = (text2, edited, style, whole) => {
       if (column2 === -1) column2 = prefix.indexOf("-");
       else if (prefix.indexOf("-") !== column2) return false;
     }
-    const same2 = (a, b) => isDeepStrictEqual(js(a, pristine), js(b, edited));
+    const same3 = (a, b) => isDeepStrictEqual(js(a, pristine), js(b, edited));
     let head2 = 0;
-    while (head2 < p2.items.length && head2 < e2.items.length && same2(p2.items[head2], e2.items[head2])) {
+    while (head2 < p2.items.length && head2 < e2.items.length && same3(p2.items[head2], e2.items[head2])) {
       head2 += 1;
     }
     let tail = 0;
-    while (tail < p2.items.length - head2 && tail < e2.items.length - head2 && same2(p2.items[p2.items.length - 1 - tail], e2.items[e2.items.length - 1 - tail])) {
+    while (tail < p2.items.length - head2 && tail < e2.items.length - head2 && same3(p2.items[p2.items.length - 1 - tail], e2.items[e2.items.length - 1 - tail])) {
       tail += 1;
     }
     const was = p2.items.slice(head2, p2.items.length - tail);
@@ -36049,7 +36073,7 @@ var setRecordFields = (options) => {
   const { root: root2, courseId, patterns, idField, collection, edits } = options;
   if (!edits.size) return { written: [], count: 0 };
   const written = [];
-  let count2 = 0;
+  let count3 = 0;
   const unplaced = new Set(edits.keys());
   for (const path of candidateFiles(root2, courseId, patterns)) {
     if (!unplaced.size) break;
@@ -36124,14 +36148,14 @@ var setRecordFields = (options) => {
     writeFileSync2(path, candidate, "utf-8");
     noteCourseWrite();
     written.push(path);
-    count2 += touched;
+    count3 += touched;
   }
   if (unplaced.size) {
     throw new Error(
       `No record file under courses/${courseId}/ holds ${[...unplaced].sort().join(", ")}. Nothing was written.`
     );
   }
-  return { written, count: count2 };
+  return { written, count: count3 };
 };
 var plainScalar = (value) => {
   if (typeof value === "number") return String(value);
@@ -36812,7 +36836,7 @@ var gradebookPayload = (b, courseVersionId, options = {}) => {
   const { assessmentId = null, allowPartial = false } = options;
   const groups = (options.groups ?? []).map((group3) => group3.trim()).filter(Boolean);
   const run3 = runById(b).get(courseVersionId);
-  const rowsByAssessment = gradeRows(b, courseVersionId, { assessmentId, allowPartial, groups });
+  const rowsByAssessment = gradeRows(b, courseVersionId, { assessmentId, allowPartial, groups, now: options.now });
   const assessments = new Map(assessmentsOf(b, courseVersionId).map((a) => [a.assessment_id, a]));
   const payloadAssessments = [...rowsByAssessment.entries()].map(([aid, rows]) => {
     const assessment = assessments.get(aid);
@@ -37141,10 +37165,10 @@ var timingOf = (deadline, on) => {
   return "later";
 };
 var deadlineOf = (stage, start, firstAssessment) => {
-  const when2 = DUE[stage];
-  if (when2 === "before_start") return start;
-  if (when2 === "first_week") return addDays(start, DAYS_IN_WEEK);
-  if (when2 === "first_assessment") return firstAssessment ?? start;
+  const when3 = DUE[stage];
+  if (when3 === "before_start") return start;
+  if (when3 === "first_week") return addDays(start, DAYS_IN_WEEK);
+  if (when3 === "first_assessment") return firstAssessment ?? start;
   return null;
 };
 var TIMING_RANK = { overdue: 0, due_now: 1, soon: 2, later: 3 };
@@ -40574,15 +40598,15 @@ var sniffDelimiter = (headerLine) => {
   let best = ",";
   let bestCount = 0;
   for (const candidate of [",", ";", "	"]) {
-    let count2 = 0;
+    let count3 = 0;
     let quoted = false;
     for (const character of headerLine) {
       if (character === '"') quoted = !quoted;
-      else if (character === candidate && !quoted) count2 += 1;
+      else if (character === candidate && !quoted) count3 += 1;
     }
-    if (count2 > bestCount) {
+    if (count3 > bestCount) {
       best = candidate;
-      bestCount = count2;
+      bestCount = count3;
     }
   }
   return best;
@@ -40726,8 +40750,8 @@ var buildRoster = (rows, options) => {
 var IMPORTED_ROLES = /* @__PURE__ */ new Set(["student", "auditor"]);
 var reconcileEnrollments = (existing, incoming, options = {}) => {
   const markDropped = options.markDropped ?? true;
-  const named2 = (options.groups ?? []).map((group3) => group3.trim()).filter(Boolean);
-  const scope = named2.length ? new Set(named2) : null;
+  const named3 = (options.groups ?? []).map((group3) => group3.trim()).filter(Boolean);
+  const scope = named3.length ? new Set(named3) : null;
   const byStudent = new Map(incoming.map((enrollment) => [enrollment.student_id, enrollment]));
   const matched = /* @__PURE__ */ new Set();
   const presence = options.presence ?? null;
@@ -41288,10 +41312,10 @@ var sameNumber = (left, right) => {
   if (left === null || right === null) return left === right;
   return Math.abs(left - right) <= 1e-3;
 };
-var classifyField = (same2, desired, current, prepared, hasPrepared) => {
+var classifyField = (same3, desired, current, prepared, hasPrepared) => {
   if (current === null || current === void 0 || current === "") return ["new", null];
-  if (same2(desired, current)) return ["unchanged", null];
-  if (hasPrepared && same2(prepared, current)) return ["change", null];
+  if (same3(desired, current)) return ["unchanged", null];
+  if (hasPrepared && same3(prepared, current)) return ["change", null];
   return [
     "drift",
     hasPrepared ? "Canvas holds something this workspace did not put there" : "Canvas already holds a value and this workspace has never written this field"
@@ -41327,26 +41351,26 @@ var planAssignment = ({
   const held3 = current ?? {};
   const last = prepared ?? {};
   const known = prepared !== null;
-  const field2 = (name, desired, currentValue, preparedValue, same3, encode) => {
+  const field2 = (name, desired, currentValue, preparedValue, same4, encode) => {
     if (desired === null || desired === void 0 || Array.isArray(desired) && !desired.length) {
       return;
     }
-    const [action, reason] = classifyField(same3, desired, currentValue, preparedValue, known);
+    const [action, reason] = classifyField(same4, desired, currentValue, preparedValue, known);
     plan.fields.push({
       field: name,
       action,
       desired: show(desired),
       current: show(currentValue),
       reason,
-      ours_changed: known ? !(preparedValue !== null && preparedValue !== void 0 && same3(desired, preparedValue)) : null
+      ours_changed: known ? !(preparedValue !== null && preparedValue !== void 0 && same4(desired, preparedValue)) : null
     });
     if (action === "unchanged" || action === "drift") return;
     const encoded = encode(desired);
     if (encoded) Object.assign(plan.send, encoded);
   };
-  const same2 = (a, b) => a === b;
+  const same3 = (a, b) => a === b;
   const sameList = (a, b) => Array.isArray(a) && Array.isArray(b) && [...a].sort().join("|") === [...b].sort().join("|");
-  field2("name", spec2.name, held3.name ?? null, last.name ?? null, same2, (value) => ({
+  field2("name", spec2.name, held3.name ?? null, last.name ?? null, same3, (value) => ({
     name: String(value)
   }));
   field2(
@@ -41652,7 +41676,7 @@ import { join as join14 } from "node:path";
 import { existsSync as existsSync6, mkdirSync as mkdirSync4, readFileSync as readFileSync10, statSync as statSync5, writeFileSync as writeFileSync6 } from "node:fs";
 import { homedir as homedir4 } from "node:os";
 import { dirname as dirname5, join as join12, resolve as resolve8 } from "node:path";
-var TYPES = ["canvas", "sheets", "moodle", "telegram", "github", "transcription", "live", "storage"];
+var TYPES = ["canvas", "sheets", "moodle", "telegram", "github", "transcription", "live", "storage", "student-pages"];
 var REGISTRY_ENV = "AINAR_CONNECTIONS";
 var CONTROL_BOT = "telegram-control";
 var REGISTRY_NAME = "connections.json";
@@ -41664,7 +41688,8 @@ var DEFAULT_TOKEN_ENV = {
   github: "AINAR_GITHUB_TOKEN",
   transcription: "AINAR_TRANSCRIPTION_TOKEN",
   live: "AINAR_LIVE_TOKEN",
-  storage: "AINAR_STORAGE_TOKEN"
+  storage: "AINAR_STORAGE_TOKEN",
+  "student-pages": "AINAR_STUDENT_PAGES_KEY"
 };
 var TRANSCRIPTION_PROVIDERS = ["openai", "elevenlabs"];
 var LIVE_PROVIDERS = ["gemini"];
@@ -41721,7 +41746,7 @@ var readConnection = (name, raw) => {
       message: `'${name}' carries a literal token. Move it to the environment as ${tokenEnv}, delete it here, and revoke that token at the provider \u2014 it has been sitting in a file in the clear.`
     });
   }
-  if (type === "canvas" || type === "moodle") {
+  if (type === "canvas" || type === "moodle" || type === "student-pages") {
     if (!baseUrl) {
       issues.push({
         code: "no_host",
@@ -41909,6 +41934,7 @@ var hintFor = (connection) => connection.credential === "oauth" ? "Connect Googl
   transcription: "The API key of the speech-to-text provider this connection names. A local Whisper server needs none: set tokenEnv to a variable you leave unset.",
   live: "A Gemini API key from Google AI Studio (Get API key). It stays on this machine; the browser only ever gets a short-lived token.",
   storage: "A folder store needs no credential. An S3 store wants its secret access key in the variable tokenEnv names; an rclone store signs in through `rclone config`.",
+  "student-pages": "The key `teacher-app harness NAME` prints once, on the server that holds the students' pages.",
   github: "A fine-grained personal access token with Contents: read and write, and Administration: read and write if it must create the repository. github.com \u2192 Settings \u2192 Developer settings \u2192 Personal access tokens."
 }[connection.type];
 var loadRegistry = (explicit) => {
@@ -41938,8 +41964,8 @@ var loadRegistry = (explicit) => {
   const declared = parsed?.defaults;
   if (declared && typeof declared === "object" && !Array.isArray(declared)) {
     for (const type of TYPES) {
-      const named2 = text(declared[type]);
-      if (named2) defaults[type] = named2;
+      const named3 = text(declared[type]);
+      if (named3) defaults[type] = named3;
     }
   }
   return { path, present: true, connections, defaults, error: null };
@@ -41949,9 +41975,9 @@ var findConnection = (registry, { name, type } = {}) => {
     return registry.connections.find((connection) => connection.name === name) ?? null;
   }
   if (!type) return null;
-  const named2 = registry.defaults[type];
-  if (named2 && named2 !== CONTROL_BOT) {
-    const found = registry.connections.find((connection) => connection.name === named2);
+  const named3 = registry.defaults[type];
+  if (named3 && named3 !== CONTROL_BOT) {
+    const found = registry.connections.find((connection) => connection.name === named3);
     if (found) return found;
   }
   const candidates2 = registry.connections.filter((connection) => connection.type === type && connection.name !== CONTROL_BOT);
@@ -42793,9 +42819,9 @@ var gradeChanges = (bundle, runId, { assessment, student } = {}) => {
       from = to;
     }
   }
-  const when2 = (change) => change.at ? Date.parse(change.at) : -Infinity;
+  const when3 = (change) => change.at ? Date.parse(change.at) : -Infinity;
   return changes.sort(
-    (left, right) => when2(left) - when2(right) || left.student_id.localeCompare(right.student_id) || left.criterion_id.localeCompare(right.criterion_id)
+    (left, right) => when3(left) - when3(right) || left.student_id.localeCompare(right.student_id) || left.criterion_id.localeCompare(right.criterion_id)
   );
 };
 var realChanges = (changes) => changes.filter((change) => change.from === null || change.from !== change.to);
@@ -43914,7 +43940,7 @@ var checkSource = (source, variants) => {
       if (!pages.includes(Number(page))) problems.set(paper, `rotate names page ${page}, which is not this paper's`);
     }
   }
-  const twice = [...used].filter(([, count2]) => count2 > 1).map(([page]) => page);
+  const twice = [...used].filter(([, count3]) => count3 > 1).map(([page]) => page);
   const missing = [];
   for (let page = 1; page <= source.page_count; page += 1) if (!used.has(page)) missing.push(page);
   if (twice.length) problems.set(null, `page(s) ${twice.join(", ")} of ${source.file} are in two entries`);
@@ -44057,7 +44083,7 @@ var identify = (paper, context) => {
   return { problem: "no number, name or student given" };
 };
 var identifyName = (name, people, partial) => {
-  const several = (count2) => ({ problem: `the name matches ${count2} enrolled students` });
+  const several = (count3) => ({ problem: `the name matches ${count3} enrolled students` });
   const key3 = nameKey(name);
   const exact = people.filter(([, person]) => person.name && nameKey(person.name) === key3).map(([id2]) => id2);
   if (exact.length === 1) return { student: exact[0] };
@@ -44070,9 +44096,9 @@ var identifyName = (name, people, partial) => {
   }
   if (words4.length < 2) return { problem: "the name matches no enrolled student" };
   const nearest = rankByName(name, people);
-  const same2 = nearest.filter((candidate) => candidate.mean === 0);
-  if (same2.length === 1) return { student: same2[0].id, match: "words" };
-  if (same2.length) return several(same2.length);
+  const same3 = nearest.filter((candidate) => candidate.mean === 0);
+  if (same3.length === 1) return { student: same3[0].id, match: "words" };
+  if (same3.length) return several(same3.length);
   const [first, second] = nearest;
   if (first && first.mean <= CLOSE.mean && first.worst <= CLOSE.worst && (second?.mean ?? Infinity) - first.mean >= CLOSE.margin) {
     return { student: first.id, match: "close" };
@@ -44453,7 +44479,7 @@ var vocabularyOf = (assessment) => /* @__PURE__ */ new Set([
 var rankAssessments = (assessments, items, hint) => {
   const read2 = words(hint.title ?? "");
   const readNumbers = read2.filter((word) => /^\d+$/.test(word));
-  const when2 = hint.date ? Date.parse(hint.date) : NaN;
+  const when3 = hint.date ? Date.parse(hint.date) : NaN;
   return assessments.map((assessment) => {
     const own = items.filter((item) => item.assessment_id === assessment.assessment_id);
     const title = String(assessment.title ?? "");
@@ -44474,8 +44500,8 @@ var rankAssessments = (assessments, items, hint) => {
       score += 0.1;
       reasons.push("sat on paper");
     }
-    if (!Number.isNaN(when2) && assessment.due_at) {
-      const days = Math.abs(Date.parse(assessment.due_at) - when2) / 864e5;
+    if (!Number.isNaN(when3) && assessment.due_at) {
+      const days = Math.abs(Date.parse(assessment.due_at) - when3) / 864e5;
       if (days <= 7) {
         score += 0.2;
         reasons.push(`due within ${Math.max(1, Math.round(days))} day(s) of the date given`);
@@ -44565,8 +44591,8 @@ var scanStatus = (place, enrolled) => {
   });
   return {
     inbox,
-    planned: (plan?.sources ?? []).reduce((count2, source) => count2 + source.papers.filter((paper) => !paper.skip).length, 0),
-    problems: (plan?.sources ?? []).reduce((count2, source) => count2 + source.papers.filter((paper) => paper.problem).length, 0),
+    planned: (plan?.sources ?? []).reduce((count3, source) => count3 + source.papers.filter((paper) => !paper.skip).length, 0),
+    problems: (plan?.sources ?? []).reduce((count3, source) => count3 + source.papers.filter((paper) => paper.problem).length, 0),
     unplanned: inbox.filter((file) => !planned.has(file)),
     placed,
     transcribed,
@@ -45014,8 +45040,8 @@ var loadCredentials = (directory = null, {
       throw new Error(`connection '${connection}' is a ${chosen.type} connection, not sheets`);
     }
     if (chosen.credential === "oauth") return oauthCredentials(chosen);
-    const named2 = resolveVariable(chosen.tokenEnv)?.value;
-    if (named2) return new StaticToken(named2);
+    const named3 = resolveVariable(chosen.tokenEnv)?.value;
+    if (named3) return new StaticToken(named3);
     const key3 = keyFilePath(chosen);
     if (key3) return new ServiceAccount(key3);
     throw new Error(
@@ -45027,8 +45053,8 @@ var loadCredentials = (directory = null, {
   const found = findConnection(registry, { type: "sheets" });
   if (found && usable(found)) {
     if (found.credential === "oauth") return oauthCredentials(found);
-    const named2 = resolveVariable(found.tokenEnv)?.value;
-    if (named2) return new StaticToken(named2);
+    const named3 = resolveVariable(found.tokenEnv)?.value;
+    if (named3) return new StaticToken(named3);
     const key3 = keyFilePath(found);
     if (key3) return new ServiceAccount(key3);
   }
@@ -47295,12 +47321,12 @@ var fromProfiles = (explicit) => {
     const profile = raw ?? {};
     const type = String(profile.type ?? "");
     const known = ["canvas", "moodle", "telegram"].includes(type) ? type : "canvas";
-    const named2 = String(profile.tokenEnv ?? "").trim();
+    const named3 = String(profile.tokenEnv ?? "").trim();
     return {
       connection: readConnection(name, {
         type,
         baseUrl: profile.baseUrl,
-        tokenEnv: named2 || DEFAULT_TOKEN_ENV[known],
+        tokenEnv: named3 || DEFAULT_TOKEN_ENV[known],
         courseId: profile.courseId,
         chatId: profile.chatId,
         forumId: profile.forumId
@@ -47315,11 +47341,11 @@ var merge = (existing, found) => {
   const byName = new Map(existing.map((connection) => [connection.name, connection]));
   const added = [];
   const skipped = [];
-  const same2 = (left, right) => left.type === right.type && left.baseUrl === right.baseUrl && left.courseId === right.courseId && left.chatId === right.chatId;
+  const same3 = (left, right) => left.type === right.type && left.baseUrl === right.baseUrl && left.courseId === right.courseId && left.chatId === right.chatId;
   for (const entry2 of found) {
     const taken = byName.get(entry2.connection.name);
     if (taken) {
-      if (same2(taken, entry2.connection)) {
+      if (same3(taken, entry2.connection)) {
         skipped.push(entry2);
         continue;
       }
@@ -47475,6 +47501,13 @@ var probeSheets = async (connection, transport) => {
     `${connection.tokenEnv} is set. Its validity is not checked here \u2014 that needs a spreadsheet to read, and this connection names none.`
   );
 };
+var probeStudentPages = async (connection, transport) => {
+  const response = await transport.request("GET", `${connection.baseUrl.replace(/\/+$/, "")}/api/me`, {
+    headers: { Authorization: `Bearer ${tokenFor(connection)}`, Accept: "application/json" }
+  });
+  if (response.status !== 200) return failed(connection, `the students' site answered ${response.status}: ${detailOf(response.body)}. ${hintFor(connection)}`);
+  return answered(connection, (json2(response) ?? {}).name ?? null, "the site accepted the key.");
+};
 var probeStorage = async (connection, context) => {
   const driver = driverFor(connection, context);
   const scratch = mkdtempSync(join25(tmpdir(), "ainar-probe-"));
@@ -47518,6 +47551,7 @@ var probe = async (connection, transport = new FetchTransport(), context = {}) =
       return answered(connection, null, `${connection.tokenEnv} is set. Its validity is not checked here; the first use will tell.`);
     }
     if (connection.type === "storage") return await probeStorage(connection, context);
+    if (connection.type === "student-pages") return await probeStudentPages(connection, transport);
     return await probeSheets(connection, transport);
   } catch (error2) {
     const message2 = error2 instanceof TransportError ? error2.message : error2.message;
@@ -47633,8 +47667,8 @@ var showing = (registry, name, sink) => {
 };
 var reporting = (results, sink) => {
   for (const result of results) {
-    const mark = result.ok ? "ok  " : result.checked ? "FAIL" : "skip";
-    sink.out(`${mark}  ${result.name} (${result.type})`);
+    const mark2 = result.ok ? "ok  " : result.checked ? "FAIL" : "skip";
+    sink.out(`${mark2}  ${result.name} (${result.type})`);
     if (result.identity) sink.out(`      answered as ${result.identity}`);
     sink.out(`      ${result.detail}`);
   }
@@ -47760,7 +47794,7 @@ var runConnections = async (args2, sink, transport = new FetchTransport()) => {
     case "add": {
       if (!args2.name) {
         sink.out(
-          "usage: connections add NAME --type canvas|sheets|moodle|telegram|github|transcription [--base-url URL]"
+          "usage: connections add NAME --type canvas|sheets|moodle|telegram|github|transcription|live|student-pages [--base-url URL]"
         );
         return 1;
       }
@@ -47845,8 +47879,8 @@ var runConnections = async (args2, sink, transport = new FetchTransport()) => {
         return 0;
       }
       const defaults = { ...registry.defaults };
-      for (const [type, named2] of Object.entries(defaults)) {
-        if (named2 === args2.name) delete defaults[type];
+      for (const [type, named3] of Object.entries(defaults)) {
+        if (named3 === args2.name) delete defaults[type];
       }
       if (args2.dryRun) {
         sink.out(`Would remove ${args2.name} from ${path}.`);
@@ -48840,7 +48874,7 @@ var readingText = (text2, filename) => {
 var line = (value) => String(value ?? "").replace(/\s+/g, " ").trim();
 var names = (entries2) => entries2.map((entry2) => line(entry2.title ?? entry2.id)).join("; ");
 var percent3 = (weight) => weight === null ? "weight not set yet" : `${Math.round(weight * 1e3) / 10}% of the grade`;
-var weekLines = (week, included, when2) => {
+var weekLines = (week, included, when3) => {
   const lines = [`### Week ${week.week} (${week.starts_on} to ${week.ends_on})`, ""];
   if (!week.modules.length) {
     for (const entry2 of week.source_outline ?? []) {
@@ -48855,7 +48889,7 @@ var weekLines = (week, included, when2) => {
   }
   for (const meeting2 of week.meetings) {
     const facts = [
-      meeting2.scheduled_at ? when2(meeting2.scheduled_at) : "date not set",
+      meeting2.scheduled_at ? when3(meeting2.scheduled_at) : "date not set",
       meeting2.location ? line(meeting2.location) : null,
       meeting2.group ? `group ${line(meeting2.group)}` : null
     ].filter(Boolean);
@@ -48867,14 +48901,14 @@ var weekLines = (week, included, when2) => {
     }
   }
   for (const work of week.opens) lines.push(`- Opens: ${line(work.title)}`);
-  for (const work of week.due) lines.push(`- Due: ${line(work.title)}, ${when2(work.due_at)}`);
+  for (const work of week.due) lines.push(`- Due: ${line(work.title)}, ${when3(work.due_at)}`);
   for (const work of week.undated) lines.push(`- Graded work with no date yet: ${line(work.title)}`);
   return [...lines, ""];
 };
 var studyFile = (payload, materials, others = []) => {
   const run3 = payload.run;
   const included = new Set(materials.map((material) => material.documentId));
-  const when2 = (stamp) => {
+  const when3 = (stamp) => {
     const at = Date.parse(stamp);
     if (!Number.isFinite(at)) return stamp;
     const there = new Date(at + zoneOffsetMinutes(run3.timezone, new Date(at)) * 6e4);
@@ -48914,14 +48948,14 @@ var studyFile = (payload, materials, others = []) => {
     for (const outcome of payload.outcomes) out2.push(`- ${line(outcome.title)}`);
   }
   out2.push("", "## Week by week", "");
-  for (const week of payload.weeks) out2.push(...weekLines(week, included, when2));
+  for (const week of payload.weeks) out2.push(...weekLines(week, included, when3));
   if (payload.assessments.length) {
     out2.push("## Graded work", "");
     for (const work of payload.assessments) {
       out2.push(
         `### ${line(work.title)}`,
         "",
-        `- ${line(work.type)}, ${percent3(work.weight)}, ${work.due_at ? `due ${when2(work.due_at)}` : "no date yet"}`
+        `- ${line(work.type)}, ${percent3(work.weight)}, ${work.due_at ? `due ${when3(work.due_at)}` : "no date yet"}`
       );
       if (work.description) out2.push("", String(work.description).trim());
       out2.push("");
@@ -49321,6 +49355,272 @@ Course version \`${versionId}\`, run \`${courseVersionId}\`. Every row must be c
 // src/validate.ts
 import { statSync as statSync16 } from "node:fs";
 import { join as join29 } from "node:path";
+
+// src/feedback.ts
+var TOLERANCE3 = 0.01;
+var ANSWER_CHARS = 700;
+var POINT_CHARS = 600;
+var FEEDBACK_BATCH = 5;
+var BATCH_CHARS = 28e3;
+var same = (a, b) => Math.abs(a - b) < TOLERANCE3;
+var feedbackOf = (b) => b.feedback ?? [];
+var feedbackId = (submissionId) => `FEEDBACK-${submissionId.replace(/^SUB-/, "")}`;
+var pointStands = (point, evaluations) => {
+  if (!point.evaluation_id) return true;
+  const evaluation = evaluations.get(point.evaluation_id);
+  return Boolean(
+    evaluation && isApproved("evaluations", evaluation) && same(Number(evaluation.professor_decision?.score), Number(point.score))
+  );
+};
+var stalePoints = (record2, evaluations) => (record2.points ?? []).filter((point) => !pointStands(point, evaluations));
+var waits = (row) => {
+  if (row.integrity && row.integrity.state !== "cleared") return "an integrity case decides this mark";
+  if (row.status === "no_rubric") return "the assessment has no rubric criteria";
+  if (row.status !== "graded" || row.criteria.some((criterion2) => criterion2.score === null)) return "not every mark is decided";
+  return row.blocked.length ? row.blocked.join("; ") : null;
+};
+var feedbackEvidence = (b, runId, assessmentId) => {
+  const assessment = assessmentsOf(b, runId).find((entry2) => entry2.assessment_id === assessmentId);
+  if (!assessment) throw new Error(`${assessmentId} is not an assessment of ${runId}`);
+  const rows = gradeRows(approvedView(b), runId, { assessmentId }).get(assessmentId) ?? [];
+  const concepts = conceptById(b);
+  const rubric = assessment.rubric_id ? allRubrics(b).get(assessment.rubric_id) : null;
+  const items = itemsOf(b, assessmentId);
+  const evaluations = new Map(b.evaluations.map((entry2) => [entry2.evaluation_id, entry2]));
+  const decided2 = /* @__PURE__ */ new Map();
+  for (const entry2 of evaluations.values()) {
+    if (isApproved("evaluations", entry2)) decided2.set(`${entry2.submission_id}|${entry2.criterion_id}`, entry2);
+  }
+  const responses = new Map(b.item_responses.map((entry2) => [`${entry2.submission_id}|${entry2.item_id}`, entry2]));
+  const written = new Map(feedbackOf(b).map((entry2) => [entry2.submission_id, entry2]));
+  const students2 = [];
+  const skipped = [];
+  for (const row of rows) {
+    if (!row.submission_id) continue;
+    const why = waits(row);
+    if (why) {
+      skipped.push({ student_id: row.student_id, why });
+      continue;
+    }
+    const record2 = written.get(row.submission_id);
+    students2.push({
+      student_id: row.student_id,
+      submission_id: row.submission_id,
+      feedback: !record2 ? "none" : isApproved("feedback", record2) ? "accepted" : "draft",
+      stale: Boolean(record2 && stalePoints(record2, evaluations).length),
+      criteria: row.criteria.map((criterion2) => {
+        const evaluation = criterion2.source === "decision" ? decided2.get(`${row.submission_id}|${criterion2.criterion_id}`) : null;
+        const suggestion = evaluation?.ai_suggestion ?? null;
+        const score = criterion2.score;
+        const taken = suggestion !== null && same(Number(suggestion.score), score);
+        const places = [...new Set((suggestion?.evidence ?? []).map((entry2) => entry2.location).filter(Boolean))];
+        const reason = criterion2.comment?.trim() || taken && suggestion.comment?.trim() || null;
+        const full2 = score >= criterion2.maximum - TOLERANCE3;
+        return {
+          criterion_id: criterion2.criterion_id,
+          evaluation_id: evaluation?.evaluation_id ?? null,
+          score,
+          maximum: criterion2.maximum,
+          reason,
+          where: places.length ? places.join("; ") : null,
+          mark_changed: suggestion !== null && !taken,
+          answers: items.filter((item) => item.criterion_id === criterion2.criterion_id).flatMap((item) => {
+            const response = responses.get(`${row.submission_id}|${item.item_id}`);
+            if (!response) return [];
+            const text2 = String(response.raw_response ?? "").trim();
+            const chosen = (response.chosen_options ?? []).map(String);
+            if (item.options?.length) {
+              const right = item.options.filter((option) => option.correct).map((option) => String(option.label));
+              return [{
+                item_id: item.item_id,
+                answer: null,
+                chose_right: chosen.length === right.length && right.every((label) => chosen.includes(label)),
+                ...chosen.length ? {} : { blank: true }
+              }];
+            }
+            if (text2 && full2 && reason) return [{ item_id: item.item_id, answer: null }];
+            return [{
+              item_id: item.item_id,
+              answer: text2.length > ANSWER_CHARS ? `${text2.slice(0, ANSWER_CHARS)}\u2026` : text2,
+              ...text2 ? {} : { blank: true }
+            }];
+          })
+        };
+      })
+    });
+  }
+  return {
+    course_version_id: runId,
+    assessment_id: assessmentId,
+    title: String(assessment.title),
+    criteria: (rubric?.criteria ?? []).map((spec2) => {
+      const questions = items.filter((item) => item.criterion_id === spec2.criterion_id);
+      const tagged = [.../* @__PURE__ */ new Set([...spec2.concepts ?? [], ...questions.flatMap((item) => item.concepts ?? [])])];
+      return {
+        criterion_id: spec2.criterion_id,
+        title: spec2.title,
+        maximum: spec2.maximum_score,
+        concepts: tagged.map((id2) => String(concepts.get(id2)?.title ?? id2)),
+        levels: (spec2.levels ?? []).map((level) => ({ score: Number(level.score), description: String(level.description) })).sort((a, z) => z.score - a.score),
+        questions: questions.map((item) => ({ item_id: item.item_id, prompt: String(item.prompt) }))
+      };
+    }),
+    students: students2,
+    skipped
+  };
+};
+var evidenceFor = (evidence, students2) => {
+  const asked = new Set(students2.flatMap((entry2) => entry2.criteria.flatMap((criterion2) => criterion2.answers.map((answer) => answer.item_id))));
+  return {
+    ...evidence,
+    // An exam has a question per variant on each criterion; most were not theirs.
+    criteria: evidence.criteria.map((spec2) => ({ ...spec2, questions: spec2.questions.filter((question) => asked.has(question.item_id)) })),
+    students: students2
+  };
+};
+var evidenceText = (evidence, left) => {
+  const lines = (list) => list.length ? `[
+${list.map((entry2) => JSON.stringify(entry2)).join(",\n")}
+]` : "[]";
+  const { criteria, students: students2, skipped, ...head2 } = evidence;
+  return `${JSON.stringify({ ...head2, left_after_these: left }).slice(0, -1)},
+"criteria": ${lines(criteria)},
+"students": ${lines(students2)},
+"skipped": ${lines(skipped)}}`;
+};
+var feedbackBatch = (evidence, options = {}) => {
+  const named3 = options.students ?? [];
+  const wanted = named3.length ? evidence.students.filter((entry2) => named3.includes(entry2.student_id)) : evidence.students.filter((entry2) => entry2.feedback === "none");
+  const paper = (entry2) => entry2.criteria.flatMap((criterion2) => criterion2.answers.map((answer) => answer.item_id)).join();
+  if (!named3.length && wanted.length) {
+    const first = paper(wanted[0]);
+    wanted.sort((a, z) => Number(paper(z) === first) - Number(paper(a) === first));
+  }
+  let count3 = Math.min(wanted.length, named3.length ? wanted.length : options.limit ?? FEEDBACK_BATCH);
+  const capped = !named3.length && options.limit === void 0;
+  while (capped && count3 > 1 && evidenceText(evidenceFor(evidence, wanted.slice(0, count3)), 0).length > BATCH_CHARS) count3 -= 1;
+  return { evidence: evidenceFor(evidence, wanted.slice(0, count3)), left: wanted.length - count3 };
+};
+var LEAKS = [
+  [/private:\/\//i, "a private file path"],
+  [/\b(?:STUDENT|SUB|EVAL|CRIT|ITEM|RUBRIC|ASSESSMENT|CONCEPT|EVID|INTEGRITY|USER|LO)-[A-Z0-9]/, "a record identifier"],
+  [/[^\s@]+@[^\s@]+\.[^\s@]+/, "an email address"],
+  [/\bintegrity case\b/i, "an integrity case"]
+];
+var MARK = /(\d+(?:[.,]\d+)?)\s*(?:\/|out of|из)\s*(\d+(?:[.,]\d+)?)/giu;
+var numeral = (text2) => Number(text2.replace(",", "."));
+var wordingProblem = (text2, criterion2) => {
+  if (!text2) return "is empty";
+  if (text2.length > POINT_CHARS) return `is ${text2.length} characters; ${POINT_CHARS} at most`;
+  if (/^\W*(?:TODO\b.*)?$/.test(text2)) return "is a placeholder";
+  for (const [pattern, what] of LEAKS) if (pattern.test(text2)) return `names ${what}`;
+  if (criterion2) {
+    for (const [said2, score, maximum] of text2.matchAll(MARK)) {
+      if (same(numeral(maximum), criterion2.maximum) && !same(numeral(score), criterion2.score)) {
+        return `says ${said2}, and the mark is ${criterion2.score}/${criterion2.maximum}`;
+      }
+    }
+  }
+  return null;
+};
+var checkFeedback = (reply, context) => {
+  const { evidence, provenance } = context;
+  const byStudent = new Map(evidence.students.map((entry2) => [entry2.student_id, entry2]));
+  const waiting = new Map(evidence.skipped.map((entry2) => [entry2.student_id, entry2.why]));
+  const records2 = [];
+  const notes = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const entry2 of Array.isArray(reply?.students) ? reply.students : []) {
+    const id2 = String(entry2?.student_id ?? "");
+    const refuse2 = (why) => void notes.push(`${id2 || "a student"}: ${why} \u2014 not written`);
+    const student = byStudent.get(id2);
+    if (!student) {
+      refuse2(waiting.get(id2) ?? `has no graded ${evidence.assessment_id}`);
+      continue;
+    }
+    if (seen.has(id2)) {
+      refuse2("written twice in the file; the first was taken");
+      continue;
+    }
+    seen.add(id2);
+    if (student.feedback === "accepted") {
+      refuse2("the professor has accepted feedback for this work, and it stays as it is");
+      continue;
+    }
+    if (student.feedback === "draft" && !context.again) {
+      refuse2("a draft is already there, perhaps edited; --again replaces it");
+      continue;
+    }
+    const problems = [];
+    const points = [];
+    const covered = /* @__PURE__ */ new Set();
+    for (const point of Array.isArray(entry2?.points) ? entry2.points : []) {
+      const criterionId = String(point?.criterion_id ?? "");
+      const criterion2 = student.criteria.find((candidate) => candidate.criterion_id === criterionId);
+      const text2 = String(point?.text ?? "").trim();
+      if (!criterion2) problems.push(`${criterionId || "a point"} is not a criterion of this work`);
+      else if (covered.has(criterionId)) problems.push(`${criterionId} has two points`);
+      else {
+        covered.add(criterionId);
+        const problem = wordingProblem(text2, criterion2);
+        if (problem) problems.push(`${criterionId} ${problem}`);
+        points.push({
+          criterion_id: criterionId,
+          ...criterion2.evaluation_id ? { evaluation_id: criterion2.evaluation_id } : {},
+          score: criterion2.score,
+          ...criterion2.where ? { location: criterion2.where } : {},
+          text: text2
+        });
+      }
+    }
+    if (!points.length) problems.push("no point about any criterion");
+    const next = String(entry2?.next_step ?? "").trim();
+    const nextProblem = wordingProblem(next, null);
+    if (nextProblem) problems.push(`next_step ${nextProblem}`);
+    if (problems.length) {
+      refuse2(problems.join("; "));
+      continue;
+    }
+    const record2 = {
+      feedback_id: feedbackId(student.submission_id),
+      approval: "draft",
+      student_id: id2,
+      course_version_id: evidence.course_version_id,
+      assessment_id: evidence.assessment_id,
+      submission_id: student.submission_id,
+      points,
+      next_step: next,
+      provenance: {
+        produced_by: provenance.produced_by,
+        ...provenance.model_id ? { model_id: provenance.model_id } : {},
+        ...provenance.workflow_version ? { workflow_version: provenance.workflow_version } : {},
+        input_refs: [student.submission_id, ...points.map((point) => point.evaluation_id ?? point.criterion_id)],
+        created_at: provenance.created_at
+      }
+    };
+    StudentFeedback.parse(record2);
+    records2.push(record2);
+  }
+  return { records: records2, notes };
+};
+var feedbackText = (b, record2) => {
+  const criteria = criterionById(b);
+  const changed = stalePoints(record2, new Map(b.evaluations.map((entry2) => [entry2.evaluation_id, entry2])));
+  return [
+    `## ${record2.student_id} \xB7 ${isApproved("feedback", record2) ? "accepted" : "draft"} \xB7 ${record2.feedback_id}`,
+    ...changed.length ? [`> Changed since this was written: ${changed.map((point) => point.criterion_id).join(", ")}. Read it again.`] : [],
+    "",
+    ...record2.points.map((point) => {
+      const spec2 = criteria.get(point.criterion_id);
+      const mark2 = `${point.score}/${spec2?.maximum_score ?? "?"}`;
+      return `- **${spec2?.title ?? point.criterion_id}** (${mark2}${point.location ? `, ${point.location}` : ""}). ${point.text}`;
+    }),
+    "",
+    `**Next:** ${record2.next_step}`
+  ].join("\n");
+};
+
+// src/validate.ts
 var isFile4 = (root2, key3) => {
   try {
     return statSync16(join29(root2, key3)).isFile();
@@ -49427,6 +49727,9 @@ var IMPLEMENTED = [
 var TOTAL_CODES = 94;
 var ADDED = [
   "approval.unmarked",
+  "feedback.someone_elses_paper",
+  "feedback.stale",
+  "feedback.wrong_evaluation",
   "grading.component_sum",
   "grading.curve_caps",
   "grading.curve_exclude_unknown",
@@ -49659,14 +49962,14 @@ var checkAssessments = (b, issues) => {
             assessment.assessment_id
           );
         }
-        const count2 = design.cells.reduce(
+        const count3 = design.cells.reduce(
           (sum, cell2) => sum + cell2.item_count,
           0
         );
-        if (design.target_item_count != null && count2 !== design.target_item_count) {
+        if (design.target_item_count != null && count3 !== design.target_item_count) {
           issues.warn(
             "assessment.design_count",
-            `blueprint cells request ${count2} items but target_item_count is ${design.target_item_count}`,
+            `blueprint cells request ${count3} items but target_item_count is ${design.target_item_count}`,
             assessment.assessment_id
           );
         }
@@ -50096,6 +50399,7 @@ var checkStudentIdentifiers = (b, issues) => {
     ...b.evidence.map((e2) => [e2.student_id, e2.evidence_id]),
     ...b.signals.filter((s) => s.student_id).map((s) => [s.student_id, s.signal_id]),
     ...b.interventions.filter((i) => i.student_id).map((i) => [i.student_id, i.intervention_id]),
+    ...feedbackOf(b).map((f2) => [f2.student_id, f2.feedback_id]),
     ...b.concept_states.map(
       (c) => [c.student_id, `${c.student_id}/${c.concept_id}`]
     )
@@ -50699,8 +51003,8 @@ var checkSyncs = (b, issues) => {
             }
           }
         }
-        for (const [word, mark] of Object.entries(sync.map?.marks ?? {})) {
-          const factor = typeof mark === "number" ? mark : Number(mark?.factor);
+        for (const [word, mark2] of Object.entries(sync.map?.marks ?? {})) {
+          const factor = typeof mark2 === "number" ? mark2 : Number(mark2?.factor);
           if (!Number.isFinite(factor) || factor < 0 || factor > 1) {
             issues.error("sync.map", `mark ${word} is worth ${factor}, which is not a factor between 0 and 1`, where);
           }
@@ -51392,6 +51696,39 @@ var checkRuntime = (b, issues) => {
       );
     }
   }
+  const evaluations = index2(b.evaluations, "evaluation_id");
+  for (const feedback of feedbackOf(b)) {
+    const where = feedback.feedback_id;
+    if (!runs3.has(feedback.course_version_id)) {
+      issues.error("ref.course_run", `unknown course_version_id ${feedback.course_version_id}`, where);
+    }
+    if (!assessments.has(feedback.assessment_id)) issues.error("ref.assessment", `unknown assessment ${feedback.assessment_id}`, where);
+    const submission = submissions.get(feedback.submission_id);
+    if (!submission) issues.error("ref.submission", `unknown submission ${feedback.submission_id}`, where);
+    else if (submission.student_id !== feedback.student_id || submission.assessment_id !== feedback.assessment_id) {
+      issues.error(
+        "feedback.someone_elses_paper",
+        `${feedback.submission_id} is ${submission.student_id}'s ${submission.assessment_id}, not ${feedback.student_id}'s ${feedback.assessment_id}`,
+        where
+      );
+    }
+    for (const point of feedback.points) {
+      if (!criteria.has(point.criterion_id)) issues.error("ref.criterion", `unknown criterion ${point.criterion_id}`, where);
+      if (!point.evaluation_id) continue;
+      const evaluation = evaluations.get(point.evaluation_id);
+      if (evaluation?.submission_id !== feedback.submission_id || evaluation?.criterion_id !== point.criterion_id) {
+        issues.error("feedback.wrong_evaluation", `${point.evaluation_id} is not the mark of ${feedback.submission_id} on ${point.criterion_id}`, where);
+      }
+    }
+    const changed = stalePoints(feedback, evaluations);
+    if (changed.length) {
+      issues.warn(
+        "feedback.stale",
+        `the mark on ${changed.map((point) => point.criterion_id).join(", ")} changed after this was written \u2014 read it again before it is sent`,
+        where
+      );
+    }
+  }
   for (const integrity of b.integrity_cases ?? []) {
     const where = integrity.case_id;
     if (!runs3.has(integrity.course_version_id)) {
@@ -51622,7 +51959,7 @@ var held = (bundle, collection, record2, fields) => {
   }
   return null;
 };
-var same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+var same2 = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 var clip = (text2, max) => text2 ? String(text2).trim().slice(0, max) || null : null;
 var recordsOf = (bundle, collection) => bundle[collection] ?? [];
 var isProposable = (collection) => PROPOSABLE.includes(collection);
@@ -51651,7 +51988,7 @@ var proposalsIn = (bundle) => {
           record: String(record2[idField]),
           title: typeof record2.title === "string" ? record2.title : typeof record2.name === "string" ? record2.name : null,
           proposal,
-          stale: changes.filter((change) => !same(record2[change.field], change.from)).map((change) => change.field)
+          stale: changes.filter((change) => !same2(record2[change.field], change.from)).map((change) => change.field)
         });
       }
     }
@@ -51689,7 +52026,7 @@ var proposeChange = (options) => {
   const changes = [];
   for (const [field2, to] of Object.entries(set)) {
     if (field2 === idField || NEVER2.has(field2)) throw new Error(`${field2} is not proposed: it is the professor's, or what the record is known by`);
-    if (!same(record2[field2], to)) changes.push({ field: field2, from: record2[field2] ?? null, to: to ?? null });
+    if (!same2(record2[field2], to)) changes.push({ field: field2, from: record2[field2] ?? null, to: to ?? null });
   }
   if (!changes.length) throw new Error(`the proposal changes nothing on ${id2}`);
   const reason = held(bundle, collection, record2, changes.map((change) => change.field));
@@ -52093,10 +52430,10 @@ var proposalSpread = (entry2, counts2) => {
   let total = 0;
   (entry2.scores ?? []).forEach((score, index3) => {
     if (score === null || score === void 0) return;
-    const count2 = counts2[index3] ?? 0;
-    at[String(Number(score))] = (at[String(Number(score))] ?? 0) + count2;
-    placed += count2;
-    total += Number(score) * count2;
+    const count3 = counts2[index3] ?? 0;
+    at[String(Number(score))] = (at[String(Number(score))] ?? 0) + count3;
+    placed += count3;
+    total += Number(score) * count3;
   });
   return { at, placed, mean: placed ? Math.round(total / placed * 100) / 100 : null };
 };
@@ -52659,8 +52996,8 @@ var LinkTable = class _LinkTable {
   /** Put a match in the review queue, replacing what was queued for the same key. */
   queue(syncId, key3, entry2) {
     const before = this.pending[syncId]?.[key3];
-    const same2 = before && before.label === entry2.label && before.why === entry2.why && before.line === entry2.line && JSON.stringify(before.candidates) === JSON.stringify(entry2.candidates) && JSON.stringify(before.context ?? null) === JSON.stringify(entry2.context ?? null);
-    if (same2) return;
+    const same3 = before && before.label === entry2.label && before.why === entry2.why && before.line === entry2.line && JSON.stringify(before.candidates) === JSON.stringify(entry2.candidates) && JSON.stringify(before.context ?? null) === JSON.stringify(entry2.context ?? null);
+    if (same3) return;
     (this.pending[syncId] ??= {})[key3] = entry2;
     this.dirty = true;
   }
@@ -53032,7 +53369,7 @@ var planSync = (options) => {
     synced: {},
     unmapped: []
   };
-  const marks = new Map(Object.entries(config.marks).map(([word, mark]) => [word.toUpperCase(), mark]));
+  const marks = new Map(Object.entries(config.marks).map(([word, mark2]) => [word.toUpperCase(), mark2]));
   const assessments = new Map(
     bundle.assessments.filter((entry2) => entry2.course_version_id === runId).map((entry2) => [entry2.assessment_id, entry2])
   );
@@ -53137,7 +53474,7 @@ var planSync = (options) => {
     }
     if (!maximum) return null;
     const late2 = held3.some((entry2) => entry2.status === "late");
-    const fits = [...marks].filter(([, mark]) => Math.abs(mark.factor - scored / maximum) < 0.01 && mark.status === "late" === late2);
+    const fits = [...marks].filter(([, mark2]) => Math.abs(mark2.factor - scored / maximum) < 0.01 && mark2.status === "late" === late2);
     return fits.length === 1 ? fits[0][0] : null;
   };
   for (const [student, row] of rowOf) {
@@ -53170,8 +53507,8 @@ var planSync = (options) => {
       plan.synced[cellKey] = theirs || null;
       const word = row.cells[column2] ?? "";
       if (!word) continue;
-      const mark = marks.get(word.toUpperCase());
-      if (!mark) {
+      const mark2 = marks.get(word.toUpperCase());
+      if (!mark2) {
         plan.problems.push({
           line: row.line,
           name: row.name,
@@ -53192,14 +53529,14 @@ var planSync = (options) => {
       }
       const submissionId = pulledSubmissionId(student, assessmentId);
       wantedSubmissions.add(submissionId);
-      const note2 = `Grade sheet: ${word} (${mark.label})`;
+      const note2 = `Grade sheet: ${word} (${mark2.label})`;
       const before = already.find((entry2) => entry2.submission_id === submissionId);
-      if (!before || before.status !== mark.status || before.note !== note2) {
+      if (!before || before.status !== mark2.status || before.note !== note2) {
         plan.submissions.push({
           submission_id: submissionId,
           assessment_id: assessmentId,
           student_id: student,
-          status: mark.status,
+          status: mark2.status,
           note: note2,
           // The fork link and the hand-in time are not the sheet's to know, and
           // a rewrite of the record must not drop them.
@@ -53224,8 +53561,8 @@ var planSync = (options) => {
           continue;
         }
         wantedEvaluations.add(id2);
-        const score = round(Number(criterion2.maximum_score) * mark.factor);
-        const comment = `${note2}, \xD7${mark.factor}`;
+        const score = round(Number(criterion2.maximum_score) * mark2.factor);
+        const comment = `${note2}, \xD7${mark2.factor}`;
         const previous = existing?.professor_decision;
         if (previous && Number(previous.score) === score && previous.comment === comment) {
           plan.unchanged += 1;
@@ -53352,7 +53689,7 @@ var sheetConfigAsSync = (config, syncId = "hw-sheet") => ({
     },
     columns: config.columns,
     marks: Object.fromEntries(
-      Object.entries(config.marks).map(([word, mark]) => [word, { factor: mark.factor, status: mark.status, label: mark.label }])
+      Object.entries(config.marks).map(([word, mark2]) => [word, { factor: mark2.factor, status: mark2.status, label: mark2.label }])
     )
   }
 });
@@ -53469,9 +53806,9 @@ var sheetConfigFromSync = (sync, legacy) => {
   const map = sync.map;
   const rows = map.rows ?? {};
   const marks = map.marks ? Object.fromEntries(
-    Object.entries(map.marks).map(([word, mark]) => [
+    Object.entries(map.marks).map(([word, mark2]) => [
       word.toUpperCase(),
-      typeof mark === "number" ? { factor: mark, status: "submitted", label: "handed in" } : { factor: Number(mark.factor), status: mark.status === "late" ? "late" : "submitted", label: String(mark.label ?? mark.status ?? "handed in") }
+      typeof mark2 === "number" ? { factor: mark2, status: "submitted", label: "handed in" } : { factor: Number(mark2.factor), status: mark2.status === "late" ? "late" : "submitted", label: String(mark2.label ?? mark2.status ?? "handed in") }
     ])
   ) : legacy?.marks ?? defaultMarks();
   return {
@@ -53631,9 +53968,9 @@ var runMarksSync = async (options) => {
   });
   plan.unmapped = unmappedColumns(grid, config, layout, bundle, runId);
   ledger.recordUnmapped(sync.sync_id, plan.unmapped, stamp);
-  const named2 = (text2) => options.codes ? text2 : text2.replace(/STUDENT-[A-Z0-9]+/g, (code) => store.people[code]?.name || code);
+  const named3 = (text2) => options.codes ? text2 : text2.replace(/STUDENT-[A-Z0-9]+/g, (code) => store.people[code]?.name || code);
   const changes = changesOf(plan, bundle);
-  report2(plan, rows, options.dryRun, sync, (line2) => out2(typeof line2 === "string" ? named2(line2) : line2), options.json === true, runId, changes);
+  report2(plan, rows, options.dryRun, sync, (line2) => out2(typeof line2 === "string" ? named3(line2) : line2), options.json === true, runId, changes);
   const result = { plan, rows: rows.length, dryRun: options.dryRun, wrote: { cells: 0, anchors: 0 }, changes };
   if (options.dryRun) {
     links.saveQueue(sync.sync_id);
@@ -53682,7 +54019,7 @@ var runMarksSync = async (options) => {
     if (flagged) out2(`  ${flagged} flag note(s) updated in ${store.path}`);
     if (githubs.changed) out2(`  ${githubs.changed} GitHub account(s) recorded in ${store.path}`);
     for (const entry2 of githubs.refused) {
-      out2(named2(`  held   ${entry2.student}: "${entry2.value}" under "${config.github_column}" is not a GitHub account \u2014 not recorded`));
+      out2(named3(`  held   ${entry2.student}: "${entry2.value}" under "${config.github_column}" is not a GitHub account \u2014 not recorded`));
     }
     if (result.wrote.cells) out2(`  wrote ${result.wrote.cells} cell(s) back into the sheet`);
     if (result.wrote.anchors) out2(`  anchored ${result.wrote.anchors} row(s) and column(s)`);
@@ -53894,8 +54231,8 @@ Implied syncs are read from older settings. \`ainar sync migrate ${runId}\` writ
         out2(`  write    ${sync.write}   remove: ${sync.remove}   conflict: ${sync.conflict}   anchors: ${sync.anchors ? "on" : "off"}`);
         if (Object.keys(sync.map).length) out2(`  map      ${JSON.stringify(sync.map)}`);
         const links = LinkTable.load(runId, args2.linksDir);
-        const count2 = Object.keys(links.links[sync.sync_id] ?? {}).length;
-        out2(`  links    ${count2} remembered, ${links.queued(sync.sync_id).length} waiting for review   (${links.path})`);
+        const count3 = Object.keys(links.links[sync.sync_id] ?? {}).length;
+        out2(`  links    ${count3} remembered, ${links.queued(sync.sync_id).length} waiting for review   (${links.path})`);
       }
       return 0;
     }
@@ -54954,8 +55291,8 @@ var archiveRun = (options) => {
         continue;
       }
       const bytes = statSync19(full2).size;
-      const sha2562 = createHash11("sha256").update(readFileSync33(full2)).digest("hex");
-      result.manifested.push({ path: `${name}/${relativePath}`, bytes, sha256: sha2562 });
+      const sha2563 = createHash11("sha256").update(readFileSync33(full2)).digest("hex");
+      result.manifested.push({ path: `${name}/${relativePath}`, bytes, sha256: sha2563 });
     }
   }
   if (dryRun) return result;
@@ -55079,45 +55416,45 @@ var organizeMaterials = (options) => {
   }
   const figureStems = [...new Set([...to.values()].filter((t) => t.includes("/figures/")).map((t) => t.split("/")[0]))];
   const relink = (text2) => {
-    let count2 = 0;
+    let count3 = 0;
     let out2 = text2;
     for (const stem of figureStems) {
       out2 = out2.replace(new RegExp(`(?<![\\w/-])${stem.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}-fig-`, "g"), () => {
-        count2 += 1;
+        count3 += 1;
         return "figures/fig-";
       });
     }
-    return { text: out2, count: count2 };
+    return { text: out2, count: count3 };
   };
   const renames = [...to.entries()].sort((a, b) => b[0].length - a[0].length);
   const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const respell = (text2) => {
-    let count2 = 0;
+    let count3 = 0;
     let out2 = text2;
     for (const [name, target] of renames) {
       out2 = out2.replace(
         new RegExp(`(${escape(courseKey)})${escape(name)}(?![\\w-]|\\.[\\w])`, "g"),
         (_, prefix) => {
-          count2 += 1;
+          count3 += 1;
           return prefix + target;
         }
       );
     }
-    return { text: out2, count: count2 };
+    return { text: out2, count: count3 };
   };
   const respellManifest = (text2) => {
-    let count2 = 0;
+    let count3 = 0;
     let out2 = text2;
     for (const [name, target] of renames) {
       out2 = out2.replace(
         new RegExp(`^(\\s*(?:render|produces|run):\\s*)${escape(name)}\\s*$`, "gm"),
         (_, head2) => {
-          count2 += 1;
+          count3 += 1;
           return head2 + target;
         }
       );
     }
-    return { text: out2, count: count2 };
+    return { text: out2, count: count3 };
   };
   const writes2 = /* @__PURE__ */ new Map();
   for (const file of yamlFiles2(courseDir)) {
@@ -56249,16 +56586,16 @@ function measureText(blocks) {
         break;
       case "paragraph":
       case "quote": {
-        const count2 = words2(block2.text);
-        total += count2;
-        if (count2 >= PROSE_WORDS) paragraphs += 1;
+        const count3 = words2(block2.text);
+        total += count3;
+        if (count3 >= PROSE_WORDS) paragraphs += 1;
         break;
       }
       case "list":
         for (const item of block2.items) {
-          const count2 = words2(item);
-          total += count2;
-          if (count2 >= PROSE_WORDS) paragraphs += 1;
+          const count3 = words2(item);
+          total += count3;
+          if (count3 >= PROSE_WORDS) paragraphs += 1;
         }
         break;
       default:
@@ -56278,7 +56615,7 @@ function checkDensity(slides, plan) {
     if (!blocks) continue;
     const declared = spec2.density;
     const band3 = declared && DENSITY[declared] || DENSITY[archetype.density];
-    const named2 = declared && DENSITY[declared] ? declared : archetype.density;
+    const named3 = declared && DENSITY[declared] ? declared : archetype.density;
     const measured = measureText(blocks);
     const ceiling = Math.round(band3.words[1] * SLACK);
     if (measured.words <= ceiling) continue;
@@ -56287,7 +56624,7 @@ function checkDensity(slides, plan) {
     const remedy = wantsProse ? "Cut it, or split it: past this much text the audience is reading instead of listening." : `A ${spec2.archetype} carries ${archetype.roles.join(" and ")} text \u2014 the words label the picture, they do not replace it. If the sentences are the slide, either draw what they describe and let them become labels, or plan the slide as the archetype it actually is.`;
     problems.push({
       severity: "warning",
-      message: `slide ${spec2.number} is planned '${spec2.archetype}' (${named2}: ${band3.words[0]}\u2013${band3.words[1]} words) and carries ${measured.words}` + (measured.paragraphs > 1 ? ` in ${measured.paragraphs} paragraphs` : "") + (drawn ? ", alongside its figure" : ", with nothing drawn") + `.
+      message: `slide ${spec2.number} is planned '${spec2.archetype}' (${named3}: ${band3.words[0]}\u2013${band3.words[1]} words) and carries ${measured.words}` + (measured.paragraphs > 1 ? ` in ${measured.paragraphs} paragraphs` : "") + (drawn ? ", alongside its figure" : ", with nothing drawn") + `.
   ${remedy}`
     });
   }
@@ -56921,8 +57258,8 @@ function toPdfAll(sources, outDir) {
 var require2 = createRequire(import.meta.url);
 var scriptDirectory = dirname26(fileURLToPath5(import.meta.url));
 function loadDependency(name) {
-  const named2 = process.env.DECK_RENDERER_NODE_MODULES ?? process.env.PRES_NODE_MODULES;
-  const root2 = named2 ? resolve21(named2) : dependencyRoot();
+  const named3 = process.env.DECK_RENDERER_NODE_MODULES ?? process.env.PRES_NODE_MODULES;
+  const root2 = named3 ? resolve21(named3) : dependencyRoot();
   try {
     return require2(join44(root2, name));
   } catch {
@@ -58301,9 +58638,9 @@ async function renderDocx(exam, output, answers) {
           children: [new TextRun2({ text: "Answer: ____________________", bold: true })]
         }));
       } else {
-        const count2 = defaultResponseLines(question);
-        for (let line2 = 0; line2 < count2; line2 += 1) {
-          pageChildren.push(responseLine(Paragraph2, BorderStyle2, line2 < count2 - 1));
+        const count3 = defaultResponseLines(question);
+        for (let line2 = 0; line2 < count3; line2 += 1) {
+          pageChildren.push(responseLine(Paragraph2, BorderStyle2, line2 < count3 - 1));
         }
       }
     }
@@ -58438,8 +58775,8 @@ async function renderPdf(exam, output, answers) {
         const extra = spareLines(first.layout);
         if (extra.size) {
           const filled = await layoutPdf(exam, answers, fit, extra);
-          const same2 = filled.layout.placed.every((page, at) => page === first.layout.placed[at]);
-          if (filled.pages === first.pages && same2) bytes = filled.bytes;
+          const same3 = filled.layout.placed.every((page, at) => page === first.layout.placed[at]);
+          if (filled.pages === first.pages && same3) bytes = filled.bytes;
         }
       }
       await mkdir2(dirname29(output), { recursive: true });
@@ -58518,8 +58855,8 @@ async function layoutPdf(exam, answers, fit, extraLines = /* @__PURE__ */ new Ma
     y -= after;
     return lines.length;
   };
-  const drawResponseLines = (count2) => {
-    for (let index3 = 0; index3 < count2; index3 += 1) {
+  const drawResponseLines = (count3) => {
+    for (let index3 = 0; index3 < count3; index3 += 1) {
       ensure(22);
       y -= 13;
       page.drawLine({
@@ -59048,11 +59385,11 @@ var bandLayout = (width2, height2, options = {}) => {
   const overlap = options.overlap ?? 48;
   const tallest = Math.floor(budget / width2);
   if (tallest <= overlap * 2) throw new Error(`a ${width2} px wide page cannot be banded within ${budget} pixels`);
-  const count2 = Math.max(options.minBands ?? 8, Math.ceil((height2 - overlap) / (tallest - overlap)));
-  const step = (height2 - overlap) / count2;
+  const count3 = Math.max(options.minBands ?? 8, Math.ceil((height2 - overlap) / (tallest - overlap)));
+  const step = (height2 - overlap) / count3;
   const bandHeight = Math.min(tallest, Math.ceil(step + overlap));
   const bands = [];
-  for (let index3 = 0; index3 < count2; index3 += 1) {
+  for (let index3 = 0; index3 < count3; index3 += 1) {
     const y = Math.round(index3 * step);
     bands.push({ y, height: Math.min(bandHeight, height2 - y) });
   }
@@ -59425,9 +59762,9 @@ var wordsToSegments = (words4) => {
     }
     const start = Number(word?.start ?? 0);
     const end = Number(word?.end ?? start);
-    const speaker = typeof word?.speaker_id === "string" ? word.speaker_id : null;
-    if (current && speaker !== current.speaker) close();
-    if (!current) current = { start, end, parts: [], logprobs: [], speaker };
+    const speaker2 = typeof word?.speaker_id === "string" ? word.speaker_id : null;
+    if (current && speaker2 !== current.speaker) close();
+    if (!current) current = { start, end, parts: [], logprobs: [], speaker: speaker2 };
     current.parts.push(text2);
     current.end = end;
     if (typeof word?.logprob === "number") current.logprobs.push(word.logprob);
@@ -60031,11 +60368,11 @@ var replay = (session, questions) => {
     });
   }
   for (const entry2 of session.steering ?? []) {
-    const when2 = typeof entry2.take_seconds === "number" ? ` (${entry2.take_seconds.toFixed(1)}s into the take)` : "";
+    const when3 = typeof entry2.take_seconds === "number" ? ` (${entry2.take_seconds.toFixed(1)}s into the take)` : "";
     entries2.push({
       at: entry2.at,
       kind: "steering",
-      text: entry2.action === "wait" ? `The professor made the assistant wait${when2}.` : entry2.action === "continue" ? `The professor handed back to the assistant${when2}.` : `The professor told the assistant${when2}, unheard by the student: "${entry2.text ?? ""}"`
+      text: entry2.action === "wait" ? `The professor made the assistant wait${when3}.` : entry2.action === "continue" ? `The professor handed back to the assistant${when3}.` : `The professor told the assistant${when3}, unheard by the student: "${entry2.text ?? ""}"`
     });
   }
   for (const answer of session.answers) {
@@ -60355,28 +60692,28 @@ var checkDefence = (options) => {
   const evaluations = bundle.evaluations ?? [];
   const result = { evaluations: [], removed: [], said: [] };
   const seen = /* @__PURE__ */ new Set();
-  for (const mark of marks) {
-    const criterion2 = criteria.get(mark.criterion);
+  for (const mark2 of marks) {
+    const criterion2 = criteria.get(mark2.criterion);
     if (!criterion2) {
-      throw new Error(`${mark.criterion} is not a criterion of ${submission.assessment_id} (${[...criteria.keys()].join(", ")})`);
+      throw new Error(`${mark2.criterion} is not a criterion of ${submission.assessment_id} (${[...criteria.keys()].join(", ")})`);
     }
-    if (seen.has(mark.criterion)) throw new Error(`${mark.criterion} is marked twice in one list`);
-    seen.add(mark.criterion);
-    if (mark.outcome !== "clear" && !DEFENCE_CHECKS.includes(mark.outcome)) {
-      throw new Error(`${mark.outcome} is not confirmed, partly, not_confirmed or clear`);
+    if (seen.has(mark2.criterion)) throw new Error(`${mark2.criterion} is marked twice in one list`);
+    seen.add(mark2.criterion);
+    if (mark2.outcome !== "clear" && !DEFENCE_CHECKS.includes(mark2.outcome)) {
+      throw new Error(`${mark2.outcome} is not confirmed, partly, not_confirmed or clear`);
     }
     const maximum = Number(criterion2.maximum_score);
-    if (mark.score != null && (!Number.isFinite(mark.score) || mark.score < 0 || mark.score > maximum)) {
-      throw new Error(`${mark.criterion}: ${mark.score} is outside 0\u2013${maximum}`);
+    if (mark2.score != null && (!Number.isFinite(mark2.score) || mark2.score < 0 || mark2.score > maximum)) {
+      throw new Error(`${mark2.criterion}: ${mark2.score} is outside 0\u2013${maximum}`);
     }
-    const before = evaluations.find((entry2) => entry2.submission_id === submission.submission_id && entry2.criterion_id === mark.criterion) ?? null;
-    const id2 = before?.evaluation_id ?? evaluationId(submission.student_id, mark.criterion);
+    const before = evaluations.find((entry2) => entry2.submission_id === submission.submission_id && entry2.criterion_id === mark2.criterion) ?? null;
+    const id2 = before?.evaluation_id ?? evaluationId(submission.student_id, mark2.criterion);
     const written = writtenDecision(before);
     const extensions = { ...before?.extensions ?? {} };
     const history = Array.isArray(extensions.history) ? [...extensions.history] : [];
-    if (mark.outcome === "clear") {
+    if (mark2.outcome === "clear") {
       if (!before || before.extensions?.decided_via !== DEFENCE_VIA) {
-        result.said.push(`${mark.criterion}: no defence mark to clear`);
+        result.said.push(`${mark2.criterion}: no defence mark to clear`);
         continue;
       }
       if (!written) {
@@ -60390,7 +60727,7 @@ var checkDefence = (options) => {
         } else {
           result.removed.push(id2);
         }
-        result.said.push(`${mark.criterion}: defence cleared, no mark before it`);
+        result.said.push(`${mark2.criterion}: defence cleared, no mark before it`);
         continue;
       }
       const restored = { ...written.decision };
@@ -60406,25 +60743,25 @@ var checkDefence = (options) => {
       result.evaluations.push({
         evaluation_id: id2,
         submission_id: submission.submission_id,
-        criterion_id: mark.criterion,
+        criterion_id: mark2.criterion,
         ...before.ai_suggestion ? { ai_suggestion: before.ai_suggestion } : {},
         professor_decision: Object.fromEntries(Object.entries(restored).filter(([, value]) => value != null)),
         status: status ?? (before.ai_suggestion && Number(before.ai_suggestion.score) !== Number(restored.score) ? "overridden" : "approved"),
         ...Object.keys(extensions).length ? { extensions } : {}
       });
-      result.said.push(`${mark.criterion}: defence cleared, back to ${restored.score}`);
+      result.said.push(`${mark2.criterion}: defence cleared, back to ${restored.score}`);
       continue;
     }
     const base = written ? Number(written.decision.score) : null;
     let score;
-    if (mark.score != null) score = round3(mark.score);
-    else if (mark.outcome === "not_confirmed") score = 0;
+    if (mark2.score != null) score = round3(mark2.score);
+    else if (mark2.outcome === "not_confirmed") score = 0;
     else if (base == null) {
-      throw new Error(`${mark.criterion} has no mark yet, so "${mark.outcome}" needs a --score (0\u2013${maximum})`);
-    } else score = mark.outcome === "partly" ? round3(base * activeProfile().marking.defence.partial_factor) : base;
+      throw new Error(`${mark2.criterion} has no mark yet, so "${mark2.outcome}" needs a --score (0\u2013${maximum})`);
+    } else score = mark2.outcome === "partly" ? round3(base * activeProfile().marking.defence.partial_factor) : base;
     const previous = before && ["approved", "overridden"].includes(before.status) ? before.professor_decision : null;
-    if (previous && before.extensions?.decided_via === DEFENCE_VIA && previous.defence === mark.outcome && Number(previous.score) === score) {
-      result.said.push(`${mark.criterion}: already ${mark.outcome}, ${score}`);
+    if (previous && before.extensions?.decided_via === DEFENCE_VIA && previous.defence === mark2.outcome && Number(previous.score) === score) {
+      result.said.push(`${mark2.criterion}: already ${mark2.outcome}, ${score}`);
       continue;
     }
     if (previous) {
@@ -60441,17 +60778,17 @@ var checkDefence = (options) => {
       extensions.history = history;
     }
     extensions.decided_via = DEFENCE_VIA;
-    const comment = SAID[mark.outcome] + (base != null ? ` (written ${base})` : "");
+    const comment = SAID[mark2.outcome] + (base != null ? ` (written ${base})` : "");
     result.evaluations.push({
       evaluation_id: id2,
       submission_id: submission.submission_id,
-      criterion_id: mark.criterion,
+      criterion_id: mark2.criterion,
       ...before?.ai_suggestion ? { ai_suggestion: before.ai_suggestion } : {},
-      professor_decision: { score, comment, decided_by: by, decided_at: at, defence: mark.outcome },
+      professor_decision: { score, comment, decided_by: by, decided_at: at, defence: mark2.outcome },
       status: before?.ai_suggestion && Number(before.ai_suggestion.score) !== score ? "overridden" : "approved",
       extensions
     });
-    result.said.push(`${mark.criterion}: ${mark.outcome.replace("_", " ")}, ${base != null ? `${base} \u2192 ` : ""}${score} of ${maximum}`);
+    result.said.push(`${mark2.criterion}: ${mark2.outcome.replace("_", " ")}, ${base != null ? `${base} \u2192 ` : ""}${score} of ${maximum}`);
   }
   return result;
 };
@@ -60673,8 +61010,8 @@ var policyImpact = (bundle, runId, proposal, options = {}) => {
   const groups = run3.extensions?.lms?.canvas_assignment_groups ?? {};
   const canvasCourses2 = Object.keys(run3.extensions?.lms?.canvas_courses ?? {});
   const hasCanvas = canvasCourses2.length > 0 || Boolean(run3.extensions?.lms?.canvas_course_id);
-  const named2 = new Set(Object.values(proposal.assignments).map((entry2) => entry2.component).filter(Boolean));
-  const needsGroup = hasCanvas ? [...named2].filter((id2) => !groups[id2]) : [];
+  const named3 = new Set(Object.values(proposal.assignments).map((entry2) => entry2.component).filter(Boolean));
+  const needsGroup = hasCanvas ? [...named3].filter((id2) => !groups[id2]) : [];
   const orphanGroups = Object.keys(groups).filter((id2) => !newBlocks.has(id2));
   const totalsOf = (b) => {
     const book = gradebookPayload(approvedView(b), runId, {});
@@ -60706,7 +61043,7 @@ var policyImpact = (bundle, runId, proposal, options = {}) => {
     });
   }
   students2.sort((a, c) => Math.abs(c.delta) - Math.abs(a.delta) || a.student_id.localeCompare(c.student_id));
-  const empty = proposal.components.filter((c) => c.weight > 0 && !proposal.components.some((child) => child.parent === c.component_id) && !named2.has(c.component_id)).map((c) => c.component_id);
+  const empty = proposal.components.filter((c) => c.weight > 0 && !proposal.components.some((child) => child.parent === c.component_id) && !named3.has(c.component_id)).map((c) => c.component_id);
   const sentAffected = lms2.filter((entry2) => entry2.sent > 0);
   const errors = issuesAfter.filter((issue) => issue.level === "error");
   const topSum = proposal.components.filter((c) => !c.parent).reduce((sum, c) => sum + c.weight, 0);
@@ -60940,10 +61277,10 @@ var planRecordings = (context) => {
     const identity = identify({ pages: "1", ...said2 }, { store: context.store, salt: context.salt, enrolled: context.enrolled, partial: true });
     return "student" in identity ? { file, original, seconds, student: identity.student, ...identity.match ? { match: identity.match } : {} } : { file, original, seconds, problem: identity.problem };
   });
-  const count2 = /* @__PURE__ */ new Map();
-  for (const entry2 of entries2) if (entry2.student) count2.set(entry2.student, (count2.get(entry2.student) ?? 0) + 1);
+  const count3 = /* @__PURE__ */ new Map();
+  for (const entry2 of entries2) if (entry2.student) count3.set(entry2.student, (count3.get(entry2.student) ?? 0) + 1);
   for (const entry2 of entries2) {
-    if (entry2.student && count2.get(entry2.student) > 1) {
+    if (entry2.student && count3.get(entry2.student) > 1) {
       entry2.problem = `${entry2.student} has more than one recording here \u2014 skip: the one that is not the defence`;
       delete entry2.student;
     }
@@ -61047,7 +61384,7 @@ var importMaterial = (options) => {
     }
   }
   const chrome = new Set(
-    [...appearances].filter(([, count2]) => slides.length >= 4 && count2 >= slides.length * 0.8).map(([run3]) => run3)
+    [...appearances].filter(([, count3]) => slides.length >= 4 && count3 >= slides.length * 0.8).map(([run3]) => run3)
   );
   const titleOf = (slide) => {
     const candidate = slide.runs.find((run3) => !chrome.has(run3) && !/^\d+$/.test(run3));
@@ -61258,7 +61595,7 @@ var conceptsOf = (b, assessment) => {
 var percentileIn = (scores, score) => {
   const below = scores.filter((s) => s < score).length;
   const level = scores.filter((s) => s === score).length;
-  const at = (count2) => roundHalfEven(count2 / scores.length * 100, 1);
+  const at = (count3) => roundHalfEven(count3 / scores.length * 100, 1);
   return { low: at(below), mid: at(below + level / 2), high: at(below + level) };
 };
 var mean2 = (values2) => values2.length ? roundHalfEven(values2.reduce((sum, v) => sum + v, 0) / values2.length, 1) : null;
@@ -61402,15 +61739,15 @@ var standingProfile = (b, courseVersionId, options = {}) => {
       }
       if (against.size < MIN_AGAINST) continue;
       s.checked += 1;
-      const mark = meanRange(here);
+      const mark2 = meanRange(here);
       const rest2 = meanRange(there);
-      const distance = apart(mark, rest2);
+      const distance = apart(mark2, rest2);
       if (Math.abs(distance) < OUT_OF_LINE) continue;
       s.out_of_line.push({
         assessment_id: assessmentId,
         setting: settingById.get(assessmentId) ?? null,
         concepts: shared.sort(),
-        here: mark,
+        here: mark2,
         there: rest2,
         distance,
         against: [...against].sort()
@@ -61636,6 +61973,431 @@ var sharedAnswers = (b, courseVersionId, options = {}) => {
     recurring: [...seen.values()].filter((entry2) => entry2.exams.length >= 2).sort((a, c) => c.exams.length - a.exams.length),
     notes
   };
+};
+
+// src/my-course.ts
+var MY_COURSE_VERSION = "my-course/2026.12.2";
+var instant = (stamp) => {
+  const at = stamp ? Date.parse(stamp) : NaN;
+  return Number.isFinite(at) ? at : null;
+};
+var myCourses = (bundle, runId, options = {}) => {
+  const { student = null, now = Date.now() } = options;
+  const b = approvedView(bundle);
+  const run3 = runById(b).get(runId);
+  if (!run3) throw new Error(`no course run '${runId}'`);
+  const enrolled = enrolledIn(b, runId, { roles: /* @__PURE__ */ new Set(["student", "auditor"]) }).filter(
+    (entry2) => student === null || entry2.student_id === student
+  );
+  if (student !== null && !enrolled.length) throw new Error(`${student} is not an active student of ${runId}`);
+  const book = gradebookPayload(b, runId, { now });
+  const records2 = new Map(b.assessments.map((entry2) => [entry2.assessment_id, entry2]));
+  const submissions = new Map(b.submissions.map((entry2) => [entry2.submission_id, entry2]));
+  const feedback = new Map(feedbackOf(b).map((entry2) => [entry2.submission_id, entry2]));
+  const evaluations = new Map(b.evaluations.map((entry2) => [entry2.evaluation_id, entry2]));
+  const feedbackFor = (row) => {
+    const record2 = feedback.get(row.submission_id);
+    if (!record2 || record2.student_id !== row.student_id || stalePoints(record2, evaluations).length) return null;
+    const parts = new Map(row.criteria.map((c) => [c.criterion_id, c]));
+    const points = record2.points.map((point) => {
+      const part = parts.get(point.criterion_id);
+      return part && Math.abs(Number(part.score) - Number(point.score)) < 1e-9 ? { part: String(part.title), score: Number(point.score), location: point.location ?? null, text: String(point.text) } : null;
+    });
+    return points.every((point) => point !== null) ? { points, next_step: String(record2.next_step) } : null;
+  };
+  const totals3 = new Map(book.totals.map((entry2) => [entry2.student_id, entry2]));
+  const today2 = localDate(new Date(now).toISOString(), run3.timezone);
+  const outlines = /* @__PURE__ */ new Map();
+  const outlineOf = (group3) => {
+    if (!outlines.has(group3)) outlines.set(group3, outlinePayload(b, runId, today2, group3 ? { groups: [group3] } : {}));
+    return outlines.get(group3);
+  };
+  const graded = book.assessments.map((entry2) => ({
+    entry: entry2,
+    record: records2.get(entry2.assessment_id),
+    rows: new Map(entry2.rows.map((row) => [row.student_id, row])),
+    anybody: entry2.rows.some((row) => row.submission_id)
+  }));
+  return enrolled.map((enrolment) => {
+    const studentId = enrolment.student_id;
+    const outline = outlineOf(String(enrolment.group ?? "").trim());
+    const work = graded.map(({ entry: entry2, record: record2, rows, anybody }) => {
+      const row = rows.get(studentId);
+      const submission = row?.submission_id ? submissions.get(row.submission_id) : null;
+      const decidedByCase = row?.integrity && row.integrity.state !== "cleared";
+      const due = instant(entry2.due_at);
+      const state = (() => {
+        if (row?.status === "voided") return "not_counted";
+        if (row?.status === "graded" && row.score !== null) return "graded";
+        if (submission) {
+          return row.criteria.some((c) => c.score !== null) ? "being_graded" : "submitted";
+        }
+        if (due !== null && due > now) return "to_do";
+        if (!anybody && row?.score == null) return due === null ? "to_do" : "not_recorded";
+        return "not_submitted";
+      })();
+      const shown3 = state === "graded" || state === "not_submitted" && row?.score === 0 && !row.blocked.length;
+      const setting = settingOf(record2).setting;
+      return {
+        assessment_id: entry2.assessment_id,
+        title: entry2.title,
+        type: entry2.type,
+        description: setting === "unsupervised" ? record2.description ?? null : null,
+        weight: entry2.weight,
+        block: entry2.component,
+        maximum: entry2.maximum,
+        opens_at: record2.opens_at ?? null,
+        due_at: entry2.due_at,
+        in_class: setting === null ? null : setting === "supervised",
+        state,
+        submitted_at: submission?.submitted_at ?? null,
+        late: submission?.status === "late",
+        score: shown3 ? row.score : null,
+        before_curve: state === "graded" && !decidedByCase ? row.raw_score ?? null : null,
+        parts: state === "graded" && !decidedByCase ? row.criteria.map((c) => ({ title: String(c.title), score: Number(c.score), maximum: Number(c.maximum) })) : [],
+        feedback: state === "graded" && !decidedByCase ? feedbackFor(row) : null
+      };
+    });
+    const at = (entry2) => instant(entry2.due_at) ?? Number.POSITIVE_INFINITY;
+    work.sort((a, z) => at(a) === at(z) ? a.title.localeCompare(z.title) : at(a) - at(z));
+    const total = totals3.get(studentId);
+    const parents = new Map((run3.grading_scheme?.components ?? []).map((c) => [c.component_id, c.parent ?? null]));
+    return {
+      version: MY_COURSE_VERSION,
+      made_at: new Date(now).toISOString(),
+      student_id: studentId,
+      course: {
+        run_id: runId,
+        title: outline.run.title,
+        term: outline.run.term,
+        timezone: outline.run.timezone,
+        start_date: outline.run.start_date,
+        end_date: outline.run.end_date,
+        instructors: outline.run.instructors
+      },
+      current_week: outline.current_week,
+      weeks: outline.weeks.map((week) => ({
+        week: week.week,
+        starts_on: week.starts_on,
+        ends_on: week.ends_on,
+        topics: week.modules.map((module) => ({
+          title: module.title,
+          description: module.description,
+          concepts: module.concepts.map((concept) => String(concept.title ?? concept.id))
+        })),
+        meetings: week.meetings.map((meeting2) => ({
+          title: meeting2.title,
+          type: meeting2.type,
+          scheduled_at: meeting2.scheduled_at,
+          duration_minutes: meeting2.duration_minutes,
+          location: meeting2.location,
+          preparation: meeting2.preparation,
+          materials: meeting2.resources.map((resource) => ({ title: resource.title, url: resource.url }))
+        }))
+      })),
+      work,
+      next: work.filter((entry2) => entry2.state === "to_do").map((entry2) => entry2.assessment_id),
+      missing: work.filter((entry2) => entry2.state === "not_submitted").map((entry2) => entry2.assessment_id),
+      marks: {
+        percent_so_far: total?.percent_of_graded ?? null,
+        weight_graded: total?.weight_graded ?? 0,
+        score: total?.score ?? null,
+        points: total?.points ?? null,
+        complete: total?.complete ?? false,
+        blocks: (total?.components ?? []).map((block2) => ({
+          id: block2.component_id,
+          title: block2.title,
+          parent: parents.get(block2.component_id) ?? null,
+          weight: block2.weight,
+          percent_so_far: block2.percent_of_graded,
+          score: block2.score ?? null,
+          points: block2.points ?? null,
+          complete: block2.complete
+        }))
+      }
+    };
+  });
+};
+
+// src/my-course-page.ts
+var WORDS = {
+  en: {
+    locale: "en-GB",
+    home: "Home",
+    work: "My work",
+    marks: "My marks",
+    course: "Course",
+    preview: "Preview: this is what the student sees. Nothing has been sent.",
+    week: (n, of) => `Week ${n} of ${of}`,
+    before: (day) => `The course starts on ${day}.`,
+    after: "The course has ended.",
+    soFar: "Your marks so far",
+    noMarks: "No marks yet.",
+    covers: (share) => `Counts the ${share} of the course graded so far. It is not a final grade.`,
+    final: "All of the course is graded.",
+    earned: (score, points) => `${score} of ${points} points earned so far`,
+    next: "Coming up",
+    nothingNext: "Nothing is due.",
+    missing: "Missed or not handed in",
+    missingNote: "If one of these is wrong, tell your professor.",
+    thisWeek: "This week",
+    noTopic: "The topic is not published yet.",
+    due: (when3) => `due ${when3}`,
+    on: (when3) => when3,
+    noDate: "no date yet",
+    ofCourse: (share) => `${share} of the course`,
+    late: "handed in late",
+    states: {
+      to_do: "To do",
+      not_submitted: "Not handed in",
+      not_recorded: "Not recorded yet",
+      submitted: "Handed in",
+      being_graded: "Being graded",
+      graded: "Graded",
+      not_counted: "Not counted"
+    },
+    upcoming: "Coming up",
+    nothingRecorded: "Nothing recorded",
+    curve: (raw, max) => `${raw} of ${max} before the class curve`,
+    about: "What it asks for",
+    parts: "Marks by part",
+    feedback: "Feedback",
+    nextStep: "Next step",
+    why: "Ask why",
+    help: "Study help",
+    helpNote: "Ask about your marks and deadlines, or about a topic.",
+    ask: "Ask the assistant",
+    check: "Check yourself",
+    other: "Other work",
+    notGraded: "nothing graded yet",
+    minutes: (n) => `${n} min`,
+    prepare: "Before class",
+    asOf: (when3) => `As of ${when3}`,
+    courses: "My courses",
+    signOut: "Sign out",
+    switchTo: "\u0420\u0443\u0441\u0441\u043A\u0438\u0439"
+  },
+  ru: {
+    locale: "ru-RU",
+    home: "\u0413\u043B\u0430\u0432\u043D\u0430\u044F",
+    work: "\u041C\u043E\u0438 \u0440\u0430\u0431\u043E\u0442\u044B",
+    marks: "\u041C\u043E\u0438 \u043E\u0446\u0435\u043D\u043A\u0438",
+    course: "\u041A\u0443\u0440\u0441",
+    preview: "\u041F\u0440\u0435\u0434\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440: \u0442\u0430\u043A \u044D\u0442\u043E \u0432\u0438\u0434\u0438\u0442 \u0441\u0442\u0443\u0434\u0435\u043D\u0442. \u041D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u0435\u043D\u043E.",
+    week: (n, of) => `\u041D\u0435\u0434\u0435\u043B\u044F ${n} \u0438\u0437 ${of}`,
+    before: (day) => `\u041A\u0443\u0440\u0441 \u043D\u0430\u0447\u0438\u043D\u0430\u0435\u0442\u0441\u044F ${day}.`,
+    after: "\u041A\u0443\u0440\u0441 \u0437\u0430\u0432\u0435\u0440\u0448\u0451\u043D.",
+    soFar: "\u0412\u0430\u0448 \u0440\u0435\u0437\u0443\u043B\u044C\u0442\u0430\u0442 \u043D\u0430 \u0441\u0435\u0433\u043E\u0434\u043D\u044F",
+    noMarks: "\u041E\u0446\u0435\u043D\u043E\u043A \u043F\u043E\u043A\u0430 \u043D\u0435\u0442.",
+    covers: (share) => `\u0423\u0447\u0442\u0435\u043D\u0430 \u0443\u0436\u0435 \u043E\u0446\u0435\u043D\u0451\u043D\u043D\u0430\u044F \u0447\u0430\u0441\u0442\u044C \u043A\u0443\u0440\u0441\u0430: ${share}. \u042D\u0442\u043E \u043D\u0435 \u0438\u0442\u043E\u0433\u043E\u0432\u0430\u044F \u043E\u0446\u0435\u043D\u043A\u0430.`,
+    final: "\u0412\u0435\u0441\u044C \u043A\u0443\u0440\u0441 \u043E\u0446\u0435\u043D\u0451\u043D.",
+    earned: (score, points) => `\u043D\u0430\u0431\u0440\u0430\u043D\u043E ${score} \u0438\u0437 ${points} \u0431\u0430\u043B\u043B\u043E\u0432`,
+    next: "\u0411\u043B\u0438\u0436\u0430\u0439\u0448\u0435\u0435",
+    nothingNext: "\u041D\u0438\u0447\u0435\u0433\u043E \u0441\u0434\u0430\u0432\u0430\u0442\u044C \u043D\u0435 \u043D\u0443\u0436\u043D\u043E.",
+    missing: "\u041F\u0440\u043E\u043F\u0443\u0449\u0435\u043D\u043E \u0438\u043B\u0438 \u043D\u0435 \u0441\u0434\u0430\u043D\u043E",
+    missingNote: "\u0415\u0441\u043B\u0438 \u0437\u0434\u0435\u0441\u044C \u043E\u0448\u0438\u0431\u043A\u0430, \u0441\u043E\u043E\u0431\u0449\u0438\u0442\u0435 \u043F\u0440\u0435\u043F\u043E\u0434\u0430\u0432\u0430\u0442\u0435\u043B\u044E.",
+    thisWeek: "\u041D\u0430 \u044D\u0442\u043E\u0439 \u043D\u0435\u0434\u0435\u043B\u0435",
+    noTopic: "\u0422\u0435\u043C\u0430 \u043F\u043E\u043A\u0430 \u043D\u0435 \u043E\u043F\u0443\u0431\u043B\u0438\u043A\u043E\u0432\u0430\u043D\u0430.",
+    due: (when3) => `\u0441\u0440\u043E\u043A: ${when3}`,
+    on: (when3) => when3,
+    noDate: "\u0434\u0430\u0442\u0430 \u043D\u0435 \u043D\u0430\u0437\u043D\u0430\u0447\u0435\u043D\u0430",
+    ofCourse: (share) => `${share} \u043A\u0443\u0440\u0441\u0430`,
+    late: "\u0441\u0434\u0430\u043D\u043E \u0441 \u043E\u043F\u043E\u0437\u0434\u0430\u043D\u0438\u0435\u043C",
+    states: {
+      to_do: "\u041D\u0443\u0436\u043D\u043E \u0441\u0434\u0435\u043B\u0430\u0442\u044C",
+      not_submitted: "\u041D\u0435 \u0441\u0434\u0430\u043D\u043E",
+      not_recorded: "\u041F\u043E\u043A\u0430 \u043D\u0435 \u0432\u043D\u0435\u0441\u0435\u043D\u043E",
+      submitted: "\u0421\u0434\u0430\u043D\u043E",
+      being_graded: "\u041F\u0440\u043E\u0432\u0435\u0440\u044F\u0435\u0442\u0441\u044F",
+      graded: "\u041E\u0446\u0435\u043D\u0435\u043D\u043E",
+      not_counted: "\u041D\u0435 \u0443\u0447\u0438\u0442\u044B\u0432\u0430\u0435\u0442\u0441\u044F"
+    },
+    upcoming: "\u041F\u0440\u0435\u0434\u0441\u0442\u043E\u0438\u0442",
+    nothingRecorded: "\u041D\u0435\u0442 \u0437\u0430\u043F\u0438\u0441\u0438",
+    curve: (raw, max) => `${raw} \u0438\u0437 ${max} \u0434\u043E \u043F\u0435\u0440\u0435\u0441\u0447\u0451\u0442\u0430 \u043F\u043E \u0433\u0440\u0443\u043F\u043F\u0435`,
+    about: "\u0427\u0442\u043E \u043D\u0443\u0436\u043D\u043E \u0441\u0434\u0435\u043B\u0430\u0442\u044C",
+    parts: "\u0411\u0430\u043B\u043B\u044B \u043F\u043E \u0447\u0430\u0441\u0442\u044F\u043C",
+    feedback: "\u041E\u0442\u0437\u044B\u0432",
+    nextStep: "\u0427\u0442\u043E \u0434\u0435\u043B\u0430\u0442\u044C \u0434\u0430\u043B\u044C\u0448\u0435",
+    why: "\u0421\u043F\u0440\u043E\u0441\u0438\u0442\u044C, \u043F\u043E\u0447\u0435\u043C\u0443",
+    help: "\u041F\u043E\u043C\u043E\u0449\u044C \u0432 \u0443\u0447\u0451\u0431\u0435",
+    helpNote: "\u0421\u043F\u0440\u043E\u0441\u0438\u0442\u0435 \u043E\u0431 \u043E\u0446\u0435\u043D\u043A\u0430\u0445, \u0441\u0440\u043E\u043A\u0430\u0445 \u0438\u043B\u0438 \u043E \u0442\u0435\u043C\u0435 \u043A\u0443\u0440\u0441\u0430.",
+    ask: "\u0421\u043F\u0440\u043E\u0441\u0438\u0442\u044C \u0430\u0441\u0441\u0438\u0441\u0442\u0435\u043D\u0442\u0430",
+    check: "\u041F\u0440\u043E\u0432\u0435\u0440\u0438\u0442\u044C \u0441\u0435\u0431\u044F",
+    other: "\u0414\u0440\u0443\u0433\u0438\u0435 \u0440\u0430\u0431\u043E\u0442\u044B",
+    notGraded: "\u043F\u043E\u043A\u0430 \u043D\u0438\u0447\u0435\u0433\u043E \u043D\u0435 \u043E\u0446\u0435\u043D\u0435\u043D\u043E",
+    minutes: (n) => `${n} \u043C\u0438\u043D`,
+    prepare: "\u0414\u043E \u0437\u0430\u043D\u044F\u0442\u0438\u044F",
+    asOf: (when3) => `\u041F\u043E \u0441\u043E\u0441\u0442\u043E\u044F\u043D\u0438\u044E \u043D\u0430 ${when3}`,
+    courses: "\u041C\u043E\u0438 \u043A\u0443\u0440\u0441\u044B",
+    signOut: "\u0412\u044B\u0439\u0442\u0438",
+    switchTo: "English"
+  }
+};
+var speaker = (course, lang) => {
+  const w = WORDS[lang];
+  const zone = course.timezone;
+  const say = (options, timeZone = zone) => new Intl.DateTimeFormat(w.locale, { ...options, timeZone });
+  const moment = say({ weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const plain3 = say({ day: "numeric", month: "short" }, "UTC");
+  const number2 = new Intl.NumberFormat(w.locale, { maximumFractionDigits: 2 });
+  const share = new Intl.NumberFormat(w.locale, { style: "percent", maximumFractionDigits: 1 });
+  return {
+    w,
+    at: (stamp) => moment.format(new Date(stamp)),
+    /** A date with no time in it: already local, so no zone is applied. */
+    day: (day) => plain3.format(/* @__PURE__ */ new Date(`${day}T00:00:00Z`)),
+    n: (value) => number2.format(value),
+    share: (value) => share.format(value),
+    stateOf: (work) => work.state === "to_do" && work.in_class ? w.upcoming : work.state === "not_submitted" && work.in_class !== false ? w.nothingRecorded : w.states[work.state]
+  };
+};
+var when = (work, s) => !work.due_at ? s.w.noDate : work.in_class ? s.w.on(s.at(work.due_at)) : s.w.due(s.at(work.due_at));
+var mark = (work, s) => work.score === null ? "" : `${s.n(work.score)} / ${s.n(work.maximum)}`;
+var myCourseText = (my, lang = "en") => {
+  const s = speaker(my.course, lang);
+  const { marks } = my;
+  return [
+    `${my.student_id} \xB7 ${my.course.title}${my.current_week ? ` \xB7 ${s.w.week(my.current_week, my.weeks.length)}` : ""}`,
+    `  ${s.w.soFar}: ${marks.percent_so_far === null ? s.w.noMarks : `${s.share(marks.percent_so_far / 100)}. ${marks.complete ? s.w.final : s.w.covers(s.share(marks.weight_graded))}`}`,
+    ...my.work.map((work) => `  ${(mark(work, s) || s.stateOf(work)).padEnd(18)} ${work.title} (${when(work, s)})`)
+  ].join("\n");
+};
+
+// src/my-course-send.ts
+import { createHash as createHash18 } from "node:crypto";
+import { gzipSync } from "node:zlib";
+var sha256 = (text2) => createHash18("sha256").update(text2).digest("hex");
+var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+var coursePackage = (bundle, runId, people, now = Date.now()) => {
+  const sent = [];
+  const without = [];
+  const owner = /* @__PURE__ */ new Map();
+  const snapshots = myCourses(bundle, runId, { now });
+  if (!snapshots.length) throw new Error(`${runId} has no active students, so there is nothing to send`);
+  for (const snapshot of snapshots) {
+    const id2 = snapshot.student_id;
+    const email = String(people[id2]?.email ?? "").trim().toLowerCase();
+    if (!EMAIL.test(email)) {
+      without.push(id2);
+      continue;
+    }
+    if (owner.has(email)) throw new Error(`${owner.get(email)} and ${id2} have the same email address in the roster; correct it first`);
+    owner.set(email, id2);
+    const { made_at: _, ...said2 } = snapshot;
+    sent.push({ student_id: id2, email, digest: sha256(JSON.stringify([email, said2])), snapshot });
+  }
+  if (!sent.length) throw new Error(`no student of ${runId} has an email address in the roster, so nobody could sign in`);
+  return { run_id: runId, title: snapshots[0].course.title, people: sent, without_email: without };
+};
+var ask = async (connection, transport, method, runId, body = null, part = "") => {
+  const response = await transport.request(method, `${connection.baseUrl.replace(/\/+$/, "")}/api/courses/${encodeURIComponent(runId)}${part}`, {
+    headers: {
+      Authorization: `Bearer ${tokenFor(connection)}`,
+      Accept: "application/json",
+      ...body === null ? {} : { "Content-Type": "application/json", "Content-Encoding": "gzip" }
+    },
+    body: body === null ? null : gzipSync(JSON.stringify(body))
+  });
+  if (response.status >= 200 && response.status < 300 || response.status === 404) return response;
+  if (response.status === 401) throw new Error(`the students' site refused the key in ${connection.tokenEnv}`);
+  let why = "";
+  try {
+    why = String(JSON.parse(response.body).error ?? "");
+  } catch {
+  }
+  throw new Error(`the students' site answered ${response.status}${why ? `: ${why}` : ""}`);
+};
+var heldBy = async (connection, transport, runId) => {
+  const response = await ask(connection, transport, "GET", runId);
+  let answer = null;
+  try {
+    answer = JSON.parse(response.body);
+  } catch {
+  }
+  if (response.status === 404 && answer?.held === false) return null;
+  if (response.status === 404 || !answer?.people) throw new Error(`${connection.baseUrl} is not the students' site, or is an older one`);
+  return answer;
+};
+var codeOf = (site, course) => sha256(JSON.stringify([MY_COURSE_VERSION, site, course.run_id, course.title, course.people.map((person) => [person.student_id, person.digest]), course.without_email])).slice(0, 16);
+var planSend = async (course, connection, transport = new FetchTransport()) => {
+  const held3 = await heldBy(connection, transport, course.run_id);
+  const before = held3?.people ?? {};
+  const has = (id2) => Object.hasOwn(before, id2);
+  const now = new Set(course.people.map((person) => person.student_id));
+  const ids = (test) => course.people.filter(test).map((person) => person.student_id);
+  return {
+    ...course,
+    site: connection.baseUrl,
+    code: codeOf(connection.baseUrl, course),
+    sent_at: held3?.sent_at ?? null,
+    fresh: ids((person) => !has(person.student_id)),
+    changed: ids((person) => has(person.student_id) && before[person.student_id] !== person.digest),
+    same: ids((person) => has(person.student_id) && before[person.student_id] === person.digest),
+    leaving: Object.keys(before).filter((id2) => !now.has(id2)).sort()
+  };
+};
+var sendCourse = async (course, code, connection, transport = new FetchTransport(6e4)) => {
+  if (codeOf(connection.baseUrl, course) !== code) {
+    throw new Error("not sent: the course has changed since that plan was made. Read the plan again");
+  }
+  const response = await ask(connection, transport, "PUT", course.run_id, {
+    version: MY_COURSE_VERSION,
+    title: course.title,
+    people: course.people
+  });
+  if (response.status === 404) throw new Error(`${connection.baseUrl} is not the students' site, or is an older one`);
+  return course.people.length;
+};
+var heldPages = async (connection, runId, transport = new FetchTransport()) => {
+  const held3 = await heldBy(connection, transport, runId);
+  return held3 && Object.keys(held3.people).length;
+};
+var pageAssistant = async (connection, runId, transport = new FetchTransport()) => {
+  const held3 = await heldBy(connection, transport, runId);
+  if (!held3) throw new Error(`${connection.baseUrl} does not have ${runId} yet; send the students' pages first`);
+  if (!held3.assistant) throw new Error(`${connection.baseUrl} has no assistant for students' pages, or is an older one`);
+  return held3.assistant;
+};
+var setPageAssistant = async (connection, runId, daily, transport = new FetchTransport()) => {
+  const response = await ask(connection, transport, "PUT", runId, { daily }, "/assistant");
+  if (response.status === 404) throw new Error(`${connection.baseUrl} does not have ${runId} yet; send the students' pages first`);
+};
+var assistantText = (runId, site, state, wanted) => [
+  `The assistant on the students' pages of ${runId} (${site}): ${state.daily === null ? "off" : `on, up to ${state.daily} questions and checks a day for each student`}.`,
+  `In the last week: ${count2(state.week, "question")} from ${count2(state.students, "student")}. This month: ${Math.round(100 * state.tokens / state.monthly)}% of what the site lets a course spend.`,
+  ...wanted === void 0 ? [] : [
+    "",
+    ...wanted === null ? ["It would be turned off for every student at once. What they asked stays on the site for 30 days, their checks while they are in the class, unless they erase them."] : [
+      `It would be on, up to ${wanted} questions and checks a day for each student.`,
+      "What this lets out: when a student asks, their question, accepted marks, accepted feedback, deadlines and the course plan go from the site to the AI model it uses. Not their name, address or pseudonym, and nothing of other students.",
+      "It explains marks from the accepted feedback only, does not do graded work, and changes nothing. You see how much it is used, not what is asked. A self-check gives no mark."
+    ],
+    "",
+    "Nothing has been changed."
+  ]
+].join("\n");
+var withdrawCourse = async (connection, runId, transport = new FetchTransport()) => {
+  const pages = await heldPages(connection, runId, transport);
+  if (pages !== null) await ask(connection, transport, "DELETE", runId);
+  return pages;
+};
+var count2 = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+var named = (label, ids) => ids.length ? [`${label}: ${ids.slice(0, 20).join(", ")}${ids.length > 20 ? `, and ${ids.length - 20} more` : ""}`] : [];
+var planText = (plan) => {
+  const marks = plan.people.reduce((sum, person) => sum + person.snapshot.work.filter((entry2) => entry2.state === "graded").length, 0);
+  return [
+    `${plan.title} (${plan.run_id}) \u2192 ${plan.site}`,
+    plan.sent_at ? `Last sent ${plan.sent_at}.` : "The site does not have this course yet.",
+    "",
+    `${count2(plan.people.length, "student")}: ${plan.fresh.length} new, ${plan.changed.length} changed, ${plan.same.length} as before.`,
+    `What leaves this computer: for each, a pseudonym, their email address, the course plan, where their work stands, accepted marks (${marks} in all) and the feedback you accepted for them.`,
+    "Not in it: names, marks still to be decided, your comments, integrity cases.",
+    ...named("No email address in the roster, so no page for", plan.without_email),
+    ...named("No longer in the class, so their page comes off", plan.leaving),
+    "",
+    `Nothing has been sent. This plan is ${plan.code}.`
+  ].join("\n");
 };
 
 // src/exam-report.ts
@@ -65861,13 +66623,13 @@ var require__stream_writable = /* @__PURE__ */ __commonJSMin(((exports, module) 
       var buffer = new Array(l);
       var holder = state.corkedRequestsFree;
       holder.entry = entry2;
-      var count2 = 0;
+      var count3 = 0;
       var allBuffers = true;
       while (entry2) {
-        buffer[count2] = entry2;
+        buffer[count3] = entry2;
         if (!entry2.isBuf) allBuffers = false;
         entry2 = entry2.next;
-        count2 += 1;
+        count3 += 1;
       }
       buffer.allBuffers = allBuffers;
       doWrite(stream, state, true, state.length, buffer, "", holder.finish);
@@ -71532,7 +72294,7 @@ var abstractNumUniqueNumericIdGen = () => uniqueNumericIdCreator();
 var concreteNumUniqueNumericIdGen = () => uniqueNumericIdCreator(1);
 var bookmarkUniqueNumericIdGen = () => uniqueNumericIdCreator();
 var uniqueId = () => nanoid().toLowerCase();
-var generateUuidPart = (count2) => customAlphabet("1234567890abcdef", count2)();
+var generateUuidPart = (count3) => customAlphabet("1234567890abcdef", count3)();
 var uniqueUuid = () => `${generateUuidPart(8)}-${generateUuidPart(4)}-${generateUuidPart(4)}-${generateUuidPart(4)}-${generateUuidPart(12)}`;
 var encodeUtf8 = (str2) => new Uint8Array(new TextEncoder().encode(str2));
 var RelationshipsAttributes = class extends XmlAttributeComponent {
@@ -73127,7 +73889,7 @@ var CustomProperties = class extends XmlComponent {
     this.properties.push(new CustomProperty(this.nextId++, property));
   }
 };
-var createColumns = ({ space, count: count2, separate, equalWidth, children }) => new BuilderElement({
+var createColumns = ({ space, count: count3, separate, equalWidth, children }) => new BuilderElement({
   name: "w:cols",
   attributes: {
     space: {
@@ -73136,7 +73898,7 @@ var createColumns = ({ space, count: count2, separate, equalWidth, children }) =
     },
     count: {
       key: "w:num",
-      value: count2 === void 0 ? void 0 : decimalNumber(count2)
+      value: count3 === void 0 ? void 0 : decimalNumber(count3)
     },
     separate: {
       key: "w:sep",
@@ -78456,9 +79218,9 @@ var require_xml = /* @__PURE__ */ __commonJSMin(((exports, module) => {
   var DEFAULT_INDENT = "    ";
   function xml(input, options) {
     if (typeof options !== "object") options = { indent: options };
-    var stream = options.stream ? new Stream() : null, output = "", interrupted = false, indent2 = !options.indent ? "" : options.indent === true ? DEFAULT_INDENT : options.indent, instant = true;
+    var stream = options.stream ? new Stream() : null, output = "", interrupted = false, indent2 = !options.indent ? "" : options.indent === true ? DEFAULT_INDENT : options.indent, instant2 = true;
     function delay(func) {
-      if (!instant) func();
+      if (!instant2) func();
       else process$1.nextTick(func);
     }
     function append(interrupt, out2) {
@@ -78499,7 +79261,7 @@ var require_xml = /* @__PURE__ */ __commonJSMin(((exports, module) => {
       output = output.replace("/>", "?>");
     }
     delay(function() {
-      instant = false;
+      instant2 = false;
     });
     if (options.declaration) addXmlDeclaration(options.declaration);
     if (input && input.forEach) input.forEach(function(value, i) {
@@ -78530,8 +79292,8 @@ var require_xml = /* @__PURE__ */ __commonJSMin(((exports, module) => {
     };
     return self2;
   }
-  function create_indent(character, count2) {
-    return new Array(count2 || 0).join(character || "");
+  function create_indent(character, count3) {
+    return new Array(count3 || 0).join(character || "");
   }
   function resolve31(data, indent2, indent_count) {
     indent_count = indent_count || 0;
@@ -79715,7 +80477,7 @@ var findPatchKeys = (text2) => {
 };
 
 // src/exam-report.ts
-var full = (mark, maximum) => maximum > 0 && mark >= maximum - 1e-9;
+var full = (mark2, maximum) => maximum > 0 && mark2 >= maximum - 1e-9;
 var examReport = (options) => {
   const { bundle, runId, assessmentId } = options;
   const assessment = assessmentsOf(bundle, runId).find((entry2) => entry2.assessment_id === assessmentId);
@@ -80551,7 +81313,7 @@ var readText = (path) => {
 };
 
 // src/publish.ts
-import { createHash as createHash18 } from "node:crypto";
+import { createHash as createHash19 } from "node:crypto";
 import { readFileSync as readFileSync48 } from "node:fs";
 var TARGETS3 = ["page", "homework", "canvas", "telegram", "update"];
 var isUpdate = (target) => target === "update";
@@ -80641,7 +81403,7 @@ var describeRepositoryPublication = (last, now) => {
 };
 var materialChecksums = (prints) => new Map(prints.map((print) => [print.documentId, print.actual]));
 var TELEGRAM_LIMIT = 4096;
-var announcementDigest = (text2) => "sha256:" + createHash18("sha256").update(text2.trim()).digest("hex");
+var announcementDigest = (text2) => "sha256:" + createHash19("sha256").update(text2.trim()).digest("hex");
 var checkAnnouncement = (text2, items) => {
   const refusals = [];
   const warnings = [];
@@ -80755,7 +81517,7 @@ var publishPlan = (options) => {
 };
 
 // src/freshness.ts
-import { createHash as createHash19 } from "node:crypto";
+import { createHash as createHash20 } from "node:crypto";
 import { readFileSync as readFileSync49, statSync as statSync24 } from "node:fs";
 import { basename as basename16, join as join54 } from "node:path";
 var SOURCE_FORMATS = /* @__PURE__ */ new Set(["md", "markdown", "txt", "yaml", "yml", "py", "ipynb"]);
@@ -80778,7 +81540,7 @@ var stemOf = (key3) => {
   const dot = name.lastIndexOf(".");
   return dot === -1 ? name : name.slice(0, dot);
 };
-var digest3 = (contents) => "sha256:" + createHash19("sha256").update(contents).digest("hex");
+var digest3 = (contents) => "sha256:" + createHash20("sha256").update(contents).digest("hex");
 var fingerprints = (bundle, courseVersionId, root2) => {
   const prints = [];
   for (const document2 of bundle.documents) {
@@ -80922,8 +81684,8 @@ var references = (bundle, courseVersionId, documentId) => {
     if (activity.course_version_id !== courseVersionId) continue;
     for (const resourceId of activity.resources ?? []) {
       if (!byResource.has(resourceId)) continue;
-      const when2 = activity.scheduled_at ? ` on ${localDate(String(activity.scheduled_at), zone)}` : "";
-      found.push(`${activity.activity_id} \u2014 ${activity.title}${when2}, through ${resourceId}`);
+      const when3 = activity.scheduled_at ? ` on ${localDate(String(activity.scheduled_at), zone)}` : "";
+      found.push(`${activity.activity_id} \u2014 ${activity.title}${when3}, through ${resourceId}`);
     }
   }
   for (const assessment of bundle.assessments ?? []) {
@@ -81063,7 +81825,7 @@ var entry = (record2, idField, note2) => ({
   ...note2 ? { note: note2 } : {}
 });
 var group2 = (kind, label, entries2) => entries2.length ? [{ kind, label, entries: entries2 }] : [];
-var named = (ids, index3, idField) => ids.map((id2) => index3.has(id2) ? entry(index3.get(id2), idField) : { id: id2, title: id2, draft: false });
+var named2 = (ids, index3, idField) => ids.map((id2) => index3.has(id2) ? entry(index3.get(id2), idField) : { id: id2, title: id2, draft: false });
 var materialsOf = (bundle, courseVersionId, moduleId, meetings) => {
   const seen = /* @__PURE__ */ new Set();
   const found = [];
@@ -81085,7 +81847,7 @@ var materialsOf = (bundle, courseVersionId, moduleId, meetings) => {
   }
   return found;
 };
-var when = (stamp) => typeof stamp === "string" ? stamp.slice(0, 10) : "no date";
+var when2 = (stamp) => typeof stamp === "string" ? stamp.slice(0, 10) : "no date";
 var recordImpact = (bundle, courseVersionId, kind, id2) => {
   const run3 = runById(bundle).get(courseVersionId);
   if (!run3) return null;
@@ -81101,9 +81863,9 @@ var recordImpact = (bundle, courseVersionId, kind, id2) => {
       id: id2,
       title: module.title,
       groups: [
-        ...group2("concepts", "Concepts it teaches", named(module.concepts ?? [], concepts, "concept_id")),
-        ...group2("outcomes", "Outcomes it serves", named(module.outcomes ?? [], outcomes, "outcome_id")),
-        ...group2("meetings", "Meetings that teach it", meetings.map((m) => entry(m, "activity_id", `${m.type} \xB7 ${when(m.scheduled_at)}`))),
+        ...group2("concepts", "Concepts it teaches", named2(module.concepts ?? [], concepts, "concept_id")),
+        ...group2("outcomes", "Outcomes it serves", named2(module.outcomes ?? [], outcomes, "outcome_id")),
+        ...group2("meetings", "Meetings that teach it", meetings.map((m) => entry(m, "activity_id", `${m.type} \xB7 ${when2(m.scheduled_at)}`))),
         ...group2("materials", "Slides and materials", materialsOf(bundle, courseVersionId, id2, meetings)),
         ...group2("assessments", "Graded work tied to it", work.map((a) => entry(a, "assessment_id", a.type)))
       ]
@@ -81121,7 +81883,7 @@ var recordImpact = (bundle, courseVersionId, kind, id2) => {
       title: assessment.title,
       groups: [
         ...group2("topic", "The topic it belongs to", module ? [entry(module, "module_id", `week ${module.week ?? "?"}`)] : []),
-        ...group2("outcomes", "Outcomes it measures", named(assessment.outcomes ?? [], outcomes, "outcome_id")),
+        ...group2("outcomes", "Outcomes it measures", named2(assessment.outcomes ?? [], outcomes, "outcome_id")),
         ...group2("materials", "Its brief", brief ? [entry(brief, "document_id", brief.mime_type)] : []),
         ...group2(
           "items",
@@ -81149,7 +81911,7 @@ var describeRecordImpact = (found) => {
 import { resolve as resolve27 } from "node:path";
 
 // src/acceptance.ts
-import { createHash as createHash20 } from "node:crypto";
+import { createHash as createHash21 } from "node:crypto";
 import { appendFileSync, existsSync as existsSync41, mkdirSync as mkdirSync29, readFileSync as readFileSync50 } from "node:fs";
 import { homedir as homedir15 } from "node:os";
 import { join as join55 } from "node:path";
@@ -81176,7 +81938,7 @@ var draftDigest = (collection, record2) => {
   const skip2 = /* @__PURE__ */ new Set([...NOT_CONTENT["*"], ...NOT_CONTENT[collection] ?? []]);
   const content = {};
   for (const [key3, value] of Object.entries(record2)) if (!skip2.has(key3)) content[key3] = value;
-  return createHash20("sha256").update(JSON.stringify(canonical(content))).digest("hex").slice(0, 32);
+  return createHash21("sha256").update(JSON.stringify(canonical(content))).digest("hex").slice(0, 32);
 };
 var keyOf2 = (collection, id2, provenance) => `${collection}:${id2}@${String(provenance?.created_at ?? "")}`;
 var draftsDir = (base = null) => base ?? process.env.AINAR_DRAFTS_DIR ?? join55(homedir15(), ".ainar", "drafts");
@@ -81249,8 +82011,8 @@ var evaluationOutcome = (evaluation) => {
   return Number(decision.score) === Number(suggestion?.score) ? "unchanged" : "edited";
 };
 var spotAgreed = (evaluation) => {
-  const mark = sampledMark(evaluation);
-  return mark === null ? null : mark === Number(evaluation.ai_suggestion.score);
+  const mark2 = sampledMark(evaluation);
+  return mark2 === null ? null : mark2 === Number(evaluation.ai_suggestion.score);
 };
 var IN_BULK = /* @__PURE__ */ new Set(["group", "all"]);
 var draftOutcomes = (bundle, seen = /* @__PURE__ */ new Map()) => {
@@ -81504,8 +82266,8 @@ var sameRoot = (left, right) => {
   return norm(left) === norm(right);
 };
 var databaseFor = (root2) => {
-  const named2 = resolveVariable(DATABASE_WORKSPACE_ENV)?.value?.trim();
-  if (!named2 || !sameRoot(named2, root2)) return null;
+  const named3 = resolveVariable(DATABASE_WORKSPACE_ENV)?.value?.trim();
+  if (!named3 || !sameRoot(named3, root2)) return null;
   const connectionString = resolveVariable("DATABASE_URL")?.value?.trim();
   if (!connectionString) {
     throw new Error(`${DATABASE_WORKSPACE_ENV} names ${root2}, but DATABASE_URL is not set, so there is no database to connect it to.`);
@@ -81539,7 +82301,7 @@ var openCourseStore = (root2, options = {}) => {
 };
 
 // src/press.ts
-import { createHash as createHash21, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
+import { createHash as createHash22, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
 import { existsSync as existsSync42, mkdirSync as mkdirSync30, readdirSync as readdirSync14, readFileSync as readFileSync51, statSync as statSync25, unlinkSync, writeFileSync as writeFileSync29 } from "node:fs";
 import { userInfo } from "node:os";
 import { join as join57, relative as relative14, resolve as resolve28, isAbsolute as isAbsolute7 } from "node:path";
@@ -81688,6 +82450,29 @@ var ACTIONS = [
     },
     mcp: [{ tool: "publish_telegram", args: { confirm: true } }],
     trigger: { on: { after: "accepted.changed" }, then: "prepares" }
+  },
+  // MYC-5: marks and addresses leave this machine, so no word from chat.
+  {
+    id: "my_course.send",
+    level: "word",
+    enforced: "press",
+    title: "Send every student's own page to the students' site",
+    cli: { command: ["my-course", "send"], flags: ["--confirm"] }
+  },
+  {
+    id: "my_course.withdraw",
+    level: "word",
+    enforced: "press",
+    title: "Take a course's student pages off the students' site",
+    cli: { command: ["my-course", "withdraw"], flags: ["--confirm"] }
+  },
+  // MYC-8: with it on, a student's marks go to a model provider when they ask.
+  {
+    id: "my_course.assistant",
+    level: "word",
+    enforced: "press",
+    title: "Turn the assistant on the students' own pages on or off",
+    cli: { command: ["my-course", "assistant"], flags: ["--confirm"] }
   },
   {
     id: "homework.publish",
@@ -81903,7 +82688,7 @@ var decidesOrSends = (argv) => {
   const action = actionForArgv(argv);
   return action && action.level === "word" && !mayRun(action, null).ok ? cliLabel(action) : null;
 };
-var sha256 = (text2) => createHash21("sha256").update(text2).digest("hex");
+var sha2562 = (text2) => createHash22("sha256").update(text2).digest("hex");
 var message = (press) => Buffer.from(JSON.stringify({ v: 1, at: press.at, argv: press.argv, input: press.input }));
 var signedByHarness = (record2, key3, sig) => {
   const known = knownKeys().get(key3);
@@ -81972,10 +82757,10 @@ var agentMark = (env) => {
 var whoIsAsking = (argv, env = process.env, now = Date.now()) => {
   const pressed = pressFor(argv, env, now);
   if (pressed.via) return pressed;
-  const mark = agentMark(env);
-  return { via: null, why: mark ? `it was run from ${mark}, with ${pressed.why}` : pressed.why };
+  const mark2 = agentMark(env);
+  return { via: null, why: mark2 ? `it was run from ${mark2}, with ${pressed.why}` : pressed.why };
 };
-var sameInput = (asker2, text2) => asker2.via !== "press" || asker2.input === sha256(text2);
+var sameInput = (asker2, text2) => asker2.via !== "press" || asker2.input === sha2562(text2);
 var refusal3 = (what, asker2, action = actionForArgv(what.split(" "))) => asker2.via ? null : `ainar ${what}${action ? ` (${action.title.charAt(0).toLowerCase()}${action.title.slice(1)})` : ""} runs only on the professor's word: pressed in the pane, confirmed on the card the harness sends to their Telegram${!action || action.chat ? ", or asked for in chat by name" : ""}. Not run: ${asker2.why}.`;
 
 // src/decision-ledger.ts
@@ -82197,6 +82982,20 @@ var HELP = `ainar \u2014 the AINAR course model CLI
                            class (supervised) against at home (unsupervised),
                            and marks out of line with the same student's other
                            work on the same concepts
+  my-course RUN [--student S] [--lang en|ru] [--json]
+                           what each student is shown about their own course:
+                           what is due, where their work stands, accepted marks
+                           and the total so far. Pseudonyms only, sends nothing
+  my-course send RUN [--confirm --plan CODE] [--connection NAME]
+                           what would go to the students' site and what changed
+                           since the last time; with --confirm, send it, if it
+                           is still what plan CODE said. Replaces what is there
+  my-course withdraw RUN [--confirm] [--connection NAME]
+                           take the course off the students' site
+  my-course assistant RUN [--daily N | --off] [--confirm] [--connection NAME]
+                           whether students may ask the assistant on their
+                           pages and how much it is used; with --confirm, turn
+                           it on for N questions a day each, or off
   shared-answers RUN [--assessment A] [--json]
                            pairs whose recorded exam answers share far more
                            rare wording, or rare wrong choices, than the class;
@@ -82358,8 +83157,8 @@ var HELP = `ainar \u2014 the AINAR course model CLI
   --criterion, curve, integrity open|decide, lms push|send-reports --confirm,
   sync run --confirm, decisions adopt), accepting a rubric (grade
   accept-rubric), and publishing or sending to students (publish --confirm,
-  homework publish --confirm, lms assignment-push --confirm, defence batch
-  transcribe --confirm) runs only on the professor's word: a press in the
+  homework publish --confirm, my-course send|withdraw|assistant --confirm, lms
+  assignment-push --confirm, defence batch transcribe --confirm) runs only on the professor's word: a press in the
   pane or a Telegram card's tap \u2014 not a terminal, yours or an assistant's.
   Publishing and sending may also be ordered by name in a DSH chat, for that
   turn (src/policy.ts, src/word.ts).
@@ -82384,6 +83183,18 @@ var HELP = `ainar \u2014 the AINAR course model CLI
                                            each student's report to Canvas, as a
                                            comment on their submission with the
                                            PDF attached; a plan until --confirm
+
+  feedback evidence RUN --assessment A [--student S[,S]] [--limit N]
+                                           what feedback to a student may rest
+                                           on: decided marks, why, where in the
+                                           work; up to 5 students at a time,
+                                           fewer when their papers are long
+  feedback draft RUN --assessment A --from FILE.json [--again]
+                                           check the wording and write it as
+                                           records marked approval: draft
+  feedback show RUN --assessment A [--student S[,S]]
+                                           read it as the student would; nothing
+                                           here sends it
 
   import-paper RUN --assessment A --paper PAPER.md [--paper PAPER-B.md]
                [--key KEY.md] [--title T] [--type exam] [--dry-run]
@@ -82660,11 +83471,11 @@ var buildCoursePage = (runId) => {
   }
   const index3 = join60(site, "index.html");
   writeFileSync31(index3, renderStatic(markup, payload, title, style, STUDY), { encoding: "utf-8" });
-  const { texts: asText, named: named2 } = studyMaterials(payload, materials);
+  const { texts: asText, named: named3 } = studyMaterials(payload, materials);
   const study = studyFile(
     payload,
     asText.map((material) => ({ ...material, text: readFileSync54(material.source, "utf-8") })),
-    named2
+    named3
   );
   writeFileSync31(join60(site, STUDY), study, { encoding: "utf-8" });
   say(`wrote ${within(root, index3)}`);
@@ -82682,8 +83493,8 @@ var buildCoursePage = (runId) => {
     say(`  published ${href(material)} \u2014 ${material.title}`);
   }
   for (const reason of withheld) say(`  held back ${reason}`);
-  for (const [reason, count2] of Object.entries(tally)) {
-    if (count2) say(`  ${count2} document(s) not published: ${reason}`);
+  for (const [reason, count3] of Object.entries(tally)) {
+    if (count3) say(`  ${count3} document(s) not published: ${reason}`);
   }
   if (scanned.unchecked.length) {
     say(`  the answer-key scan could not cover ${scanned.unchecked.length} recorded answer(s):`);
@@ -82705,11 +83516,11 @@ var rebuildable = (found, courseId) => {
 var rebuildPlan = (found, courseId) => {
   if (!found.stale.length) return [];
   const entries2 = rebuildable(found, courseId);
-  const named2 = entries2.filter((entry2) => entry2.producer !== null);
+  const named3 = entries2.filter((entry2) => entry2.producer !== null);
   const lines = [];
-  if (named2.length) {
+  if (named3.length) {
     lines.push(
-      `--confirm --rebuild would run ${named2.map((entry2) => entry2.producer).join(", ")} first, and publish what they make`
+      `--confirm --rebuild would run ${named3.map((entry2) => entry2.producer).join(", ")} first, and publish what they make`
     );
   }
   for (const entry2 of entries2) {
@@ -82772,8 +83583,8 @@ var gradeSheet = async (step, runId) => {
     out(`  names    "${config.name_column}"${config.flag_column ? `   flag "${config.flag_column}" (kept in the roster)` : ""}`);
     if (config.github_column) out(`  github   "${config.github_column}" (kept in the roster)`);
     for (const [header2, assessmentId] of Object.entries(config.columns)) out(`  column   "${header2}" \u2192 ${assessmentId}`);
-    for (const [word, mark] of Object.entries(config.marks)) {
-      out(`  mark     ${word} = \xD7${mark.factor} of each criterion, ${mark.status} (${mark.label})`);
+    for (const [word, mark2] of Object.entries(config.marks)) {
+      out(`  mark     ${word} = \xD7${mark2.factor} of each criterion, ${mark2.status} (${mark2.label})`);
     }
     for (const [name, studentId] of Object.entries(config.students)) out(`  pinned   "${name}" \u2192 ${studentId}`);
     return;
@@ -83230,6 +84041,65 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
 ${note2}`);
       break;
     }
+    case "my-course": {
+      if (rest[0] === "send" || rest[0] === "withdraw" || rest[0] === "assistant") {
+        const [sub, runId2] = rest;
+        if (!runId2) {
+          console.error("usage: my-course send RUN [--confirm --plan CODE] | my-course withdraw RUN [--confirm] | my-course assistant RUN [--daily N | --off] [--confirm]");
+          process.exit(2);
+        }
+        const registry = loadRegistry(flag("connections"));
+        const site = findConnection(registry, { name: flag("connection"), type: "student-pages" });
+        if (!site || site.type !== "student-pages") {
+          throw new Error("no students' site is set up: `connections add student-pages --type student-pages --base-url https://\u2026`, then save its key");
+        }
+        if (!usable(site)) throw new Error(site.issues.find((issue) => issue.severity === "error").message);
+        const bundle = forRun(runId2);
+        const confirm = args.includes("--confirm");
+        if (sub === "assistant") {
+          const typed = flag("daily");
+          const off = args.includes("--off");
+          if (off && typed !== void 0 && typed !== null) throw new Error("--daily N or --off, not both");
+          if (typed && !(/^\d{1,2}$/.test(typed) && Number(typed) >= 1 && Number(typed) <= 50)) throw new Error("--daily is 1 to 50 questions a day for each student");
+          const wanted = off ? null : typed ? Number(typed) : void 0;
+          if (!confirm) {
+            out(assistantText(runId2, site.baseUrl, await pageAssistant(site, runId2), wanted));
+            break;
+          }
+          if (wanted === void 0) throw new Error("--confirm needs --daily N or --off");
+          await setPageAssistant(site, runId2, wanted);
+          out(wanted === null ? `The assistant is off on the students' pages of ${runId2}.` : `The assistant is on for ${runId2}: up to ${wanted} questions and checks a day for each student.`);
+          break;
+        }
+        if (sub === "withdraw") {
+          const pages = confirm ? await withdrawCourse(site, runId2) : await heldPages(site, runId2);
+          if (pages === null) out(`${site.baseUrl} has nothing of ${runId2}.`);
+          else if (confirm) out(`Taken off ${site.baseUrl}: ${runId2}, ${pages} student page(s) and the class list. Nobody can open them now.`);
+          else out(`${site.baseUrl} has ${pages} student page(s) of ${runId2}. Taking them off removes them and the class list there; the course here does not change.
+Nothing has been taken off.`);
+          break;
+        }
+        const course = coursePackage(bundle, runId2, RosterStore.load(rosterDir(flag("roster-dir"))).people);
+        if (!confirm) {
+          out(planText(await planSend(course, site)));
+          break;
+        }
+        const code = flag("plan");
+        if (!code || !/^[0-9a-f]{16}$/.test(code)) throw new Error("--confirm needs --plan CODE, the code of the plan that was read; run it without --confirm first");
+        out(`Sent to ${site.baseUrl}: ${await sendCourse(course, code, site)} student page(s) of ${runId2}. Whatever was there before is replaced.`);
+        break;
+      }
+      const runId = rest[0];
+      const lang = flag("lang") ?? "en";
+      if (!runId || lang !== "en" && lang !== "ru") {
+        console.error("usage: my-course RUN [--student S] [--lang en|ru] [--json]");
+        process.exit(2);
+      }
+      const only = flag("student");
+      const found = myCourses(forRun(runId), runId, { student: only ?? null });
+      out(args.includes("--json") ? only ? found[0] : found : found.map((entry2) => myCourseText(entry2, lang)).join("\n\n"));
+      break;
+    }
     case "shared-answers": {
       const runId = rest[0];
       if (!runId) {
@@ -83312,7 +84182,7 @@ ${note2}`);
         break;
       }
       const LEVEL = { silent: "does it", report: "does it, says so", word: "your word", never: "never" };
-      const when2 = (trigger) => {
+      const when3 = (trigger) => {
         if (!trigger) return "";
         const on = trigger.on;
         const [kind] = Object.keys(on);
@@ -83320,7 +84190,7 @@ ${note2}`);
         return `  \xB7 unasked, ${trigger.then === "prepares" ? "prepares it" : "does it"}: ${kind} ${String(on[kind])}${span}`;
       };
       for (const action of ACTIONS) {
-        out(`${action.id.padEnd(26)} ${LEVEL[action.level].padEnd(17)} held by ${action.enforced.padEnd(8)} ${action.title}${when2(action.trigger)}`);
+        out(`${action.id.padEnd(26)} ${LEVEL[action.level].padEnd(17)} held by ${action.enforced.padEnd(8)} ${action.title}${when3(action.trigger)}`);
       }
       break;
     }
@@ -83651,9 +84521,9 @@ ${produced.length} capability state(s) derived.`);
         process.exit(1);
       }
       const confirm = args.includes("--confirm");
-      const named2 = target === "page" || target === "telegram" || target === "update" ? rest[1] : flag("run") ?? flag("course-version");
-      const bundle = named2 ? forRun(named2) : onlyCourse();
-      const runId = named2 ?? soleRun(bundle);
+      const named3 = target === "page" || target === "telegram" || target === "update" ? rest[1] : flag("run") ?? flag("course-version");
+      const bundle = named3 ? forRun(named3) : onlyCourse();
+      const runId = named3 ?? soleRun(bundle);
       const run3 = runById(bundle).get(runId);
       const courseId = bundle.course.course_id;
       const courseDir = join60(root, "courses", courseId);
@@ -83756,8 +84626,8 @@ ${produced.length} capability state(s) derived.`);
           actions.push(`copy ${material.filename} \u2014 ${material.title}`);
         }
         for (const reason of plan.heldBack) actions.push(`hold back ${reason}`);
-        for (const [reason, count2] of Object.entries(plan.tally)) {
-          if (count2) actions.push(`${count2} document(s) not published: ${reason}`);
+        for (const [reason, count3] of Object.entries(plan.tally)) {
+          if (count3) actions.push(`${count3} document(s) not published: ${reason}`);
         }
       }
       if (target === "telegram") {
@@ -83876,7 +84746,7 @@ ${produced.length} capability state(s) derived.`);
             console.error(`${job.producer} failed, so ${job.documentId} is still the old text.`);
           }
         }
-        rebuilt2 = freshness(named2 ? forRun(named2) : onlyCourse(), runId, root);
+        rebuilt2 = freshness(named3 ? forRun(named3) : onlyCourse(), runId, root);
         out("");
       }
       const settled = rebuilt2;
@@ -83893,7 +84763,7 @@ ${produced.length} capability state(s) derived.`);
         }
         out("");
       }
-      const published = named2 ? forRun(named2) : onlyCourse();
+      const published = named3 ? forRun(named3) : onlyCourse();
       const sentChecksums = materialChecksums(fingerprints(published, runId, root));
       const noted = [];
       const perform = async (job) => {
@@ -84392,6 +85262,59 @@ Apply with:
       if (waiting.length) out(`${waiting.length} of them are not fully marked yet, and say so`);
       break;
     }
+    case "feedback": {
+      const sub = rest[0] ?? "";
+      const runId = rest[1];
+      const assessmentId = flag("assessment");
+      if (!["evidence", "draft", "show"].includes(sub) || !runId || !assessmentId) {
+        console.error(
+          "usage: feedback evidence RUN --assessment A [--student S[,S]] [--limit N]\n       feedback draft RUN --assessment A --from FILE.json [--by MODEL] [--workflow-version V] [--again]\n       feedback show RUN --assessment A [--student S[,S]]"
+        );
+        process.exit(2);
+      }
+      const bundle = forRun(runId);
+      const students2 = (flag("student") ?? "").split(",").map((id2) => id2.trim()).filter(Boolean);
+      if (sub === "show") {
+        const records3 = feedbackOf(bundle).filter(
+          (entry2) => entry2.course_version_id === runId && entry2.assessment_id === assessmentId && (!students2.length || students2.includes(entry2.student_id))
+        );
+        out(records3.length ? records3.map((entry2) => feedbackText(bundle, entry2)).join("\n\n") : `no feedback drafted on ${assessmentId} yet`);
+        break;
+      }
+      const evidence = feedbackEvidence(bundle, runId, assessmentId);
+      if (sub === "evidence") {
+        const asked = flag("limit");
+        const limit = asked === void 0 ? void 0 : Number(asked);
+        if (limit !== void 0 && (!Number.isInteger(limit) || limit < 1)) throw new Error("--limit is a number of students, 1 or more");
+        const batch = feedbackBatch(evidence, { students: students2, limit });
+        out(evidenceText(batch.evidence, batch.left));
+        break;
+      }
+      const from = flag("from");
+      if (!from) {
+        throw new Error('--from FILE.json: {"students": [{"student_id", "points": [{"criterion_id", "text"}], "next_step"}]}');
+      }
+      const { records: records2, notes } = checkFeedback(JSON.parse(readFileSync54(from, "utf-8")), {
+        evidence,
+        again: args.includes("--again"),
+        provenance: {
+          produced_by: "/draft-feedback",
+          model_id: flag("by") ?? null,
+          workflow_version: flag("workflow-version") ?? null,
+          created_at: decidedAt(runById(bundle).get(runId)?.timezone)
+        }
+      });
+      for (const note2 of notes) out(`  ${note2}`);
+      if (!records2.length) throw new Error("nothing was written");
+      const courseId = bundle.course.course_id;
+      const [written] = workspace.store.write(courseId, { feedback: records2 });
+      out(`wrote feedback for ${records2.length} student(s), approval: draft: ${relative15(root, written)}`);
+      const drafted2 = new Set(records2.map((record2) => record2.student_id));
+      const left = evidence.students.filter((entry2) => entry2.feedback === "none" && !drafted2.has(entry2.student_id)).length;
+      if (left) out(`${left} graded student(s) have none yet`);
+      out(`Read it: ainar feedback show ${runId} --assessment ${assessmentId}`);
+      break;
+    }
     case "decisions": {
       const sub = rest[0];
       const runId = rest[1];
@@ -84797,10 +85720,10 @@ ${entry2.item_id}  Q${entry2.number ?? "?"}${entry2.variant ? ` (variant ${entry
           );
           out(`  ${entry2.prompt.split("\n")[0].slice(0, 100)}`);
           for (const group3 of entry2.groups) {
-            const mark = group3.correct === void 0 ? "" : group3.correct ? " \u2713" : "  ";
+            const mark2 = group3.correct === void 0 ? "" : group3.correct ? " \u2713" : "  ";
             const low = group3.low_confidence ? `  (${group3.low_confidence} read with low confidence)` : "";
             const text2 = group3.text.replace(/\s+/g, " ");
-            out(`  ${String(group3.count).padStart(3)}\xD7${mark} ${text2.length > 160 ? `${text2.slice(0, 157)}\u2026` : text2}${low}`);
+            out(`  ${String(group3.count).padStart(3)}\xD7${mark2} ${text2.length > 160 ? `${text2.slice(0, 157)}\u2026` : text2}${low}`);
           }
         }
         if (!grouped.some((entry2) => entry2.answered)) {
@@ -84868,10 +85791,10 @@ No answers recorded for ${assessmentId} yet \u2014 \`scans record\` writes them.
           )
         });
         const usd = results.reduce((sum, entry2) => sum + (entry2.usd ?? 0), 0);
-        const count2 = (status) => results.filter((entry2) => entry2.status === status).length;
+        const count3 = (status) => results.filter((entry2) => entry2.status === status).length;
         out(
           `
-${count2("named")} named, ${count2("check")} to check, ${count2("unparsed") + count2("failed")} not read; about $${usd.toFixed(3)} at list price. Replies kept in ${join60(place.inbox, "names.json")}.`
+${count3("named")} named, ${count3("check")} to check, ${count3("unparsed") + count3("failed")} not read; about $${usd.toFixed(3)} at list price. Replies kept in ${join60(place.inbox, "names.json")}.`
         );
         const reordered = results.filter((entry2) => entry2.problems.some((problem) => problem.includes("reorder suggested"))).length;
         if (reordered)
@@ -85724,8 +86647,8 @@ ${question.id}${question.follows ? ` (follows ${question.follows})` : ""}: ${que
         }
       }
       for (const [variant, total] of result.totals) {
-        const count2 = result.items.filter((item) => (item.extensions.variant ?? "") === variant).length;
-        out(`  ${variant ? `variant ${variant}` : "paper"}: ${count2} question(s), ${total} mark(s)`);
+        const count3 = result.items.filter((item) => (item.extensions.variant ?? "") === variant).length;
+        out(`  ${variant ? `variant ${variant}` : "paper"}: ${count3} question(s), ${total} mark(s)`);
       }
       for (const problem of result.problems) out(`  PROBLEM  ${problem}`);
       if (result.unkeyed.length) {
@@ -86099,9 +87022,9 @@ wrote ${relative15(root, path).split(/[\\/]/).join("/")}  (${merged2.enrollments
         for (const section of sections) {
           out(`  ${(section.group ?? resolvedRun).padEnd(16)} course ${section.courseId.padEnd(8)} ${String(section.users.length).padStart(3)} student(s)`);
         }
-        const count2 = (how) => matches.filter((match) => match.how === how).length;
+        const count3 = (how) => matches.filter((match) => match.how === how).length;
         out(
-          `  matched ${count2("linked")} by recorded link, ${count2("id")} by id, ${count2("name")} by name, ${count2("close")} by a close spelling; ${count2("new")} new`
+          `  matched ${count3("linked")} by recorded link, ${count3("id")} by id, ${count3("name")} by name, ${count3("close")} by a close spelling; ${count3("new")} new`
         );
         for (const match of matches.filter((entry2) => entry2.how === "close")) {
           out(`  check   Canvas user ${match.canvasId} \u2192 ${match.student}  (close spelling, ${match.group ?? ""})`);
@@ -86201,16 +87124,16 @@ nothing ${sub === "unadd" ? "taken back" : "dropped"}`);
       const outDir = flag("out");
       if (outDir) {
         const names2 = wanted ? [wanted] : SCHEMA_NAMES;
-        let count2 = 0;
+        let count3 = 0;
         for (const name of names2) {
           const document2 = jsonSchemaFor(name);
           if (document2 === null) throw new Error(`${name} is not an entity`);
           const path = join60(resolve30(outDir), `${name}.schema.json`);
           mkdirSync33(dirname31(path), { recursive: true });
           writeFileSync31(path, JSON.stringify(document2, null, 2) + "\n", { encoding: "utf-8" });
-          count2 += 1;
+          count3 += 1;
         }
-        out(`wrote ${count2} schema file(s) to ${resolve30(outDir)}`);
+        out(`wrote ${count3} schema file(s) to ${resolve30(outDir)}`);
         break;
       }
       if (!wanted) {

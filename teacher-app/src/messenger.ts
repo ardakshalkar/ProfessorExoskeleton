@@ -7,6 +7,8 @@ export interface Button {
   text: string;
   /** What comes back in a tap: a card's nonce, never what the card does. */
   data: string;
+  /** Opens this page inside the messenger instead, signed in by it; no tap comes back. */
+  webApp?: string;
 }
 
 export interface Messenger {

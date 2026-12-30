@@ -7,6 +7,7 @@
 
 import { createHash, randomInt } from "node:crypto";
 
+import { untieIn } from "./page-link.ts";
 import { type SqlClient, type SqlPool, asOwner } from "./store.ts";
 
 /** No vowels, so no words; no 0, 1, O, I or L, so it can be read off a board. */
@@ -61,7 +62,8 @@ export const choose = async (pool: SqlPool, who: Who, memberId: string): Promise
 
 /**
  * Out of one class, or of all: their link to the name, their words, their
- * questions still with the teacher, what they were on the way to. What stays a
+ * questions still with the teacher, what they were on the way to; and with all,
+ * the tie to their own page (page-link.ts). What stays a
  * while is what would let them start over: that they were refused, without the
  * name, and how much of a limit they used.
  */
@@ -74,7 +76,9 @@ export const leave = (pool: SqlPool, who: Who, memberId: string | null = null): 
     const ids = [...gone.rows, ...kept.rows].map((row: any) => row.id);
     await db.query("DELETE FROM app.cards WHERE action->>'member_id' = ANY($1)", [ids]);
     await db.query("UPDATE app.teachers SET replying = NULL WHERE replying->>'member_id' = ANY($1)", [ids]);
-    if (!memberId) await db.query("DELETE FROM app.joining WHERE channel = $1 AND person = $2", [who.channel, who.person]);
+    if (memberId) return;
+    await db.query("DELETE FROM app.joining WHERE channel = $1 AND person = $2", [who.channel, who.person]);
+    await untieIn(db, who);
   });
 
 // ------------------------------------------------------------------- on the way in

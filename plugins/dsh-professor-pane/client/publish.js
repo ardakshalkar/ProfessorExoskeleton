@@ -5,7 +5,7 @@
 import { h, React, ReactDOM } from "./react.js";
 
 /**
- * The four places a course reaches an audience, and one dialog for them.
+ * The places a course reaches an audience, and one dialog for them.
  *
  * It began as the homework publish alone, over the whole page rather than
  * beside the list, and that shape was right for a reason that turns out to
@@ -54,11 +54,16 @@ const PUBLISH_TARGETS = [
     hint: "One assessment's definition — title, points, dates, the brief. Never the marks",
   },
   {
+    id: "students",
+    label: "Students' own pages",
+    hint: "Each student's deadlines, work and accepted marks, to the site they sign in to. Replaces what is there",
+  },
+  {
     id: "update",
     label: "Update everywhere",
     hint:
       "Every destination this run has already been published to, and no new ones. " +
-      "An announcement is not among them: it cannot be re-derived, only corrected",
+      "Not an announcement, which can only be corrected, and not the students' own pages, which are sent on their own",
   },
 ];
 
@@ -74,8 +79,16 @@ const CONFIRM_LABEL = {
   telegram: "Send to the channel",
   homework: "Publish to GitHub",
   canvas: "Send to Canvas",
+  students: "Send to the students' site",
   update: "Update every destination",
 };
+
+/** What the students' site can be told. */
+const STUDENT_ACTS = [
+  ["send", "Send the pages", "Every student's page, in place of what is there"],
+  ["assistant", "Study assistant", "Whether students may ask the assistant on their pages, and check themselves"],
+  ["withdraw", "Take the pages down", "Take this course and its class list off the site"],
+];
 
 export function PublishModal(props) {
   const close = props.onClose;
@@ -133,7 +146,7 @@ export function PublishModal(props) {
         h(
           "div",
           { className: "pp-publishbody" },
-          // Which of the four. Radio-shaped rather than four dialogs,
+          // Which of them. Radio-shaped rather than a dialog each,
           // because "put this in front of the class" is one intention and
           // the professor should not have to know which menu it is under.
           h(
@@ -202,6 +215,56 @@ export function PublishModal(props) {
                 ),
               )
             : null,
+          state.target === "students"
+            ? h(
+                "div",
+                { className: "pp-approverow" },
+                STUDENT_ACTS.map(([id, label, hint]) =>
+                  h(
+                    "button",
+                    {
+                      type: "button",
+                      className: "pp-segbtn",
+                      "aria-pressed": (state.act || "send") === id,
+                      title: hint,
+                      disabled: busy,
+                      onClick: () => props.setField("act", id),
+                      key: id,
+                    },
+                    label,
+                  ),
+                ),
+              )
+            : null,
+          state.target === "students" && state.act === "assistant"
+            ? h(
+                "div",
+                { className: "pp-publishcount" },
+                h(
+                  "label",
+                  null,
+                  h("input", {
+                    type: "checkbox",
+                    checked: state.assistantOn !== false,
+                    disabled: busy,
+                    onChange: (event) => props.setField("assistantOn", event.target.checked),
+                  }),
+                  " students may ask the assistant and check themselves, up to ",
+                ),
+                h("input", {
+                  type: "number",
+                  className: "pp-input",
+                  style: { width: 64, minWidth: 0, flex: "none", display: "inline-block" },
+                  min: 1,
+                  max: 50,
+                  value: state.daily ?? 10,
+                  disabled: busy || state.assistantOn === false,
+                  "aria-label": "Questions a day for each student",
+                  onChange: (event) => props.setField("daily", event.target.value),
+                }),
+                " times a day each",
+              )
+            : null,
           h(
             "div",
             { className: "pp-approverow" },
@@ -231,7 +294,11 @@ export function PublishModal(props) {
                   },
                   state.target === "telegram" && state.edit
                 ? "Correct the message in the channel"
-                : CONFIRM_LABEL[state.target],
+                : state.target === "students" && state.act === "withdraw"
+                  ? "Take the pages down"
+                : state.target === "students" && state.act === "assistant"
+                  ? state.assistantOn === false ? "Turn the assistant off" : "Turn the assistant on"
+                  : CONFIRM_LABEL[state.target],
                 )
               : null,
             state.target === "homework"

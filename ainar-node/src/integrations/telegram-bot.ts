@@ -25,6 +25,8 @@ export interface BotTransport {
 export interface BotButton {
   text: string;
   data: string;
+  /** A page to open inside Telegram (a Mini App) instead of a tap: https, private chats only. */
+  webApp?: string;
 }
 
 /**
@@ -102,14 +104,14 @@ export const botApi = (token: string, transport: BotTransport = plainTransport()
     /** Long poll: waits up to `timeout` seconds for anything new after `offset`. */
     updates: (offset: number, timeout = 25): Promise<any[]> =>
       call("getUpdates", { offset, timeout, allowed_updates: ["message", "callback_query"] }),
-    /** Send `text`, split if long; `buttons` (rows of {text, data}) go on the last piece. */
+    /** Send `text`, split if long; `buttons` (rows of {text, data} or {text, webApp}) go on the last piece. */
     send: async (chatId: number | string, text: unknown, buttons: BotButton[][] | null = null) => {
       const all = pieces(text);
       let last: any = null;
       for (const [at, piece] of all.entries()) {
         const markup =
           buttons && at === all.length - 1
-            ? { reply_markup: { inline_keyboard: buttons.map((row) => row.map((b) => ({ text: b.text, callback_data: b.data }))) } }
+            ? { reply_markup: { inline_keyboard: buttons.map((row) => row.map((b) => ({ text: b.text, ...(b.webApp ? { web_app: { url: b.webApp } } : { callback_data: b.data }) }))) } }
             : {};
         last = await call("sendMessage", { chat_id: chatId, text: piece, disable_web_page_preview: true, ...markup });
       }

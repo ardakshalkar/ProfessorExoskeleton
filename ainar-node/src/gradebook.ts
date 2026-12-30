@@ -551,12 +551,14 @@ export const gradebookPayload = (
     assessmentId?: string | null;
     allowPartial?: boolean;
     groups?: readonly string[] | null;
+    /** The moment a due date is measured against, as in `gradeRows`. */
+    now?: number;
   } = {},
 ): Record<string, unknown> => {
   const { assessmentId = null, allowPartial = false } = options;
   const groups = (options.groups ?? []).map((group) => group.trim()).filter(Boolean);
   const run = runById(b).get(courseVersionId) as any;
-  const rowsByAssessment = gradeRows(b, courseVersionId, { assessmentId, allowPartial, groups });
+  const rowsByAssessment = gradeRows(b, courseVersionId, { assessmentId, allowPartial, groups, now: options.now });
   const assessments = new Map(assessmentsOf(b, courseVersionId).map((a) => [a.assessment_id as string, a]));
 
   const payloadAssessments = [...rowsByAssessment.entries()].map(([aid, rows]) => {

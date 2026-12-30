@@ -203,6 +203,8 @@ function WidgetFrame(props) {
  *   a record, not a file, so there is no `/file` address for it either.
  * - `/starter` serves a homework's starter README when no brief document is
  *   registered, addressed by run and `assessment_id`, like `/brief`.
+ * - `/my-course` serves one student's page as that student will see it
+ *   (MYC-2), addressed by run and pseudonym.
  *
  * Adding a route here is granting it the overlay, so the bar is the one
  * `/file` already meets: same origin, a read, and addressed by an id rather
@@ -213,6 +215,7 @@ const MATERIAL_ROUTES = new Set([
   BASE + "/brief",
   BASE + "/outline",
   BASE + "/starter",
+  BASE + "/my-course",
 ]);
 
 export function materialUrl(value) {

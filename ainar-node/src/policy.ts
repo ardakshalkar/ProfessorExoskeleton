@@ -213,6 +213,29 @@ export const ACTIONS: readonly Action[] = [
     mcp: [{ tool: "publish_telegram", args: { confirm: true } }],
     trigger: { on: { after: "accepted.changed" }, then: "prepares" },
   },
+  // MYC-5: marks and addresses leave this machine, so no word from chat.
+  {
+    id: "my_course.send",
+    level: "word",
+    enforced: "press",
+    title: "Send every student's own page to the students' site",
+    cli: { command: ["my-course", "send"], flags: ["--confirm"] },
+  },
+  {
+    id: "my_course.withdraw",
+    level: "word",
+    enforced: "press",
+    title: "Take a course's student pages off the students' site",
+    cli: { command: ["my-course", "withdraw"], flags: ["--confirm"] },
+  },
+  // MYC-8: with it on, a student's marks go to a model provider when they ask.
+  {
+    id: "my_course.assistant",
+    level: "word",
+    enforced: "press",
+    title: "Turn the assistant on the students' own pages on or off",
+    cli: { command: ["my-course", "assistant"], flags: ["--confirm"] },
+  },
   {
     id: "homework.publish",
     level: "word",

@@ -48,7 +48,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { type Source, credentialsPath, resolveVariable } from "./store.ts";
 
-export const TYPES = ["canvas", "sheets", "moodle", "telegram", "github", "transcription", "live", "storage"] as const;
+export const TYPES = ["canvas", "sheets", "moodle", "telegram", "github", "transcription", "live", "storage", "student-pages"] as const;
 export type ConnectionType = (typeof TYPES)[number];
 
 /** Where the registry lives when nothing says otherwise. */
@@ -75,6 +75,7 @@ export const DEFAULT_TOKEN_ENV: Record<ConnectionType, string> = {
   transcription: "AINAR_TRANSCRIPTION_TOKEN",
   live: "AINAR_LIVE_TOKEN",
   storage: "AINAR_STORAGE_TOKEN",
+  "student-pages": "AINAR_STUDENT_PAGES_KEY",
 };
 
 /**
@@ -275,7 +276,7 @@ export const readConnection = (name: string, raw: unknown): Connection => {
     });
   }
 
-  if (type === "canvas" || type === "moodle") {
+  if (type === "canvas" || type === "moodle" || type === "student-pages") {
     if (!baseUrl) {
       issues.push({
         code: "no_host",
@@ -551,6 +552,8 @@ export const hintFor = (connection: Connection): string =>
       "A Gemini API key from Google AI Studio (Get API key). It stays on this machine; the browser only ever gets a short-lived token.",
     storage:
       "A folder store needs no credential. An S3 store wants its secret access key in the variable tokenEnv names; an rclone store signs in through `rclone config`.",
+    "student-pages":
+      "The key `teacher-app harness NAME` prints once, on the server that holds the students' pages.",
     github:
       "A fine-grained personal access token with Contents: read and write, and Administration: read and write if it must create the repository. github.com → Settings → Developer settings → Personal access tokens.",
   })[connection.type];

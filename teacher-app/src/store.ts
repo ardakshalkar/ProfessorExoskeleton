@@ -7,8 +7,10 @@
  *
  * `asStudent` is the same for one student in one class, and sees far less.
  *
- * `asOwner` passes over both, so it is used only in this file, members.ts and
- * allowance.ts, for what comes before a person is known and for what they may
+ * `asReader` is one signed-in address on the students' site.
+ *
+ * `asOwner` passes over all of them, so it is used only in this file, members.ts,
+ * sign-in.ts, harness.ts and allowance.ts, for what comes before a person is known and for what they may
  * not do to themself.
  */
 
@@ -103,6 +105,13 @@ export const asStudent = <R>(pool: SqlPool, memberId: string, work: (client: Sql
     return work(client);
   });
 
+export const asReader = <R>(pool: SqlPool, email: string, work: (client: SqlClient) => Promise<R>): Promise<R> =>
+  inTransaction(pool, async (client) => {
+    await client.query("SELECT set_config('ainar.email', $1, true)", [email]);
+    await client.query("SET LOCAL ROLE ainar_page");
+    return work(client);
+  });
+
 const TEACHER = "id, channel, person, chat, name, timezone, digest_hour, active_class, as_student, replying";
 
 /** A code nobody guesses, short enough for a link and a button. */
@@ -194,6 +203,19 @@ export const sweep = async (pool: SqlPool) => {
   await pool.query("DELETE FROM app.batches WHERE reported_at < now() - interval '7 days'");
   await pool.query("DELETE FROM app.joining WHERE at < now() - interval '1 day'");
   await pool.query("DELETE FROM app.mails WHERE at < now() - interval '1 day'");
+  await pool.query("DELETE FROM app.sign_in_codes WHERE until < now()");
+  await pool.query("DELETE FROM app.sessions WHERE until < now()");
+  await pool.query("DELETE FROM app.page_turns WHERE at < now() - interval '30 days'");
+  await pool.query("DELETE FROM app.page_use WHERE day < current_date - 7");
+  // Whoever left the class takes their words along.
+  for (const table of ["page_turns", "page_checks", "page_use"]) {
+    await pool.query(`DELETE FROM app.${table} t WHERE NOT EXISTS (SELECT 1 FROM app.course_people p WHERE p.run_id = t.run_id AND p.email = t.email)`);
+  }
+  // An address that no course has any more opens nothing, so it is not kept.
+  await pool.query("DELETE FROM app.sessions s WHERE NOT EXISTS (SELECT 1 FROM app.course_people p WHERE p.email = s.email)");
+  await pool.query(
+    "DELETE FROM app.page_links l WHERE coalesce(asking_until, '-infinity') < now() AND NOT EXISTS (SELECT 1 FROM app.course_people p WHERE p.email = l.email)",
+  );
   await pool.query("DELETE FROM app.day_use WHERE day < current_date - 7");
   await pool.query("DELETE FROM app.members WHERE state = 'refused' AND chosen_at < now() - interval '1 day'");
 };

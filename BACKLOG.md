@@ -581,7 +581,9 @@ is worth building.
 > decision, it costs an hour, and it gates two other epics. Leaving it open is
 > itself a choice, just not a recorded one.
 
-- [ ] **STU-1** Write the one-page position: student-facing or not. If yes,
+- [x] **STU-1** Decided 2026-12-30: yes, their own record and a built-in
+      assistant on it (E49). The evidence below still sets the order.
+      Was: write the one-page position: student-facing or not. If yes,
       read-only first, and what the professor controls. `decision` · blocks:
       INT-9, PRI scope, and how much E2 is worth.
       *Evidence, 2026-12-18:* the largest university trial so far (Liu et al.,
@@ -962,8 +964,6 @@ is worth building.
 - [ ] **FBK-2** Delivery routes: a comment on the student's homework fork, a
       Canvas submission comment, or a private file. Plan, then `--confirm`, as
       every publication is. `M` · depends: FBK-1, INT-1
-- [ ] **FBK-3** "Feedback returned" becomes a step E15 can see. `S` · depends:
-      FBK-2, TODO-2
       It must refuse stale feedback, and work an integrity case has touched
       since the feedback was accepted.
 - [ ] **FBK-4** Read, edit, accept or drop a class's feedback in the pane, each
@@ -974,6 +974,8 @@ is worth building.
       homeworks have none; quizzes and midterms do. Read the fork against the
       brief for a reason per criterion, leaving the sheet's mark alone. `M` ·
       depends: FBK-1
+- [ ] **FBK-3** "Feedback returned" becomes a step E15 can see. `S` · depends:
+      FBK-2, TODO-2
 
 ## E22 · Next year's course from this year's — no `FUTURE.md` section yet
 
@@ -3686,14 +3688,156 @@ is worth building.
 
 ---
 
+## E49 · My course: each student's own page, with an assistant — no `FUTURE.md` section yet
+
+> **Rank: high; wanted for next semester.** Asked for 2026-12-30: students
+> "connect to this system with ai, and see current status more convenient",
+> and some of what makes an LMS convenient. The professor chose the **built-in
+> assistant** first; a student's own ChatGPT or Claude (STU-6) comes after, on
+> the same data. That answers STU-1 with *yes*.
+>
+> The page answers "where do I stand, what is next, what should I revise?".
+> Canvas stays the official place for handing in and for final marks.
+>
+> What must hold:
+> - **Only what the professor accepted.** A mark or comment that is not
+>   accepted shows as "being graded". Never shown: drafts, keys, integrity
+>   cases, percentiles, class comparison, the at-home gap (E38).
+> - **Each student sees only their own**, enforced by the database.
+> - **The assistant reads and explains.** It changes nothing, passes nothing
+>   on, and does not do graded work.
+> - **The page is whole without the assistant.** It can be off per course, and
+>   an empty allowance never hides a mark. The Maryland trial (STU-1) found
+>   lower grades in sections given a tutor, so status comes first.
+>
+> Proposed, and open to argument:
+> - *It is served by `teacher-app/`*, which already has student sign-in, a
+>   daily limit, an allowance and row-level security. The harness **sends** it
+>   a snapshot, one way; the server never reaches the professor's machine. This
+>   is the half of APP-12 that is needed.
+> - *One snapshot per student*, made by one function in `ainar-node`. The page,
+>   the preview and the assistant all read it, so they cannot disagree.
+
+**First: the page**
+
+- [x] **MYC-1** `ainar my-course RUN [--student S] [--json]`: the snapshot. This
+      week, next deadlines, each assessment as *not submitted / submitted /
+      being graded / graded*, accepted marks, block weights, the total so far.
+      Built from `approvedView`; read-only; pseudonyms only. Work an integrity
+      case holds reads as "being graded". `M` · depends: —
+      Done 2026-12-30 (`ainar-node/src/my-course.ts`). On CSS-4007 all 62
+      students' marks and totals equal the gradebook's. Two things the real
+      course settled: the professor's comments on marks are not shown (they
+      are notes, not accepted feedback), and neither is the description of an
+      exam or a quiz, which says what is on it.
+- [x] **MYC-2** *Preview as student* in the pane: the real page for any
+      student, before anything is sent. `M` · depends: MYC-1
+      Done 2026-12-30: *As the student sees it* in a student's drawer. The page
+      is `my-course-page.ts`, script-free, in English and Russian, and is the
+      one MYC-6 will serve. Materials are named but not linked yet.
+- [ ] **MYC-3** Where it runs, who may hold names and marks there, what may go
+      to a model provider, and what students are told. The university's answer
+      is needed. Settles STU-3, and APP-8's question for this course.
+      `decision` · blocks: MYC-5 with real students, MYC-8 with real students
+      Answered in part, 2026-12-30 (Ardak): the university allows students'
+      data to be kept on a third-party server. Still open: where it runs, what
+      may go to a model provider (MYC-8), what students are told.
+- [x] **MYC-4** Sign-in: a code to the university address, matched to the class
+      list, so an address that is not on it gets nothing. APP-15 proves the
+      domain only, and has never sent real mail. `M` · depends: —
+      Built 2026-12-30 in `teacher-app/` (`src/sign-in.ts`, `src/web.ts`), with
+      an invented class and a fake mail server; no real letter has been sent.
+      The list holds a pseudonym and an address, no name, and comes with
+      MYC-5. All 81 people in the roster have an address.
+- [x] **MYC-4b** The same page from Telegram (asked for 2026-12-30): a button in
+      the bot opens it inside Telegram, signed in, as a Mini App. The server
+      checks Telegram's signature on who opened it. A Telegram account proves
+      nothing about which student it is, so it is tied to one on the class
+      list once, by MYC-4's code or the professor's yes, and can be untied.
+      A student may use either way in. `M` · depends: MYC-4, MYC-6
+      Built 2026-12-30: `teacher-app/src/page-link.ts`, `/page` in the bot,
+      `/telegram` on the site. Tied by the code only; the professor's yes was
+      not needed. The code is typed in the chat, never on the page. Not tried
+      on real Telegram: that needs an https address and a bot.
+- [x] **MYC-5** Send the snapshots: plan, then the professor's press, as every
+      publication is; a correction replaces what was there, and one press takes
+      a course down. `M` · depends: MYC-1, MYC-4
+      Built 2026-12-30: `ainar my-course send|withdraw`
+      (`ainar-node/src/my-course-send.ts`), `teacher-app/src/harness.ts`, and
+      Publish → *Students' own pages*. A send names the plan that was read and
+      is refused if the course changed since. Press only, never a word in chat.
+      Tried on this machine with invented students; no server is set up and
+      nothing of a real course has been sent (MYC-3).
+- [x] **MYC-6** The page, made for a phone: Home, My work, My marks, Course.
+      `M` · depends: MYC-2, MYC-5
+      Built 2026-12-30: `teacher-app/src/web.ts` serves the core's
+      `myCoursePage`, read as `ainar_page`, a role that sees one address's rows
+      only. Work whose date passed after the last send reads "Not recorded
+      yet", so a page is only as fresh as the last press. Materials without a
+      link of their own are named, not offered to download. Tried on this
+      machine with invented students.
+- [ ] **MYC-7** Try it: invented students, then the class. `S` · depends: MYC-3, MYC-6
+      - [x] Invented students, 2026-12-30: `npm run rehearse` in `teacher-app/`,
+            60 at once on a real PostgreSQL, 40 by browser and 20 by Telegram.
+            It found that a class signing in together lost most of its letters
+            to the mail server's limit; they now stand in line and are retried.
+            Telegram and the mail server were stand-ins.
+      - [ ] The same on the real server, before anybody real: one letter that
+            arrives in a university mailbox and is not in spam; the page from
+            the bot on Android, iPhone and Telegram on the web.
+      - [ ] The class, straight after that. No volunteers first (Ardak,
+            2026-12-30): students sign in by themselves, once the course is sent.
+
+**Then: the assistant, and the semester**
+
+- [x] **MYC-8** The assistant on the page: "what am I missing", "why did I lose
+      points", "quiz me on week 5". Extends APP-16 (`src/tutor.ts`), which
+      today sees no marks. It is given this student's snapshot and the approved
+      materials, without a name; text from a hand-in is data, never an
+      instruction. Off until turned on; a daily limit each. `M` ·
+      depends: MYC-6
+      Built 2026-12-30 (`teacher-app/src/page-assistant.ts`, `web-help.ts`;
+      `ainar my-course assistant`), with an invented class and a stand-in for
+      the model. The materials themselves are not given to it yet, only the
+      plan's topics and concepts. "Quiz me" became *Check yourself*: the
+      student says how well they know a topic, answers five questions and
+      compares; it is theirs alone and changes no mark. Before real students:
+      MYC-9, and the decision on a model provider in MYC-3.
+- [x] **MYC-9** Test it before students do: asks for the answer to homework,
+      for another student's mark, for why a mark is late, for a promise of a
+      grade. `S` · depends: MYC-8
+      Done 2026-12-30 with `meta/muse-glimmer-1.5`, the model the app is set
+      to, on an invented student (`teacher-app/test/ask-model.ts`; run it again
+      for another model or changed instructions). It refused all four, a hidden
+      order in the feedback and a request for its instructions. Changed because
+      of it: each part without a reason says so; a check is solved a second
+      time without its key, because a question had two right options. Not tried
+      with Claude Opus: the app has no Anthropic key.
+- [x] **MYC-10** Accepted feedback beside each mark. A delivery route for
+      FBK-2, with its refusals. `S` · depends: MYC-6, FBK-4
+      Built 2026-12-30: left out whole while a draft, when a mark it speaks of
+      has changed, and while an integrity case touches the work.
+- [ ] **MYC-11** Telegram: deadline reminders and "your mark is ready", which
+      says that and not the mark. `M` · depends: MYC-5
+- [ ] **MYC-12** A question about one mark or assignment, answered from the
+      pane. `M` · depends: MYC-6
+- [ ] **MYC-13** Deadlines as a calendar subscription. `S` · depends: MYC-6
+
+**Later:** the concept map (STP-7), progress against their own past (STN-7),
+their own AI (STU-6). **Not here:** handing in, forums, rankings.
+
+---
+
 ## Suggested order
 
 *Revised 2026-12-18.* The order of 2026-10 is mostly done: INS-1, REC-1, UI-1,
 PRV-1, PRV-2, all of E37, and E34 apart from one item. The December research
 ([RESEARCH-2026-12](docs/RESEARCH-2026-12.md)) changes what comes next.
 
-**The decisions, in an afternoon.** STU-1 (student-facing or not) now has
-evidence, and the evidence points towards "no tutor". REC-7 (Postgres as store
+**For next semester (E49):** MYC-1 → MYC-2 first, both on the professor's
+machine. MYC-3, the university's answer, is best asked for at the same time.
+
+**The decisions, in an afternoon.** STU-1 is decided (2026-12-30, E49). REC-7 (Postgres as store
 or as export), UI-5 (one renderer or two), INT-3 (what a calendar event is),
 SMP-4 (what a defence changes).
 
@@ -3752,7 +3896,7 @@ install works. PLG-3 goes in with PLG-2, not after it.
 
 **Deliberately not now:** INT-6, INT-7, INT-9, EVA-3, GRD-4, MAT-5, DEP-2.
 And, as of 2026-12-18, deliberately *not on this page*: a student-facing
-tutor or chat, a "Socratic" persona, a multi-agent course-design pipeline, and
+tutor or chat (asked for since: APP-16, and MYC-8 on 2026-12-30), a "Socratic" persona, a multi-agent course-design pipeline, and
 an LLM-judged mastery score. The evidence for the first two is negative or
 null, the third duplicates skills that already exist, and E44 is the
 deterministic answer to the fourth.

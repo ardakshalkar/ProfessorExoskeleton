@@ -42,6 +42,8 @@ export interface StudentDeps extends AskDeps {
   /** Somebody waits at the door, or came in by email. */
   arrived: (teacherId: string) => Promise<unknown>;
   now: () => Date;
+  /** This bot opens the students' own pages too (page-link.ts). */
+  page: boolean;
 }
 
 const QUESTIONS_A_DAY = 10;
@@ -136,7 +138,7 @@ export const createStudents = (deps: StudentDeps) => {
 
   const commands: Record<string, (member: Member, rest: string, joined: Member[]) => Promise<unknown>> = {
     start: (member) => send(member.chat, S.already(member.class_title)),
-    help: (member) => send(member.chat, STUDENT_HELP(member.class_title, member.helper_limit)),
+    help: (member) => send(member.chat, STUDENT_HELP(member.class_title, member.helper_limit, deps.page)),
 
     deadlines: async (member) => {
       const rows = await asStudent(pool, member.id, async (db) =>

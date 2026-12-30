@@ -8323,12 +8323,34 @@ function Accounts(props) {
       "The assistant asks a defence aloud through Gemini Live. Add it with ainar connections add gemini --type live --provider gemini --model gemini-4-live, then paste a Gemini API key (Google AI Studio → Get API key) here. The key stays on this computer; the browser only gets a token for one defence, and the student is told their voice goes to Google before they agree."
     )
   );
+  const sites = ofType("student-pages");
+  const sitesRow = h(
+    AccountRow,
+    {
+      service: "file",
+      mark: "St",
+      name: "Students' own pages",
+      key: "student-pages",
+      connected: sites.some((entry) => configured(entry.tokenEnv) || entry.tokenInEnv),
+      status: sites.length ? sites.map((entry) => bareHost(entry.baseUrl) + (configured(entry.tokenEnv) || entry.tokenInEnv ? "" : " · no key")).join("; ") : "not set up · students cannot see their own marks and deadlines",
+      action: sites.length ? "Change" : "How to connect",
+      open: open2 === "student-pages",
+      onToggle: () => toggle("student-pages"),
+      error: errors["student-pages"]
+    },
+    sites.map((entry) => h("div", { key: entry.name }, secret("student-pages", entry.tokenEnv))),
+    h(
+      "p",
+      { className: "pp-as" },
+      "The site students sign in to. Add it with ainar connections add student-pages --type student-pages --base-url https://…, then paste the key its server printed (teacher-app harness NAME). Nothing is sent until you press Send in Publish."
+    )
+  );
   const covered = new Set(
     [
       canvas.tokenEnv,
       google.tokenEnv,
       github.tokenEnv,
-      ...connections.filter((entry) => ["telegram", "moodle", "transcription", "live"].includes(entry.type)).map((entry) => entry.tokenEnv)
+      ...connections.filter((entry) => ["telegram", "moodle", "transcription", "live", "student-pages"].includes(entry.type)).map((entry) => entry.tokenEnv)
     ].filter(Boolean)
   );
   const others = Object.keys(refs).filter((name) => !covered.has(name) && refs[name] && (refs[name].configured || connections.some((entry) => entry.tokenEnv === name))).sort();
@@ -8348,7 +8370,7 @@ function Accounts(props) {
     // Connected first, in their own order; then the rest, under a label, so
     // the services this computer actually uses are the top of the list.
     (() => {
-      const all = [canvasRow, googleRow, githubRow, telegramRow, moodleRow, transcriptionRow, liveRow];
+      const all = [canvasRow, googleRow, githubRow, telegramRow, moodleRow, transcriptionRow, liveRow, sitesRow];
       const on = all.filter((row) => row.props.connected);
       const off = all.filter((row) => !row.props.connected);
       return h(
@@ -13355,11 +13377,12 @@ var ACTIONS = [
   { id: "E8", label: "Grade a whole class", words: "grade batch submissions everyone", do: { fill: "/grade-batch {run} " } },
   { id: "E9", label: "Decide marks", words: "marks decide suggested grade review pending", do: { open: { view: "tasks", sub: "waiting", kind: "marks" } } },
   { id: "E11", label: "Send marks to Canvas", words: "release marks canvas send grades to canvas", do: { open: { view: "syncs", focus: "marks" } }, outward: true },
+  { id: "E14", label: "Draft feedback to students", words: "feedback comments students graded work", do: { fill: "/draft-feedback {run} " } },
   { id: "E12", label: "Gradebook", words: "gradebook marks grid scores results", do: { open: { view: "gradebook", sub: "marks" } } },
   { id: "E13", label: "Assessments", words: "assessments list weights due", do: { open: { view: "materials", sub: "assessments" } } },
   // ---- students
   { id: "P1", label: "Students", words: "class list roster students subgroup", do: { open: { view: "students" } } },
-  { id: "P3", label: "Write a student report", words: "student report feedback progress", do: { fill: "/student-report {run} " } },
+  { id: "P3", label: "Write a student report", words: "student report progress", do: { fill: "/student-report {run} " } },
   // ---- concepts
   { id: "C1", label: "Concepts", words: "concepts grid class by concept coverage", do: { open: { view: "concepts" } } },
   { id: "C4", label: "Why a concept is not landing", words: "find gaps struggling difficulty why", do: { fill: "/find-gaps {run} " } },
@@ -14877,7 +14900,8 @@ var MATERIAL_ROUTES = /* @__PURE__ */ new Set([
   BASE + "/file",
   BASE + "/brief",
   BASE + "/outline",
-  BASE + "/starter"
+  BASE + "/starter",
+  BASE + "/my-course"
 ]);
 function materialUrl(value) {
   if (typeof value !== "string" || value === "") return null;
@@ -17652,9 +17676,14 @@ var PUBLISH_TARGETS = [
     hint: "One assessment's definition — title, points, dates, the brief. Never the marks"
   },
   {
+    id: "students",
+    label: "Students' own pages",
+    hint: "Each student's deadlines, work and accepted marks, to the site they sign in to. Replaces what is there"
+  },
+  {
     id: "update",
     label: "Update everywhere",
-    hint: "Every destination this run has already been published to, and no new ones. An announcement is not among them: it cannot be re-derived, only corrected"
+    hint: "Every destination this run has already been published to, and no new ones. Not an announcement, which can only be corrected, and not the students' own pages, which are sent on their own"
   }
 ];
 var CONFIRM_LABEL = {
@@ -17662,8 +17691,14 @@ var CONFIRM_LABEL = {
   telegram: "Send to the channel",
   homework: "Publish to GitHub",
   canvas: "Send to Canvas",
+  students: "Send to the students' site",
   update: "Update every destination"
 };
+var STUDENT_ACTS = [
+  ["send", "Send the pages", "Every student's page, in place of what is there"],
+  ["assistant", "Study assistant", "Whether students may ask the assistant on their pages, and check themselves"],
+  ["withdraw", "Take the pages down", "Take this course and its class list off the site"]
+];
 function PublishModal(props) {
   const close = props.onClose;
   const state = props.state;
@@ -17719,7 +17754,7 @@ function PublishModal(props) {
         h(
           "div",
           { className: "pp-publishbody" },
-          // Which of the four. Radio-shaped rather than four dialogs,
+          // Which of them. Radio-shaped rather than a dialog each,
           // because "put this in front of the class" is one intention and
           // the professor should not have to know which menu it is under.
           h(
@@ -17782,6 +17817,52 @@ function PublishModal(props) {
               " correct the last announcement instead of posting a new one"
             )
           ) : null,
+          state.target === "students" ? h(
+            "div",
+            { className: "pp-approverow" },
+            STUDENT_ACTS.map(
+              ([id, label, hint]) => h(
+                "button",
+                {
+                  type: "button",
+                  className: "pp-segbtn",
+                  "aria-pressed": (state.act || "send") === id,
+                  title: hint,
+                  disabled: busy,
+                  onClick: () => props.setField("act", id),
+                  key: id
+                },
+                label
+              )
+            )
+          ) : null,
+          state.target === "students" && state.act === "assistant" ? h(
+            "div",
+            { className: "pp-publishcount" },
+            h(
+              "label",
+              null,
+              h("input", {
+                type: "checkbox",
+                checked: state.assistantOn !== false,
+                disabled: busy,
+                onChange: (event) => props.setField("assistantOn", event.target.checked)
+              }),
+              " students may ask the assistant and check themselves, up to "
+            ),
+            h("input", {
+              type: "number",
+              className: "pp-input",
+              style: { width: 64, minWidth: 0, flex: "none", display: "inline-block" },
+              min: 1,
+              max: 50,
+              value: state.daily ?? 10,
+              disabled: busy || state.assistantOn === false,
+              "aria-label": "Questions a day for each student",
+              onChange: (event) => props.setField("daily", event.target.value)
+            }),
+            " times a day each"
+          ) : null,
           h(
             "div",
             { className: "pp-approverow" },
@@ -17804,7 +17885,7 @@ function PublishModal(props) {
                 title: "Publish what has been accepted. Records still marked approval: draft are left out.",
                 onClick: () => props.run(true)
               },
-              state.target === "telegram" && state.edit ? "Correct the message in the channel" : CONFIRM_LABEL[state.target]
+              state.target === "telegram" && state.edit ? "Correct the message in the channel" : state.target === "students" && state.act === "withdraw" ? "Take the pages down" : state.target === "students" && state.act === "assistant" ? state.assistantOn === false ? "Turn the assistant off" : "Turn the assistant on" : CONFIRM_LABEL[state.target]
             ) : null,
             state.target === "homework" ? h("input", {
               type: "text",
@@ -19226,6 +19307,7 @@ function ProfessorPane(props) {
     group: "",
     message: "",
     edit: false,
+    act: "send",
     phase: "idle",
     text: "",
     ...extra || {}
@@ -19834,7 +19916,15 @@ function ProfessorPane(props) {
       phase: "running",
       text: confirm ? "Publishing…" : "Reading…"
     }));
-    fetch(scoped(BASE + "/api/publish?run=" + encodeURIComponent(current.runId), props.sessionId), {
+    const asked = publishing.target === "students" ? pressWork(
+      scoped(BASE + "/api/my-course/send?run=" + encodeURIComponent(current.runId), props.sessionId),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm, act: publishing.act || "send", daily: publishing.act === "assistant" && publishing.assistantOn !== false ? Number(publishing.daily || 10) : null, plan: publishing.plan })
+      },
+      props.sessionId
+    ) : fetch(scoped(BASE + "/api/publish?run=" + encodeURIComponent(current.runId), props.sessionId), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -19846,7 +19936,8 @@ function ProfessorPane(props) {
         edit: publishing.edit === true,
         confirm
       })
-    }).then((response) => response.json()).then((result) => {
+    }).then((response) => response.json());
+    asked.then((result) => {
       if (result.error) {
         setPublishing((state) => state && { ...state, phase: "error", text: result.error });
         return;
@@ -19855,6 +19946,7 @@ function ProfessorPane(props) {
         (state) => state && {
           ...state,
           phase: result.ok ? confirm ? "done" : "preview" : "error",
+          plan: result.plan || null,
           text: result.output || "(the command said nothing)"
         }
       );

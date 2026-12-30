@@ -1852,6 +1852,68 @@
       "title": "EvidenceRef",
       "type": "object"
     },
+    "FeedbackPoint": {
+      "additionalProperties": false,
+      "description": "One thing said about one criterion of the work.",
+      "properties": {
+        "extensions": {
+          "additionalProperties": true,
+          "description": "Faculty- or department-specific fields outside the common core.",
+          "title": "Extensions",
+          "type": "object"
+        },
+        "criterion_id": {
+          "pattern": "^CRIT-[A-Z0-9][A-Z0-9-]*$",
+          "title": "Criterion Id",
+          "type": "string"
+        },
+        "evaluation_id": {
+          "anyOf": [
+            {
+              "pattern": "^EVAL-[A-Z0-9][A-Z0-9-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The decision it rests on; absent when the mark came from scored items.",
+          "title": "Evaluation Id"
+        },
+        "score": {
+          "description": "The mark as it was when this was written, so a later change shows.",
+          "minimum": 0,
+          "title": "Score",
+          "type": "number"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where in the student's work: p.1, question 1.",
+          "title": "Location"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "criterion_id",
+        "score",
+        "text"
+      ],
+      "title": "FeedbackPoint",
+      "type": "object"
+    },
     "GradingComponent": {
       "additionalProperties": false,
       "description": "One block of the final grade: Narxoz's ВСК1 at 30%, a \"Homework\" category at\n25%, a \"First half\" period. `weight` is its share of the WHOLE grade, the\nsame unit an assessment's `weight` is in, so a block's members add up to it\nand the top-level blocks add up to 1. `parent` nests a block inside another —\n\"ВСК1 = homework 10% + midterm 20%\" is three components, two of them with\n`parent: VSK1` — so any depth an institution uses is one list.",
@@ -4159,6 +4221,86 @@
       "title": "StudentConceptState",
       "type": "object"
     },
+    "StudentFeedback": {
+      "additionalProperties": false,
+      "description": "What goes back to one student about one hand-in, from decided marks only.\n\nA draft until the professor accepts it, and pseudonymous: the copy that names the student is made when it is sent, outside the repository.",
+      "properties": {
+        "extensions": {
+          "additionalProperties": true,
+          "description": "Faculty- or department-specific fields outside the common core.",
+          "title": "Extensions",
+          "type": "object"
+        },
+        "feedback_id": {
+          "pattern": "^FEEDBACK-[A-Z0-9][A-Z0-9-]*$",
+          "title": "Feedback Id",
+          "type": "string"
+        },
+        "approval": {
+          "enum": [
+            "draft",
+            "approved"
+          ],
+          "title": "Approval",
+          "type": "string"
+        },
+        "student_id": {
+          "pattern": "^STUDENT-[A-Z0-9][A-Z0-9-]*$",
+          "title": "Student Id",
+          "type": "string"
+        },
+        "course_version_id": {
+          "pattern": "^[A-Z][A-Z0-9]{1,7}-[0-9]{3,5}-[0-9]{4}-(?:FALL|SPRING|SUMMER|WINTER)$",
+          "title": "Course Version Id",
+          "type": "string"
+        },
+        "assessment_id": {
+          "pattern": "^ASSESSMENT-[A-Z0-9][A-Z0-9-]*$",
+          "title": "Assessment Id",
+          "type": "string"
+        },
+        "submission_id": {
+          "pattern": "^SUB-[A-Z0-9][A-Z0-9-]*$",
+          "title": "Submission Id",
+          "type": "string"
+        },
+        "points": {
+          "items": {
+            "$ref": "#/$defs/FeedbackPoint"
+          },
+          "minItems": 1,
+          "title": "Points",
+          "type": "array"
+        },
+        "next_step": {
+          "minLength": 1,
+          "title": "Next Step",
+          "type": "string"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "feedback_id",
+        "student_id",
+        "course_version_id",
+        "assessment_id",
+        "submission_id",
+        "points",
+        "next_step"
+      ],
+      "title": "StudentFeedback",
+      "type": "object"
+    },
     "StudentSignal": {
       "additionalProperties": false,
       "description": "Something that may deserve the professor's attention.\n\nA signal without evidence is a label. AINAR does not emit labels such as\n\"weak student\"; every signal carries the evidence that produced it.",
@@ -4839,14 +4981,21 @@
       "items": {
         "$ref": "#/$defs/Intervention"
       },
+      "title": "Interventions",
+      "type": "array"
+    },
+    "feedback": {
+      "items": {
+        "$ref": "#/$defs/StudentFeedback"
+      },
+      "title": "Feedback",
+      "type": "array"
+    },
     "integrity_cases": {
       "items": {
         "$ref": "#/$defs/IntegrityCase"
       },
       "title": "Integrity Cases",
-      "type": "array"
-    },
-      "title": "Interventions",
       "type": "array"
     },
     "events": {

@@ -188,6 +188,7 @@ export const registryConnections = () => {
     github: "AINAR_GITHUB_TOKEN",
     transcription: "AINAR_TRANSCRIPTION_TOKEN",
     live: "AINAR_LIVE_TOKEN",
+    "student-pages": "AINAR_STUDENT_PAGES_KEY",
   };
 
   const connections = Object.entries(table)

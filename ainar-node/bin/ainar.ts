@@ -124,6 +124,7 @@ import {
   loadRegistry,
   tokenFor,
   tokenPresent,
+  usable,
 } from "../src/connections/index.ts";
 import {
   type AuthMode,
@@ -197,13 +198,16 @@ import { setCurve } from "../src/curve.ts";
 import { setMissingWork } from "../src/missing-work.ts";
 import { setSetting, settingOf, standingProfile, type SettingName } from "../src/standing.ts";
 import { sharedAnswers } from "../src/shared-answers.ts";
+import { myCourses } from "../src/my-course.ts";
+import { myCourseText } from "../src/my-course-page.ts";
+import { assistantText, coursePackage, heldPages, pageAssistant, planSend, planText, sendCourse, setPageAssistant, withdrawCourse } from "../src/my-course-send.ts";
 import { casesOf, decideCase, describeCase, integrityDir, openCase } from "../src/integrity.ts";
 import { examReport, reportPlace, reportsDir, writeExamReports } from "../src/exam-report.ts";
+import { checkFeedback, evidenceText, feedbackBatch, feedbackEvidence, feedbackOf, feedbackText } from "../src/feedback.ts";
 import {
   applyScans,
   assignPaper,
   carryTranscript,
-import { checkFeedback, evidenceText, feedbackBatch, feedbackEvidence, feedbackOf, feedbackText } from "../src/feedback.ts";
   fileScan,
   groupAnswers,
   planScans,
@@ -443,6 +447,20 @@ const HELP = `ainar — the AINAR course model CLI
                            class (supervised) against at home (unsupervised),
                            and marks out of line with the same student's other
                            work on the same concepts
+  my-course RUN [--student S] [--lang en|ru] [--json]
+                           what each student is shown about their own course:
+                           what is due, where their work stands, accepted marks
+                           and the total so far. Pseudonyms only, sends nothing
+  my-course send RUN [--confirm --plan CODE] [--connection NAME]
+                           what would go to the students' site and what changed
+                           since the last time; with --confirm, send it, if it
+                           is still what plan CODE said. Replaces what is there
+  my-course withdraw RUN [--confirm] [--connection NAME]
+                           take the course off the students' site
+  my-course assistant RUN [--daily N | --off] [--confirm] [--connection NAME]
+                           whether students may ask the assistant on their
+                           pages and how much it is used; with --confirm, turn
+                           it on for N questions a day each, or off
   shared-answers RUN [--assessment A] [--json]
                            pairs whose recorded exam answers share far more
                            rare wording, or rare wrong choices, than the class;
@@ -604,8 +622,8 @@ const HELP = `ainar — the AINAR course model CLI
   --criterion, curve, integrity open|decide, lms push|send-reports --confirm,
   sync run --confirm, decisions adopt), accepting a rubric (grade
   accept-rubric), and publishing or sending to students (publish --confirm,
-  homework publish --confirm, lms assignment-push --confirm, defence batch
-  transcribe --confirm) runs only on the professor's word: a press in the
+  homework publish --confirm, my-course send|withdraw|assistant --confirm, lms
+  assignment-push --confirm, defence batch transcribe --confirm) runs only on the professor's word: a press in the
   pane or a Telegram card's tap — not a terminal, yours or an assistant's.
   Publishing and sending may also be ordered by name in a DSH chat, for that
   turn (src/policy.ts, src/word.ts).
@@ -631,6 +649,18 @@ const HELP = `ainar — the AINAR course model CLI
                                            comment on their submission with the
                                            PDF attached; a plan until --confirm
 
+  feedback evidence RUN --assessment A [--student S[,S]] [--limit N]
+                                           what feedback to a student may rest
+                                           on: decided marks, why, where in the
+                                           work; up to 5 students at a time,
+                                           fewer when their papers are long
+  feedback draft RUN --assessment A --from FILE.json [--again]
+                                           check the wording and write it as
+                                           records marked approval: draft
+  feedback show RUN --assessment A [--student S[,S]]
+                                           read it as the student would; nothing
+                                           here sends it
+
   import-paper RUN --assessment A --paper PAPER.md [--paper PAPER-B.md]
                [--key KEY.md] [--title T] [--type exam] [--dry-run]
                                            an exam that already exists: the
@@ -649,18 +679,6 @@ const HELP = `ainar — the AINAR course model CLI
   homework publish ASSESSMENT [--repo owner/name] [--private] [--confirm]
                                            plan it; --confirm creates and pushes
   homework forks RUN [--assessment A] [--activity] [--json]
-  feedback evidence RUN --assessment A [--student S[,S]] [--limit N]
-                                           what feedback to a student may rest
-                                           on: decided marks, why, where in the
-                                           work; up to 5 students at a time,
-                                           fewer when their papers are long
-  feedback draft RUN --assessment A --from FILE.json [--again]
-                                           check the wording and write it as
-                                           records marked approval: draft
-  feedback show RUN --assessment A [--student S[,S]]
-                                           read it as the student would; nothing
-                                           here sends it
-
                                            look up the starter's public forks, so
                                            a student's own fork can be chosen, not pasted;
                                            --activity also counts each fork's own commits
@@ -1664,6 +1682,65 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
         }
       }
       for (const note of profile.notes) out(`\n${note}`);
+      break;
+    }
+    case "my-course": {
+      if (rest[0] === "send" || rest[0] === "withdraw" || rest[0] === "assistant") {
+        const [sub, runId] = rest;
+        if (!runId) {
+          console.error("usage: my-course send RUN [--confirm --plan CODE] | my-course withdraw RUN [--confirm] | my-course assistant RUN [--daily N | --off] [--confirm]");
+          process.exit(2);
+        }
+        const registry = loadRegistry(flag("connections"));
+        const site = findConnection(registry, { name: flag("connection"), type: "student-pages" });
+        if (!site || site.type !== "student-pages") {
+          throw new Error("no students' site is set up: `connections add student-pages --type student-pages --base-url https://…`, then save its key");
+        }
+        if (!usable(site)) throw new Error(site.issues.find((issue) => issue.severity === "error")!.message);
+        const bundle = forRun(runId);
+        const confirm = args.includes("--confirm");
+        if (sub === "assistant") {
+          const typed = flag("daily");
+          const off = args.includes("--off");
+          if (off && typed !== undefined && typed !== null) throw new Error("--daily N or --off, not both");
+          if (typed && !(/^\d{1,2}$/.test(typed) && Number(typed) >= 1 && Number(typed) <= 50)) throw new Error("--daily is 1 to 50 questions a day for each student");
+          const wanted = off ? null : typed ? Number(typed) : undefined;
+          if (!confirm) {
+            out(assistantText(runId, site.baseUrl!, await pageAssistant(site, runId), wanted));
+            break;
+          }
+          if (wanted === undefined) throw new Error("--confirm needs --daily N or --off");
+          await setPageAssistant(site, runId, wanted);
+          out(wanted === null ? `The assistant is off on the students' pages of ${runId}.` : `The assistant is on for ${runId}: up to ${wanted} questions and checks a day for each student.`);
+          break;
+        }
+        if (sub === "withdraw") {
+          const pages = confirm ? await withdrawCourse(site, runId) : await heldPages(site, runId);
+          if (pages === null) out(`${site.baseUrl} has nothing of ${runId}.`);
+          else if (confirm) out(`Taken off ${site.baseUrl}: ${runId}, ${pages} student page(s) and the class list. Nobody can open them now.`);
+          else out(`${site.baseUrl} has ${pages} student page(s) of ${runId}. Taking them off removes them and the class list there; the course here does not change.\nNothing has been taken off.`);
+          break;
+        }
+        const course = coursePackage(bundle, runId, RosterStore.load(rosterDir(flag("roster-dir"))).people);
+        if (!confirm) {
+          out(planText(await planSend(course, site)));
+          break;
+        }
+        const code = flag("plan");
+        if (!code || !/^[0-9a-f]{16}$/.test(code)) throw new Error("--confirm needs --plan CODE, the code of the plan that was read; run it without --confirm first");
+        out(`Sent to ${site.baseUrl}: ${await sendCourse(course, code, site)} student page(s) of ${runId}. Whatever was there before is replaced.`);
+        break;
+      }
+      // A student's own view of the course (src/my-course.ts). Derived, never written or sent.
+      const runId = rest[0];
+      const lang = flag("lang") ?? "en";
+      if (!runId || (lang !== "en" && lang !== "ru")) {
+        console.error("usage: my-course RUN [--student S] [--lang en|ru] [--json]");
+        process.exit(2);
+      }
+      const only = flag("student");
+      const found = myCourses(forRun(runId), runId, { student: only ?? null });
+      out(args.includes("--json") ? (only ? found[0] : found) : found.map((entry) => myCourseText(entry, lang)).join("\n\n"));
       break;
     }
     case "shared-answers": {
@@ -3113,6 +3190,71 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
       break;
     }
 
+    case "feedback": {
+      // Feedback to students on graded work, as drafts: src/feedback.ts.
+      // `evidence` is what the session's model reads, `draft --from` checks
+      // its wording and writes it, `show` prints it to read. Nothing is sent.
+      const sub = rest[0] ?? "";
+      const runId = rest[1];
+      const assessmentId = flag("assessment");
+      if (!["evidence", "draft", "show"].includes(sub) || !runId || !assessmentId) {
+        console.error(
+          "usage: feedback evidence RUN --assessment A [--student S[,S]] [--limit N]\n" +
+            "       feedback draft RUN --assessment A --from FILE.json [--by MODEL] [--workflow-version V] [--again]\n" +
+            "       feedback show RUN --assessment A [--student S[,S]]",
+        );
+        process.exit(2);
+      }
+      const bundle = forRun(runId);
+      const students = (flag("student") ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+
+      if (sub === "show") {
+        const records = feedbackOf(bundle).filter(
+          (entry) =>
+            entry.course_version_id === runId &&
+            entry.assessment_id === assessmentId &&
+            (!students.length || students.includes(entry.student_id)),
+        );
+        out(records.length ? records.map((entry) => feedbackText(bundle, entry)).join("\n\n") : `no feedback drafted on ${assessmentId} yet`);
+        break;
+      }
+
+      const evidence = feedbackEvidence(bundle, runId, assessmentId);
+      if (sub === "evidence") {
+        const asked = flag("limit");
+        const limit = asked === undefined ? undefined : Number(asked);
+        if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) throw new Error("--limit is a number of students, 1 or more");
+        const batch = feedbackBatch(evidence, { students, limit });
+        out(evidenceText(batch.evidence, batch.left));
+        break;
+      }
+
+      const from = flag("from");
+      if (!from) {
+        throw new Error('--from FILE.json: {"students": [{"student_id", "points": [{"criterion_id", "text"}], "next_step"}]}');
+      }
+      const { records, notes } = checkFeedback(JSON.parse(readFileSync(from, "utf-8")), {
+        evidence,
+        again: args.includes("--again"),
+        provenance: {
+          produced_by: "/draft-feedback",
+          model_id: flag("by") ?? null,
+          workflow_version: flag("workflow-version") ?? null,
+          created_at: decidedAt((runById(bundle).get(runId) as { timezone?: string })?.timezone),
+        },
+      });
+      for (const note of notes) out(`  ${note}`);
+      if (!records.length) throw new Error("nothing was written");
+      const courseId = (bundle.course as { course_id: string }).course_id;
+      const [written] = workspace.store.write(courseId, { feedback: records });
+      out(`wrote feedback for ${records.length} student(s), approval: draft: ${relative(root, written!)}`);
+      const drafted = new Set(records.map((record) => record.student_id));
+      const left = evidence.students.filter((entry) => entry.feedback === "none" && !drafted.has(entry.student_id)).length;
+      if (left) out(`${left} graded student(s) have none yet`);
+      out(`Read it: ainar feedback show ${runId} --assessment ${assessmentId}`);
+      break;
+    }
+
     case "decisions": {
       // The decision ledger: src/decision-ledger.ts. `audit` names every
       // decided evaluation no decision-writing command noted on this machine;
@@ -3190,71 +3332,6 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
       // Academic-integrity cases: src/integrity.ts. Run because the professor
       // said so — typed, or pressed in the pane. Nothing here reaches a student.
       const sub = rest[0];
-    case "feedback": {
-      // Feedback to students on graded work, as drafts: src/feedback.ts.
-      // `evidence` is what the session's model reads, `draft --from` checks
-      // its wording and writes it, `show` prints it to read. Nothing is sent.
-      const sub = rest[0] ?? "";
-      const runId = rest[1];
-      const assessmentId = flag("assessment");
-      if (!["evidence", "draft", "show"].includes(sub) || !runId || !assessmentId) {
-        console.error(
-          "usage: feedback evidence RUN --assessment A [--student S[,S]] [--limit N]\n" +
-            "       feedback draft RUN --assessment A --from FILE.json [--by MODEL] [--workflow-version V] [--again]\n" +
-            "       feedback show RUN --assessment A [--student S[,S]]",
-        );
-        process.exit(2);
-      }
-      const bundle = forRun(runId);
-      const students = (flag("student") ?? "").split(",").map((id) => id.trim()).filter(Boolean);
-
-      if (sub === "show") {
-        const records = feedbackOf(bundle).filter(
-          (entry) =>
-            entry.course_version_id === runId &&
-            entry.assessment_id === assessmentId &&
-            (!students.length || students.includes(entry.student_id)),
-        );
-        out(records.length ? records.map((entry) => feedbackText(bundle, entry)).join("\n\n") : `no feedback drafted on ${assessmentId} yet`);
-        break;
-      }
-
-      const evidence = feedbackEvidence(bundle, runId, assessmentId);
-      if (sub === "evidence") {
-        const asked = flag("limit");
-        const limit = asked === undefined ? undefined : Number(asked);
-        if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) throw new Error("--limit is a number of students, 1 or more");
-        const batch = feedbackBatch(evidence, { students, limit });
-        out(evidenceText(batch.evidence, batch.left));
-        break;
-      }
-
-      const from = flag("from");
-      if (!from) {
-        throw new Error('--from FILE.json: {"students": [{"student_id", "points": [{"criterion_id", "text"}], "next_step"}]}');
-      }
-      const { records, notes } = checkFeedback(JSON.parse(readFileSync(from, "utf-8")), {
-        evidence,
-        again: args.includes("--again"),
-        provenance: {
-          produced_by: "/draft-feedback",
-          model_id: flag("by") ?? null,
-          workflow_version: flag("workflow-version") ?? null,
-          created_at: decidedAt((runById(bundle).get(runId) as { timezone?: string })?.timezone),
-        },
-      });
-      for (const note of notes) out(`  ${note}`);
-      if (!records.length) throw new Error("nothing was written");
-      const courseId = (bundle.course as { course_id: string }).course_id;
-      const [written] = workspace.store.write(courseId, { feedback: records });
-      out(`wrote feedback for ${records.length} student(s), approval: draft: ${relative(root, written!)}`);
-      const drafted = new Set(records.map((record) => record.student_id));
-      const left = evidence.students.filter((entry) => entry.feedback === "none" && !drafted.has(entry.student_id)).length;
-      if (left) out(`${left} graded student(s) have none yet`);
-      out(`Read it: ainar feedback show ${runId} --assessment ${assessmentId}`);
-      break;
-    }
-
       const runId = rest[1];
       const usage =
         "usage: integrity open RUN --student S --assessment A[,A] [--note T] [--signal SIGNAL-…] [--by USER-…]\n" +

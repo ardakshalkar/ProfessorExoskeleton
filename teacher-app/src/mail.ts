@@ -1,17 +1,37 @@
-/** Codes by email (APP-15): the one letter the app sends, and which addresses it takes. */
+/** Codes by email (APP-15, MYC-4): the letters the app sends, and which addresses it takes. */
 
 import { createTransport } from "nodemailer";
 
 export interface Mailer {
   send(to: string, subject: string, text: string): Promise<void>;
+  /** Let go of the server, or the program would wait for it to hang up. */
+  close?(): void;
 }
 
-export const smtpMailer = (url: string, from: string): Mailer => {
-  const transport = createTransport(url, { from });
+/** Not now, but maybe soon: the server said so (4xx), or could not be reached. */
+const passing = (error: any): boolean =>
+  error?.responseCode ? error.responseCode >= 400 && error.responseCode < 500 : ["ECONNECTION", "ETIMEDOUT", "ESOCKET", "EDNS"].includes(error?.code);
+
+/**
+ * A whole class asks for its codes in the same minute, and a mail server takes
+ * few connections from one login at a time (Microsoft 365: three). So the
+ * letters stand in line for two, and one that was put off is tried again.
+ */
+export const smtpMailer = (url: string, from: string, waits: readonly number[] = [2_000, 10_000, 30_000]): Mailer => {
+  const transport = createTransport({ url, pool: true, maxConnections: 2 } as any, { from });
   return {
     send: async (to, subject, text) => {
-      await transport.sendMail({ from, to, subject, text });
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          return void (await transport.sendMail({ from, to, subject, text }));
+        } catch (error) {
+          const wait = waits[attempt];
+          if (wait === undefined || !passing(error)) throw error;
+          await new Promise((go) => setTimeout(go, wait));
+        }
+      }
     },
+    close: () => transport.close(),
   };
 };
 

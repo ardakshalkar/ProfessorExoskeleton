@@ -6,6 +6,8 @@
  * tested is that `asTeacher` steps down to a role that it does.
  */
 
+import { createHmac } from "node:crypto";
+
 import { PGlite } from "@electric-sql/pglite";
 import type Anthropic from "@anthropic-ai/sdk";
 
@@ -79,10 +81,18 @@ export const reply = (content: any[], more: Partial<Anthropic.Message> = {}): An
 export const words = (text: string) => ({ type: "text", text });
 export const call = (name: string, input: unknown, id = "call-1") => ({ type: "tool_use", id, name, input });
 
+/** What Telegram hands a page opened from its button, signed with the bot's token. */
+export const initData = (id: number, token: string, now: number, more: Record<string, string> = {}): string => {
+  const fields: Record<string, string> = { query_id: "AAE", user: JSON.stringify({ id, first_name: "Аня & Co", language_code: "ru" }), auth_date: String(Math.floor(now / 1000)), signature: "ed25519-of-telegram", ...more };
+  const text = Object.keys(fields).sort().map((key) => `${key}=${fields[key]}`).join("\n");
+  const hash = createHmac("sha256", createHmac("sha256", "WebAppData").update(token).digest()).update(text).digest("hex");
+  return new URLSearchParams({ ...fields, hash }).toString();
+};
+
 /** 22 December 2026, 10:00 in Almaty. */
 export const MORNING = new Date("2026-12-22T05:00:00Z");
 
-export const world = (pool: SqlPool) => {
+export const world = (pool: SqlPool, page: string | null = null) => {
   const fake = fakeMessenger();
   const asked: Anthropic.MessageCreateParamsNonStreaming[] = [];
   const answers: (Anthropic.Message | Error)[] = [];
@@ -98,7 +108,7 @@ export const world = (pool: SqlPool) => {
   const say = (line: string) => void said.push(line);
   const mails: { to: string; text: string }[] = [];
   const mailer = { send: async (to: string, _subject: string, text: string) => void mails.push({ to, text }) };
-  const bot = createBot({ pool, messenger: fake.messenger, mailer, model, modelId: DEFAULT_MODEL, say, now: () => time.now });
+  const bot = createBot({ pool, messenger: fake.messenger, mailer, model, modelId: DEFAULT_MODEL, say, now: () => time.now, page });
   const from = (person: string) => ({ id: person, name: person });
   const write = (person: string, text: string, group?: string) =>
     bot.receive({ kind: "text", person: from(person), chat: group ?? person, private: !group, text });

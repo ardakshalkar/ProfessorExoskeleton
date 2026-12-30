@@ -30,3 +30,8 @@ LearningActivity, Resource, Assessment, AssessmentItem, ItemModel,
 ItemResponse, Intervention and CourseEvent, in their own files and in
 course-bundle.schema.json, matching ainar-node/src/model/. Inserted as text,
 last among each entity's properties; no existing line changed.
+
+Fork, 2026-12-30 (FBK-1): student_feedback.schema.json, and StudentFeedback,
+FeedbackPoint and `feedback` in course-bundle.schema.json, matching
+ainar-node/src/model/learning.ts. `integrity_cases` in the bundle had been
+inserted inside `interventions`; it is a property of the bundle now.

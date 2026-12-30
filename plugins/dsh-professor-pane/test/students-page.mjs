@@ -10,6 +10,7 @@
 import http from "node:http";
 
 import { defenceReader, forksReader } from "../server/defence-desk.js";
+import { sendMyCourse } from "../server/my-course.js";
 import { scanStandings } from "../server/scans.js";
 import { studentsDocument } from "../server/students.js";
 import { resolveWorkspace, rosterDir } from "../server/workspace.js";
@@ -21,6 +22,7 @@ const { workspace, root } = resolveWorkspace({ list: () => [] }, "");
 http
   .createServer((req, res) => {
     const url = new URL(req.url, "http://localhost");
+    if (url.pathname === "/professor-pane/my-course") return sendMyCourse(res, workspace, url.searchParams.get("run"), url.searchParams);
     if (url.pathname !== "/") {
       res.writeHead(404);
       return res.end();

@@ -189,6 +189,7 @@ const PRESSES = [
   `/api/syncs/action?run=${RUN}`,
   `/api/reports/send?run=${RUN}&assessment=ASSESSMENT-01`,
   `/api/reports/make?run=${RUN}&assessment=ASSESSMENT-01`,
+  `/api/my-course/send?run=${RUN}`,
 ];
 
 test("the grade and send routes refuse a POST that is not the pane's own page's press", async () => {

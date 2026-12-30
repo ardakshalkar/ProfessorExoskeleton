@@ -40,8 +40,9 @@ import {
   teacherById,
   teacherOf,
 } from "./store.ts";
+import { createPageLink, untie } from "./page-link.ts";
 import { createStudents } from "./students.ts";
-import { HELP, S, T } from "./texts.ts";
+import { HELP, P, S, T } from "./texts.ts";
 import { isTimezone, parseDeadline, read } from "./times.ts";
 
 export interface BotDeps {
@@ -51,6 +52,8 @@ export interface BotDeps {
   modelId: string;
   /** Null when this server cannot send email: then nobody joins by it. */
   mailer?: Mailer | null;
+  /** The address that opens a student's own page from here (page-link.ts); null when it does not. */
+  page?: string | null;
   say: (line: string) => void;
   now?: () => Date;
 }
@@ -156,8 +159,11 @@ export const createBot = (deps: BotDeps) => {
   /** Word to a student outside of a message of the teacher's. One who left is not a failure. */
   const notify = (chat: string, text: string) => messenger.send(chat, text).catch((error) => say(`a word to a student failed: ${(error as Error).name}`));
 
+  const pageLink = deps.page && deps.mailer ? createPageLink({ pool, messenger, mailer: deps.mailer, page: deps.page, say }) : null;
+
   const students = createStudents({
     pool,
+    page: Boolean(pageLink),
     messenger,
     model: deps.model,
     modelId: deps.modelId,
@@ -424,7 +430,7 @@ export const createBot = (deps: BotDeps) => {
   const join = async (person: Person, chat: string, code: string) => {
     const teacher = code ? await joinWith(pool, code, { channel: messenger.channel, person: person.id, chat, name: person.name }) : null;
     if (teacher) await tell(teacher, T.welcome(teacher.name));
-    else await messenger.send(chat, code ? T.wrongCode : T.invited);
+    else await messenger.send(chat, code ? T.wrongCode : pageLink ? `${T.invited}\n\n${P.invited}` : T.invited);
   };
 
   const onText = async (message: Extract<Incoming, { kind: "text" }>) => {
@@ -437,6 +443,7 @@ export const createBot = (deps: BotDeps) => {
       return;
     }
     const { person, chat, text } = message;
+    if (pageLink && (await pageLink.text(person, chat, name, rest, text))) return;
     if (name === "start" && rest && (await students.begin(person, chat, rest))) {
       if (!teacher || teacher.as_student) return;
       await own(teacher, (db) => db.query("UPDATE app.teachers SET as_student = TRUE"));
@@ -445,7 +452,9 @@ export const createBot = (deps: BotDeps) => {
     if (!teacher) {
       // A class code was taken above: this one is an invitation, also for someone's student.
       if (name === "start" && rest) return join(person, chat, rest);
+      // Theirs goes with everything else /forget erases, and alone when it is all there is.
       if (await students.text(person, chat, name, rest, text)) return;
+      if (name === "forget" && (await untie(pool, { channel: messenger.channel, person: person.id }))) return void (await messenger.send(chat, P.untied));
       return join(person, chat, "");
     }
     if (teacher.as_student) {
@@ -503,6 +512,8 @@ export const createBot = (deps: BotDeps) => {
     if (!message.private) return;
     if (message.data === NO) return void (await messenger.send(message.chat, T.cancelled));
     // A card's nonce has no colon; a student's button does.
+    if (message.data.startsWith("page:")) return pageLink?.tap(message.person, message.chat, message.data);
+    await pageLink?.leftOff(message.person);
     if (message.data.includes(":")) return students.tap(message.person, message.chat, message.data);
     const teacher = await teacherOf(pool, messenger.channel, message.person.id);
     if (!teacher) return;
@@ -600,6 +611,7 @@ export const createBot = (deps: BotDeps) => {
       case "forget":
         return async () => {
           await forgetTeacher(pool, teacher.id);
+          await untie(pool, { channel: messenger.channel, person: teacher.person });
           await messenger.send(teacher.chat, T.forgotten);
         };
       default:

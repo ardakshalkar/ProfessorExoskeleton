@@ -1,0 +1,223 @@
+{
+  "$defs": {
+    "FeedbackPoint": {
+      "additionalProperties": false,
+      "description": "One thing said about one criterion of the work.",
+      "properties": {
+        "extensions": {
+          "additionalProperties": true,
+          "description": "Faculty- or department-specific fields outside the common core.",
+          "title": "Extensions",
+          "type": "object"
+        },
+        "criterion_id": {
+          "pattern": "^CRIT-[A-Z0-9][A-Z0-9-]*$",
+          "title": "Criterion Id",
+          "type": "string"
+        },
+        "evaluation_id": {
+          "anyOf": [
+            {
+              "pattern": "^EVAL-[A-Z0-9][A-Z0-9-]*$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The decision it rests on; absent when the mark came from scored items.",
+          "title": "Evaluation Id"
+        },
+        "score": {
+          "description": "The mark as it was when this was written, so a later change shows.",
+          "minimum": 0,
+          "title": "Score",
+          "type": "number"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Where in the student's work: p.1, question 1.",
+          "title": "Location"
+        },
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "criterion_id",
+        "score",
+        "text"
+      ],
+      "title": "FeedbackPoint",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "description": "Where an AI-produced statement came from.\n\nEvery AI conclusion must be reconstructable: which data, which model,\nwhich workflow version, what evidence, who approved it.",
+      "properties": {
+        "extensions": {
+          "additionalProperties": true,
+          "description": "Faculty- or department-specific fields outside the common core.",
+          "title": "Extensions",
+          "type": "object"
+        },
+        "produced_by": {
+          "description": "Agent or workflow that produced this output.",
+          "title": "Produced By",
+          "type": "string"
+        },
+        "model_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Model Id"
+        },
+        "workflow_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Workflow Version"
+        },
+        "prompt_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Prompt Version"
+        },
+        "input_refs": {
+          "description": "Identifiers of the records and documents used as input.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Input Refs",
+          "type": "array"
+        },
+        "created_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Created At"
+        }
+      },
+      "required": [
+        "produced_by"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What goes back to one student about one hand-in, from decided marks only.\n\nA draft until the professor accepts it, and pseudonymous: the copy that names the student is made when it is sent, outside the repository.",
+  "properties": {
+    "extensions": {
+      "additionalProperties": true,
+      "description": "Faculty- or department-specific fields outside the common core.",
+      "title": "Extensions",
+      "type": "object"
+    },
+    "feedback_id": {
+      "pattern": "^FEEDBACK-[A-Z0-9][A-Z0-9-]*$",
+      "title": "Feedback Id",
+      "type": "string"
+    },
+    "approval": {
+      "enum": [
+        "draft",
+        "approved"
+      ],
+      "title": "Approval",
+      "type": "string"
+    },
+    "student_id": {
+      "pattern": "^STUDENT-[A-Z0-9][A-Z0-9-]*$",
+      "title": "Student Id",
+      "type": "string"
+    },
+    "course_version_id": {
+      "pattern": "^[A-Z][A-Z0-9]{1,7}-[0-9]{3,5}-[0-9]{4}-(?:FALL|SPRING|SUMMER|WINTER)$",
+      "title": "Course Version Id",
+      "type": "string"
+    },
+    "assessment_id": {
+      "pattern": "^ASSESSMENT-[A-Z0-9][A-Z0-9-]*$",
+      "title": "Assessment Id",
+      "type": "string"
+    },
+    "submission_id": {
+      "pattern": "^SUB-[A-Z0-9][A-Z0-9-]*$",
+      "title": "Submission Id",
+      "type": "string"
+    },
+    "points": {
+      "items": {
+        "$ref": "#/$defs/FeedbackPoint"
+      },
+      "minItems": 1,
+      "title": "Points",
+      "type": "array"
+    },
+    "next_step": {
+      "minLength": 1,
+      "title": "Next Step",
+      "type": "string"
+    },
+    "provenance": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Provenance"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    }
+  },
+  "required": [
+    "feedback_id",
+    "student_id",
+    "course_version_id",
+    "assessment_id",
+    "submission_id",
+    "points",
+    "next_step"
+  ],
+  "title": "StudentFeedback",
+  "type": "object"
+}

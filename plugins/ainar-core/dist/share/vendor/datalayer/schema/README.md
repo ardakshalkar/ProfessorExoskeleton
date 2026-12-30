@@ -1,6 +1,6 @@
 # Schemas
 
-Twenty-eight JSON Schemas, one per entity plus the bundle. They are **generated**,
+Thirty JSON Schemas, one per entity plus the bundle. They are **generated**,
 not authored: `python -m ainar schema` wrote them from the pydantic model in
 ProfessorHarness, and they were copied here byte-for-byte.
 
@@ -94,6 +94,14 @@ about an afternoon and has not been done.
   unknown where they do not (a quiz with no delivery). Inserted as text after
   `missing_work`, in `assessment` and the bundle. The SQL table has no column
   for it; `sqlgen` carries it in `extensions.setting`.
+- **2026-12-30 — feedback to students.** A new entity, `student_feedback`
+  (`StudentFeedback`: one student, one hand-in, `points` each on one criterion
+  with the mark it was written for, and a `next_step`), a draft until the
+  professor accepts it. In the bundle the two definitions were inserted as
+  text in sorted position and `feedback` after `interventions`. Left out of a
+  payload when empty, and with no SQL table, both as `integrity_cases` is.
+  That property had been inserted inside `interventions` by mistake and was
+  moved out beside it.
 
 ## Conventions
 

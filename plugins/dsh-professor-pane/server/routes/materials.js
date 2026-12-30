@@ -3,6 +3,7 @@
  * server/router.js for the table they join and what `c` carries.
  */
 
+import { sendMyCourse } from "../my-course.js";
 import { sendBrief, sendMaterial, sendOutline, sendStarter } from "../serve-file.js";
 
 export const routes = [
@@ -57,6 +58,13 @@ export const routes = [
         url.searchParams.get("drafts") === "1",
         url.searchParams.get("dark") === "1",
       );
+    },
+  },
+  // One student's own page, as they will see it (server/my-course.js).
+  {
+    paths: ["/my-course"],
+    handle(c) {
+      return sendMyCourse(c.res, c.workspace, c.runId, c.url.searchParams);
     },
   },
   // A homework's starter README, for work that names no brief document.

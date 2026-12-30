@@ -49,29 +49,40 @@ export const paidCall = async (
   params: { system: string; tools?: Anthropic.Tool[]; messages: Anthropic.MessageParam[] },
   limits: { wanted: number; least: number; keep?: number; by?: string },
 ): Promise<Anthropic.Message | "empty" | "failed"> => {
-  const { pool, model, modelId } = deps;
+  const { pool, modelId } = deps;
   // A character is at most about a token, in Cyrillic too; the rest is what the API adds for tools.
   const inputTokens = JSON.stringify([params.system, params.tools ?? [], params.messages]).length + 1_000;
   const reservation = await reserve(pool, teacherId, modelId, { inputTokens, ...limits });
   if (!reservation) return "empty";
-  let message: Anthropic.Message;
+  const message = await callModel(deps, params, reservation.maxTokens);
+  if (message === "failed") {
+    await release(pool, reservation);
+    return "failed";
+  }
+  await settle(pool, teacherId, reservation, modelId, message.usage as Usage, limits.by);
+  return message;
+};
+
+/** The call itself, for whoever has paid for it. `failed` is logged by its kind alone. */
+export const callModel = async (
+  { model, modelId, say }: Pick<AskDeps, "model" | "modelId" | "say">,
+  params: { system: string; tools?: Anthropic.Tool[]; messages: Anthropic.MessageParam[] },
+  maxTokens: number,
+): Promise<Anthropic.Message | "failed"> => {
   try {
-    message = await model({
+    return await model({
       model: modelId,
-      max_tokens: reservation.maxTokens,
+      max_tokens: maxTokens,
       system: [{ type: "text", text: params.system, cache_control: { type: "ephemeral" } }],
       output_config: { effort: "low" },
       ...(params.tools && { tools: params.tools }),
       messages: params.messages,
     });
   } catch (error) {
-    await release(pool, reservation);
     // The status and the kind; an API error's own text can quote the request.
-    deps.say(`assistant: ${error instanceof Anthropic.APIError ? `${error.name} ${error.status ?? ""}` : (error as Error).name}`);
+    say(`assistant: ${error instanceof Anthropic.APIError ? `${error.name} ${error.status ?? ""}` : (error as Error).name}`);
     return "failed";
   }
-  await settle(pool, teacherId, reservation, modelId, message.usage as Usage, limits.by);
-  return message;
 };
 
 export const wordsOf = (message: Anthropic.Message): string =>

@@ -104,6 +104,7 @@ export function ProfessorPane(props) {
       group: "",
       message: "",
       edit: false,
+      act: "send",
       phase: "idle",
       text: "",
       ...(extra || {}),
@@ -1011,7 +1012,18 @@ export function ProfessorPane(props) {
       phase: "running",
       text: confirm ? "Publishing…" : "Reading…",
     }));
-    fetch(scoped(BASE + "/api/publish?run=" + encodeURIComponent(current.runId), props.sessionId), {
+    // Marks leave the machine by the first, so it is a press the server checks.
+    const asked = publishing.target === "students"
+      ? pressWork(
+          scoped(BASE + "/api/my-course/send?run=" + encodeURIComponent(current.runId), props.sessionId),
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ confirm, act: publishing.act || "send", daily: publishing.act === "assistant" && publishing.assistantOn !== false ? Number(publishing.daily || 10) : null, plan: publishing.plan }),
+          },
+          props.sessionId,
+        )
+      : fetch(scoped(BASE + "/api/publish?run=" + encodeURIComponent(current.runId), props.sessionId), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1023,8 +1035,8 @@ export function ProfessorPane(props) {
         edit: publishing.edit === true,
         confirm,
       }),
-    })
-      .then((response) => response.json())
+    }).then((response) => response.json());
+    asked
       .then((result) => {
         if (result.error) {
           setPublishing((state) => state && { ...state, phase: "error", text: result.error });
@@ -1035,6 +1047,7 @@ export function ProfessorPane(props) {
             state && {
               ...state,
               phase: result.ok ? (confirm ? "done" : "preview") : "error",
+              plan: result.plan || null,
               text: result.output || "(the command said nothing)",
             },
         );

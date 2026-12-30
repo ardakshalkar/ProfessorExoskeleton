@@ -230,6 +230,15 @@ const probeSheets = async (connection: Connection, transport: Transport): Promis
   );
 };
 
+/** The students' site (MYC-5): it says which harness the key is. */
+const probeStudentPages = async (connection: Connection, transport: Transport): Promise<Probe> => {
+  const response = await transport.request("GET", `${connection.baseUrl!.replace(/\/+$/, "")}/api/me`, {
+    headers: { Authorization: `Bearer ${tokenFor(connection)}`, Accept: "application/json" },
+  });
+  if (response.status !== 200) return failed(connection, `the students' site answered ${response.status}: ${detailOf(response.body)}. ${hintFor(connection)}`);
+  return answered(connection, (json(response) ?? {}).name ?? null, "the site accepted the key.");
+};
+
 /**
  * Storage: write a marker, read it back, compare, delete it. A folder that
  * refuses (inside a workspace, not writable) or a driver not built yet is a
@@ -296,6 +305,7 @@ export const probe = async (
       return answered(connection, null, `${connection.tokenEnv} is set. Its validity is not checked here; the first use will tell.`);
     }
     if (connection.type === "storage") return await probeStorage(connection, context);
+    if (connection.type === "student-pages") return await probeStudentPages(connection, transport);
     return await probeSheets(connection, transport);
   } catch (error) {
     // A transport failure is "the request never happened", which is a different
