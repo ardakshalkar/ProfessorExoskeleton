@@ -64,6 +64,7 @@ body {
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 #root { max-width: 1080px; margin: 0 auto; }
+.study { max-width: 1080px; margin: 0 auto 16px; font-size: 14px; }
 footer {
   max-width: 1080px;
   margin: 32px auto 0;
@@ -99,6 +100,11 @@ const head = (title: string, style: string): string =>
   "</head>\n" +
   "<body>\n";
 
+/** The way to `study.md` (`study.ts`), above the plan where a student meets it. */
+const studyLink = (file: string): string =>
+  `<p class="study">Preparing with an AI assistant? <a href="${file}" download>Download the study file</a> ` +
+  "and give it to the assistant: it holds this plan and the course materials as text.</p>\n";
+
 const foot = (asOf: string): string =>
   `<footer>Generated from the course model on ${asOf}. ` +
   "Nothing here is derived from student work.</footer>\n" +
@@ -120,8 +126,10 @@ export const renderStatic = (
   payload: Record<string, any>,
   title: string,
   style = "",
+  study = "",
 ): string =>
   head(title, PAGE_CSS + stylesheet() + style) +
+  (study ? studyLink(study) : "") +
   `<div id="root">${markup}</div>\n` +
   foot(payload.as_of ?? "");
 
@@ -182,6 +190,28 @@ export const studentWork = (bundle: CourseBundle): Set<string> =>
     ),
   );
 
+/** Where a course keeps the scripts that make its materials (STORAGE.md). */
+const BUILDERS = /^courses\/[^/]+\/materials\/builders\//;
+
+/**
+ * Documents the plan hands to students: a resource of an accepted meeting of
+ * this run, or a required one. What decides whether a script under `builders/`
+ * is a lab to run or the professor's own tool.
+ */
+const handedOut = (bundle: CourseBundle, courseVersionId: string): Set<string> => {
+  const used = new Set<string>(
+    (bundle.activities as any[])
+      .filter((activity) => activity.course_version_id === courseVersionId && isApproved("activities", activity))
+      .flatMap((activity) => (activity.resources ?? []) as string[]),
+  );
+  return new Set(
+    (bundle.resources as any[])
+      .filter((resource) => isApproved("resources", resource) && (resource.required || used.has(resource.resource_id)))
+      .map((resource) => resource.document_id as string)
+      .filter(Boolean),
+  );
+};
+
 export interface Publishable {
   published: Material[];
   heldBack: string[];
@@ -210,9 +240,10 @@ export const publishable = (
 ): Publishable => {
   const published: Material[] = [];
   const heldBack: string[] = [];
-  const tally: Record<string, number> = { "in object storage": 0, "student work": 0 };
+  const tally: Record<string, number> = { "in object storage": 0, "student work": 0, "a build script no class uses": 0 };
   const claimed = new Map<string, string>();
   const theirs = studentWork(bundle);
+  const handed = handedOut(bundle, courseVersionId);
 
   for (const document of bundle.documents as any[]) {
     if (document.course_version_id !== courseVersionId) continue;
@@ -223,6 +254,12 @@ export const publishable = (
     const key = document.storage_key as string;
     if (key.includes("://")) {
       tally["in object storage"] += 1;
+      continue;
+    }
+    // The professor's tools, registered so their output can be traced to them.
+    // One of them writes the marking key, so the page would refuse whole.
+    if (BUILDERS.test(key) && !handed.has(document.document_id)) {
+      tally["a build script no class uses"] += 1;
       continue;
     }
     if (!isApproved("documents", document)) {

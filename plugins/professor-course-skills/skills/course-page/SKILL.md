@@ -86,6 +86,11 @@ MCP server serves, so the page needs no JavaScript; without Node it would fall
 back to hydrating in the browser, and `--static` makes that a failure instead of
 a silent downgrade.
 
+The same command writes `study.md` beside the page, and the page links to it: the
+plan and the text of the published materials, for a student to give to their own
+AI assistant. It is built from the page's own payload, so it is exactly as public
+as the page. Never add to it by hand, and never put a student's results in it.
+
 **A picture of this course comes from one of two places, and a general-purpose
 drawing tool is neither.** `course_outline` (the MCP tool) renders it beside the
 answer; `ainar page` writes it to a file. Both execute the same view over the same
@@ -134,7 +139,7 @@ The report's lines are the professor's decisions waiting to be made:
 - **`not readable as text, so the answer-key scan cannot cover it`** — held back
   deliberately. A PDF handout may be perfectly safe and this cannot tell, so it
   is not published. If they want it out, they hand it out themselves.
-- **`in object storage` / `student work`** — normal, and a count rather than a
+- **`in object storage` / `student work` / `a build script no class uses`** — normal, and a count rather than a
   list. The application holds those bytes; submissions are never publishable at
   any storage key.
 

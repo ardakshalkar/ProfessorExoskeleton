@@ -84,6 +84,7 @@ import {
   renderStatic,
   scanOrRefuse,
 } from "../src/page.ts";
+import { STUDY, studyFile, studyMaterials } from "../src/study.ts";
 // @ts-ignore -- plain .mjs so `node prerender-widget.mjs` still needs no flags
 import { prerender } from "./prerender-widget.mjs";
 import { alignmentMarkdown, syllabusMarkdown } from "../src/report.ts";
@@ -734,6 +735,8 @@ const HELP = `ainar — the AINAR course model CLI
 
   dashboard RUN [--json] [--out PATH] [--template T]
   page RUN [--date D] [--out DIR] [--template T] [--structure S]
+                             also writes study.md: the same plan and materials
+                             as text, for a student's own AI assistant
 
   materials build RUN [--only ID] [--no-pdf] [--dry-run] [--materials DIR]
   materials import RUN FILE.pptx --as DOC-ID [--module M] [--title T] [--dry-run]
@@ -965,10 +968,22 @@ const buildCoursePage = (runId: string): { lines: string[]; published: string[] 
   }
 
   const index = join(site, "index.html");
-  writeFileSync(index, renderStatic(markup, payload, title, style), { encoding: "utf-8" });
+  writeFileSync(index, renderStatic(markup, payload, title, style, STUDY), { encoding: "utf-8" });
+
+  // The same plan and the same cleared materials, as text for a student's own
+  // assistant. `study.ts` is given nothing the page was not.
+  const { texts: asText, named } = studyMaterials(payload, materials);
+  const study = studyFile(
+    payload,
+    asText.map((material) => ({ ...material, text: readFileSync(material.source, "utf-8") })),
+    named,
+  );
+  writeFileSync(join(site, STUDY), study, { encoding: "utf-8" });
 
   say(`wrote ${within(root, index)}`);
   say("  static HTML, no script");
+  say(`wrote ${within(root, join(site, STUDY))}`);
+  say(`  for a student's own AI assistant: the plan and the text of ${asText.length} material(s), ${Math.ceil(study.length / 1000)}k characters`);
   if (template) {
     say(`  styled with the ${template} template — appearance only, nothing added`);
   }

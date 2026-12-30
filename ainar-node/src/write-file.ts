@@ -11,15 +11,16 @@
  *
  * On Windows the rename is refused while anything else has either file open —
  * an antivirus scan of the file just written, a reader in another process —
- * and that lasts milliseconds. `replaceFile` waits it out, about a third of a
- * second at most, and then lets the error through.
+ * and that usually lasts milliseconds. `replaceFile` waits it out, two
+ * seconds at most, and then lets the error through. (A third of a second was
+ * not enough on a busy machine: 2026-12-30, three full test runs of four.)
  */
 
 import { renameSync, rmSync, writeFileSync } from "node:fs";
 
 /** What Windows answers while another process holds the file. */
 const HELD = new Set(["EPERM", "EACCES", "EBUSY"]);
-const WAITS = [10, 20, 40, 80, 160];
+const WAITS = [10, 20, 40, 80, 160, 320, 640, 640];
 
 const pause = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 

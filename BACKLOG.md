@@ -595,6 +595,20 @@ is worth building.
 - [ ] **STU-3** Consent and data-boundary note — the boundary does not have to
       exist today because nothing leaves the machine, and that stops being true
       the moment this does. `M` · depends: STU-1
+- [x] **STU-4** The course as one file for a student's own assistant. Asked for
+      and built 2026-12-29: `ainar page` writes `study.md` beside the page and
+      links to it (`ainar-node/src/study.ts`). It is built from the page's own
+      payload and cleared materials, so it needed no answer to STU-1. PDFs and
+      decks held back from the page are not in it. `S` · depends: —
+- [ ] **STU-5** The personal one: a student's own accepted marks and feedback,
+      what they have shown they know and what to revise next, reviewed by the
+      professor and sent to that student alone. No name or student id inside,
+      and it says that uploading it shares the results with the company that
+      runs their assistant. `M` · depends: STU-1, STU-3, FBK-1, FBK-2
+- [ ] **STU-6** A live connection, so the student's assistant asks the course
+      directly. Needs student sign-in, a server that stays on, and access rules
+      the staff-only MCP server does not have. Only if students ask. `L` ·
+      depends: STU-5
 
 ## E14 · Quizzes can be multi-variant — no `FUTURE.md` section yet
 

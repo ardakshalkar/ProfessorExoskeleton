@@ -27292,7 +27292,7 @@ var courseWrites = () => counter.count;
 // src/write-file.ts
 import { renameSync, rmSync, writeFileSync } from "node:fs";
 var HELD = /* @__PURE__ */ new Set(["EPERM", "EACCES", "EBUSY"]);
-var WAITS = [10, 20, 40, 80, 160];
+var WAITS = [10, 20, 40, 80, 160, 320, 640, 640];
 var pause = (ms) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 var replaceFile = (from, to, { rename = renameSync, platform = process.platform } = {}) => {
   for (let attempt = 0; ; attempt += 1) {

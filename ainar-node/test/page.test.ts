@@ -135,6 +135,27 @@ test("nothing in the payload can reach the html parser as markup", () => {
   assert.match(document, /\\u003c\/script/);
 });
 
+test("a build script stays off the page unless a class hands it out", () => {
+  const b = bundle();
+  const root = mkdtempSync(join(tmpdir(), "ainar-builders-"));
+  const key = "courses/CSS-4008/materials/builders/render-quiz.py";
+  mkdirSync(join(root, "courses/CSS-4008/materials/builders"), { recursive: true });
+  writeFileSync(join(root, key), "answer_key = 1\n", "utf-8");
+  (b.documents as any[]).push({ document_id: "DOC-TOOL", title: "Quiz renderer", storage_key: key, course_version_id: RUN });
+
+  const off = publishable(b, RUN, root);
+  assert.equal(off.published.some((entry) => entry.documentId === "DOC-TOOL"), false);
+  assert.equal(off.tally["a build script no class uses"], 1);
+
+  const lab = (b.activities as any[]).find((entry) => entry.course_version_id === RUN);
+  (b.resources as any[]).push({ resource_id: "RES-TOOL", document_id: "DOC-TOOL", required: false });
+  lab.resources.push("RES-TOOL");
+  assert.equal(publishable(b, RUN, root).published.some((entry) => entry.documentId === "DOC-TOOL"), true);
+
+  lab.approval = "draft";
+  assert.equal(publishable(b, RUN, root).published.some((entry) => entry.documentId === "DOC-TOOL"), false, "a drafted class hands out nothing");
+});
+
 test("a student submission is never publishable material", () => {
   const b = bundle();
   const theirs = studentWork(b);

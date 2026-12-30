@@ -29,7 +29,7 @@ test("a held file is tried again until it is let go", () => {
 test("one never let go still fails, with its own error", () => {
   const { calls, rename } = refused(100, "EPERM");
   assert.throws(() => replaceFile("a", "b", { rename, platform: "win32" }), { code: "EPERM" });
-  assert.equal(calls.count, 6);
+  assert.equal(calls.count, 9);
 });
 
 test("any other error, or another system, is not retried", () => {
