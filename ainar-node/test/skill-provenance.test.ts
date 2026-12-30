@@ -55,6 +55,17 @@ const draftingSkills = () =>
     })
     .filter((skill) => String(skill.front.writes ?? "").includes("drafts") && skill.produces.length);
 
+/**
+ * One record of a collection the sample course holds none of. The sample is
+ * the golden corpus's, which the Python model wrote, so it cannot grow one.
+ */
+const OWN_SAMPLES: Record<string, Record<string, unknown>> = {
+  feedback: {
+    feedback_id: "FEEDBACK-1", approval: "draft", student_id: "STUDENT-ABCDEF", course_version_id: "CSS-4008-2026-FALL",
+    assessment_id: "ASSESSMENT-04", submission_id: "SUB-1", points: [{ criterion_id: "CRIT-1", score: 1, text: "t" }], next_step: "n",
+  },
+};
+
 /** Where each collection keeps the block. */
 const attach = (collection: string, record: Record<string, any>, block: Record<string, unknown>) => {
   if (collection === "evaluations") return { ...record, ai_suggestion: { score: 0, ...record.ai_suggestion, provenance: block } };
@@ -81,7 +92,7 @@ test("the template, filled in, loads on every collection a drafting skill produc
   const produced = new Set(draftingSkills().flatMap((skill) => skill.produces).filter((c) => APPROVABLE.includes(c)));
   assert.ok(produced.size >= 5, `only ${[...produced].join(", ")} found — is the front matter still read?`);
   for (const collection of APPROVABLE) {
-    const sample = (bundle[collection] ?? [])[0];
+    const sample = (bundle[collection] ?? [])[0] ?? OWN_SAMPLES[collection];
     if (!sample) {
       assert.ok(!produced.has(collection), `a skill produces ${collection}, and the sample course has none to check it on`);
       continue;

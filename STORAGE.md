@@ -422,8 +422,11 @@ evaluations:
           location: "p.3, question 3"
 ```
 
-What goes back to students (the graded paper, feedback naming them) is written
-under `~/.ainar/reports/<RUN>/`, never into the course.
+Feedback on graded work is drafted as a record, `records/feedback.yaml`, under
+the pseudonym like every other: one per hand-in, `approval: draft` until the
+professor accepts it. What goes back to students (the graded paper, the copy of
+that feedback naming them) is written under `~/.ainar/reports/<RUN>/`, never
+into the course.
 
 ---
 
@@ -517,6 +520,7 @@ Chat ids, tokens and LMS ids stay in `~/.ainar/sync/`.
 | capability states | — | `records/capability-states.yaml` | derived | — |
 | signals | — | `records/signals.yaml` | proposed | `approval` |
 | interventions | — | `records/interventions.yaml` | proposed | `approval` |
+| feedback | — | `records/feedback.yaml` | proposed | `approval` |
 | action items | — | `records/action-items.yaml` | proposed | `approval` |
 | events | — | `records/events.yaml` | fact | — |
 | publications | — | `records/publications.yaml` | fact | — |

@@ -48,12 +48,13 @@ export const ACTIONS = [
   { id: "E8", label: "Grade a whole class", words: "grade batch submissions everyone", do: { fill: "/grade-batch {run} " } },
   { id: "E9", label: "Decide marks", words: "marks decide suggested grade review pending", do: { open: { view: "tasks", sub: "waiting", kind: "marks" } } },
   { id: "E11", label: "Send marks to Canvas", words: "release marks canvas send grades to canvas", do: { open: { view: "syncs", focus: "marks" } }, outward: true },
+  { id: "E14", label: "Draft feedback to students", words: "feedback comments students graded work", do: { fill: "/draft-feedback {run} " } },
   { id: "E12", label: "Gradebook", words: "gradebook marks grid scores results", do: { open: { view: "gradebook", sub: "marks" } } },
   { id: "E13", label: "Assessments", words: "assessments list weights due", do: { open: { view: "materials", sub: "assessments" } } },
 
   // ---- students
   { id: "P1", label: "Students", words: "class list roster students subgroup", do: { open: { view: "students" } } },
-  { id: "P3", label: "Write a student report", words: "student report feedback progress", do: { fill: "/student-report {run} " } },
+  { id: "P3", label: "Write a student report", words: "student report progress", do: { fill: "/student-report {run} " } },
 
   // ---- concepts
   { id: "C1", label: "Concepts", words: "concepts grid class by concept coverage", do: { open: { view: "concepts" } } },

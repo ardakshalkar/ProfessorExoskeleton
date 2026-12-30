@@ -42,7 +42,7 @@ export const dropNulls = (value: unknown): unknown => {
  * they hold something, so a course without them serialises byte for byte as
  * `export.bundle_payload` did, and the golden fixtures stay its witness.
  */
-export const OMIT_WHEN_EMPTY: ReadonlySet<string> = new Set(["integrity_cases"]);
+export const OMIT_WHEN_EMPTY: ReadonlySet<string> = new Set(["integrity_cases", "feedback"]);
 
 /** The canonical bundle as plain JSON-ready data. Mirrors `export.bundle_payload`. */
 export const bundlePayload = (bundle: CourseBundle): Record<string, unknown> => {

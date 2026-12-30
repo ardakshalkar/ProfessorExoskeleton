@@ -6,12 +6,16 @@
 import { z } from "zod";
 import {
   Approval,
+  AssessmentId,
   CapabilityId,
   ConceptId,
   ConceptStateValue,
   Confidence,
   CourseVersionId,
+  CriterionId,
+  EvaluationId,
   EvidenceId,
+  FeedbackId,
   InterventionId,
   InterventionStatus,
   OutcomeId,
@@ -20,6 +24,7 @@ import {
   SignalId,
   SignalStatus,
   StudentId,
+  SubmissionId,
   UserId,
   awareDatetime,
   entity,
@@ -96,5 +101,35 @@ export const Intervention = entity({
   scheduled_at: awareDatetime().nullish(),
   completed_at: awareDatetime().nullish(),
   effectiveness_note: z.string().nullish(),
+  provenance: Provenance.nullish(),
+});
+
+/** One thing said about one criterion of the work. */
+export const FeedbackPoint = entity({
+  criterion_id: CriterionId,
+  /** The decision it rests on; absent when the mark came from scored items. */
+  evaluation_id: EvaluationId.nullish(),
+  /** The mark as it was when this was written, so a later change shows. */
+  score: z.number().min(0),
+  /** Where in the student's work: `p.1, question 1`. */
+  location: z.string().nullish(),
+  text: z.string().min(1),
+});
+
+/**
+ * What goes back to one student about one hand-in, from decided marks only
+ * (src/feedback.ts). A draft until the professor accepts it, and pseudonymous
+ * like every record: the copy that names the student is made when it is sent,
+ * outside the repository.
+ */
+export const StudentFeedback = entity({
+  feedback_id: FeedbackId,
+  approval: Approval.optional(),
+  student_id: StudentId,
+  course_version_id: CourseVersionId,
+  assessment_id: AssessmentId,
+  submission_id: SubmissionId,
+  points: z.array(FeedbackPoint).min(1),
+  next_step: z.string().min(1),
   provenance: Provenance.nullish(),
 });

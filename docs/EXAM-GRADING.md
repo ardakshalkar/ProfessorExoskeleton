@@ -198,8 +198,13 @@ check.
   `report exam` and `lms send-reports`. Not a stage: the strip says "Every
   step is done" whether reports were sent or not.
 
-**Gap.** Feedback to each student from the decisions and comments (GRA-9) does
-not exist. EXM-6 proposes one release stage that previews all three and the
+- **Feedback.** `/draft-feedback` writes one draft per student from the decided
+  marks (`ainar feedback evidence|draft|show`, `ainar-node/src/feedback.ts`)
+  into `records/feedback.yaml`. The professor reads, edits and accepts it
+  there.
+
+**Gap.** Nothing sends that feedback yet (FBK-2), and the pane has no view to
+read and accept it in (FBK-4). EXM-6 proposes one release stage that previews all three and the
 feedback side by side.
 
 ## Integrity — a side lane

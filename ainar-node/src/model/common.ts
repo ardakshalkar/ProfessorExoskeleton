@@ -50,6 +50,7 @@ export const EvaluationId = id("EVAL-[A-Z0-9][A-Z0-9-]*");
 export const EvidenceId = id("EVID-[A-Z0-9][A-Z0-9-]*");
 export const SignalId = id("SIGNAL-[A-Z0-9][A-Z0-9-]*");
 export const InterventionId = id("INT-[A-Z0-9][A-Z0-9-]*");
+export const FeedbackId = id("FEEDBACK-[A-Z0-9][A-Z0-9-]*");
 export const IntegrityCaseId = id("INTEGRITY-[A-Z0-9][A-Z0-9-]*");
 export const ActionId = id("ACTION-[A-Z0-9][A-Z0-9-]*");
 export const EventId = id("EVENT-[A-Z0-9][A-Z0-9-]*");

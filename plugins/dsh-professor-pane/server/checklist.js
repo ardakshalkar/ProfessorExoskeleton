@@ -84,6 +84,7 @@ const DRAFT_KINDS = [
   { key: "resources", one: "Resource", many: "Resources" },
   { key: "item_responses", one: "Scored response", many: "Scored responses" },
   { key: "signals", one: "Signal", many: "Signals" },
+  { key: "feedback", one: "Student feedback", many: "Student feedback" },
   { key: "action_items", one: "Action item", many: "Action items" },
 ];
 

@@ -62,6 +62,7 @@ test("what an agent may write is exactly what it was", () => {
     "capability_states",
     "signals",
     "interventions",
+    "feedback",
     "events",
     "action_items",
   ]);

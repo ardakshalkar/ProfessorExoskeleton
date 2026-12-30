@@ -43,6 +43,7 @@ collection an agent may write goes into the file it belongs in, under
     capability_states  records/capability-states.yaml
     signals            records/signals.yaml
     interventions      records/interventions.yaml
+    feedback           records/feedback.yaml (through `ainar feedback draft`)
     events             records/events.yaml
     action_items       records/action-items.yaml
 

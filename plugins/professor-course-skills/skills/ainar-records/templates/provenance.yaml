@@ -10,7 +10,7 @@
 #   documents     as the Document's        generated_by: <block>
 #   everything    on the record itself:    provenance: <block>
 #   else          (activities, resources, assessments, items, item_models,
-#                  item_responses, interventions, events, evidence,
+#                  item_responses, interventions, feedback, events, evidence,
 #                  concept_states, signals, action_items)
 #
 # The fields:

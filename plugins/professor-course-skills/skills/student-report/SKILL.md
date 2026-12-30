@@ -1,6 +1,6 @@
 ---
 name: student-report
-description: Write an evidence-based report on what one student has demonstrated, where the gaps are and what they depend on — from recorded evidence only, written outside the repository because it concerns a real person. Use when the user asks for a student report, a progress report, feedback for a student, or how a particular student is doing. A request for a chart, a picture, or a page to click through is /student-dashboard instead.
+description: Write an evidence-based report on what one student has demonstrated, where the gaps are and what they depend on — from recorded evidence only, written outside the repository because it concerns a real person. Use when the user asks for a student report, a progress report, or how a particular student is doing across the course. Feedback to students on one graded homework, quiz or exam is /draft-feedback instead. A request for a chart, a picture, or a page to click through is /student-dashboard instead.
 stage: analyse
 requires: [evidence]
 produces: []

@@ -52,6 +52,7 @@ import {
 } from "./bundle.ts";
 import { statSync } from "node:fs";
 import { join } from "node:path";
+import { feedbackOf, stalePoints } from "./feedback.ts";
 import { curveOf, gradeRows } from "./gradebook.ts";
 import { IssueList, type Issue } from "./issues.ts";
 import { lmsScale } from "./lms-scale.ts";
@@ -185,6 +186,9 @@ export const TOTAL_CODES = 94;
  */
 export const ADDED = [
   "approval.unmarked",
+  "feedback.someone_elses_paper",
+  "feedback.stale",
+  "feedback.wrong_evaluation",
   "grading.component_sum",
   "grading.curve_caps",
   "grading.curve_exclude_unknown",
@@ -1015,6 +1019,7 @@ const checkStudentIdentifiers = (b: CourseBundle, issues: IssueList): void => {
     ...(b.interventions as any[])
       .filter((i) => i.student_id)
       .map((i) => [i.student_id, i.intervention_id] as [string, string]),
+    ...feedbackOf(b).map((f) => [f.student_id, f.feedback_id] as [string, string]),
     ...(b.concept_states as any[]).map(
       (c) => [c.student_id, `${c.student_id}/${c.concept_id}`] as [string, string],
     ),
@@ -2648,6 +2653,42 @@ const checkRuntime = (b: CourseBundle, issues: IssueList): void => {
         "intervention.unapproved",
         `status is ${intervention.status} but approved_by is empty`,
         intervention.intervention_id,
+      );
+    }
+  }
+
+  // Feedback speaks to one student about their own work, so it may cite no
+  // other paper; and it repeats marks, which can change after it is written.
+  const evaluations = index(b.evaluations as any[], "evaluation_id");
+  for (const feedback of feedbackOf(b)) {
+    const where = feedback.feedback_id;
+    if (!runs.has(feedback.course_version_id)) {
+      issues.error("ref.course_run", `unknown course_version_id ${feedback.course_version_id}`, where);
+    }
+    if (!assessments.has(feedback.assessment_id)) issues.error("ref.assessment", `unknown assessment ${feedback.assessment_id}`, where);
+    const submission = submissions.get(feedback.submission_id) as any;
+    if (!submission) issues.error("ref.submission", `unknown submission ${feedback.submission_id}`, where);
+    else if (submission.student_id !== feedback.student_id || submission.assessment_id !== feedback.assessment_id) {
+      issues.error(
+        "feedback.someone_elses_paper",
+        `${feedback.submission_id} is ${submission.student_id}'s ${submission.assessment_id}, not ${feedback.student_id}'s ${feedback.assessment_id}`,
+        where,
+      );
+    }
+    for (const point of feedback.points as any[]) {
+      if (!criteria.has(point.criterion_id)) issues.error("ref.criterion", `unknown criterion ${point.criterion_id}`, where);
+      if (!point.evaluation_id) continue;
+      const evaluation = evaluations.get(point.evaluation_id) as any;
+      if (evaluation?.submission_id !== feedback.submission_id || evaluation?.criterion_id !== point.criterion_id) {
+        issues.error("feedback.wrong_evaluation", `${point.evaluation_id} is not the mark of ${feedback.submission_id} on ${point.criterion_id}`, where);
+      }
+    }
+    const changed = stalePoints(feedback, evaluations as Map<string, any>);
+    if (changed.length) {
+      issues.warn(
+        "feedback.stale",
+        `the mark on ${changed.map((point) => point.criterion_id).join(", ")} changed after this was written — read it again before it is sent`,
+        where,
       );
     }
   }

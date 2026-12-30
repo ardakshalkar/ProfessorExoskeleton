@@ -81,6 +81,7 @@ const COLLECTION_WORDS = {
   concepts: ["concept", "concepts"],
   rubrics: ["rubric", "rubrics"],
   evaluations: ["mark", "marks"],
+  feedback: ["feedback draft", "feedback drafts"],
 };
 
 /**

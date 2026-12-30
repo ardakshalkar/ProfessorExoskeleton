@@ -203,6 +203,7 @@ import {
   applyScans,
   assignPaper,
   carryTranscript,
+import { checkFeedback, evidenceText, feedbackBatch, feedbackEvidence, feedbackOf, feedbackText } from "../src/feedback.ts";
   fileScan,
   groupAnswers,
   planScans,
@@ -648,6 +649,18 @@ const HELP = `ainar — the AINAR course model CLI
   homework publish ASSESSMENT [--repo owner/name] [--private] [--confirm]
                                            plan it; --confirm creates and pushes
   homework forks RUN [--assessment A] [--activity] [--json]
+  feedback evidence RUN --assessment A [--student S[,S]] [--limit N]
+                                           what feedback to a student may rest
+                                           on: decided marks, why, where in the
+                                           work; up to 5 students at a time,
+                                           fewer when their papers are long
+  feedback draft RUN --assessment A --from FILE.json [--again]
+                                           check the wording and write it as
+                                           records marked approval: draft
+  feedback show RUN --assessment A [--student S[,S]]
+                                           read it as the student would; nothing
+                                           here sends it
+
                                            look up the starter's public forks, so
                                            a student's own fork can be chosen, not pasted;
                                            --activity also counts each fork's own commits
@@ -3177,6 +3190,71 @@ ${changes.length} change(s)${args.includes("--all") ? "" : "; --all also lists d
       // Academic-integrity cases: src/integrity.ts. Run because the professor
       // said so — typed, or pressed in the pane. Nothing here reaches a student.
       const sub = rest[0];
+    case "feedback": {
+      // Feedback to students on graded work, as drafts: src/feedback.ts.
+      // `evidence` is what the session's model reads, `draft --from` checks
+      // its wording and writes it, `show` prints it to read. Nothing is sent.
+      const sub = rest[0] ?? "";
+      const runId = rest[1];
+      const assessmentId = flag("assessment");
+      if (!["evidence", "draft", "show"].includes(sub) || !runId || !assessmentId) {
+        console.error(
+          "usage: feedback evidence RUN --assessment A [--student S[,S]] [--limit N]\n" +
+            "       feedback draft RUN --assessment A --from FILE.json [--by MODEL] [--workflow-version V] [--again]\n" +
+            "       feedback show RUN --assessment A [--student S[,S]]",
+        );
+        process.exit(2);
+      }
+      const bundle = forRun(runId);
+      const students = (flag("student") ?? "").split(",").map((id) => id.trim()).filter(Boolean);
+
+      if (sub === "show") {
+        const records = feedbackOf(bundle).filter(
+          (entry) =>
+            entry.course_version_id === runId &&
+            entry.assessment_id === assessmentId &&
+            (!students.length || students.includes(entry.student_id)),
+        );
+        out(records.length ? records.map((entry) => feedbackText(bundle, entry)).join("\n\n") : `no feedback drafted on ${assessmentId} yet`);
+        break;
+      }
+
+      const evidence = feedbackEvidence(bundle, runId, assessmentId);
+      if (sub === "evidence") {
+        const asked = flag("limit");
+        const limit = asked === undefined ? undefined : Number(asked);
+        if (limit !== undefined && (!Number.isInteger(limit) || limit < 1)) throw new Error("--limit is a number of students, 1 or more");
+        const batch = feedbackBatch(evidence, { students, limit });
+        out(evidenceText(batch.evidence, batch.left));
+        break;
+      }
+
+      const from = flag("from");
+      if (!from) {
+        throw new Error('--from FILE.json: {"students": [{"student_id", "points": [{"criterion_id", "text"}], "next_step"}]}');
+      }
+      const { records, notes } = checkFeedback(JSON.parse(readFileSync(from, "utf-8")), {
+        evidence,
+        again: args.includes("--again"),
+        provenance: {
+          produced_by: "/draft-feedback",
+          model_id: flag("by") ?? null,
+          workflow_version: flag("workflow-version") ?? null,
+          created_at: decidedAt((runById(bundle).get(runId) as { timezone?: string })?.timezone),
+        },
+      });
+      for (const note of notes) out(`  ${note}`);
+      if (!records.length) throw new Error("nothing was written");
+      const courseId = (bundle.course as { course_id: string }).course_id;
+      const [written] = workspace.store.write(courseId, { feedback: records });
+      out(`wrote feedback for ${records.length} student(s), approval: draft: ${relative(root, written!)}`);
+      const drafted = new Set(records.map((record) => record.student_id));
+      const left = evidence.students.filter((entry) => entry.feedback === "none" && !drafted.has(entry.student_id)).length;
+      if (left) out(`${left} graded student(s) have none yet`);
+      out(`Read it: ainar feedback show ${runId} --assessment ${assessmentId}`);
+      break;
+    }
+
       const runId = rest[1];
       const usage =
         "usage: integrity open RUN --student S --assessment A[,A] [--note T] [--signal SIGNAL-…] [--by USER-…]\n" +

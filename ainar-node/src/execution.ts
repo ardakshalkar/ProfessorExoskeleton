@@ -121,6 +121,7 @@ export const ACTIONS: readonly ActionPolicy[] = [
     "grade-batch",
     "grade-scans",
     "defend-submission",
+    "draft-feedback",
     "find-gaps",
     "action-inbox",
     "student-report",

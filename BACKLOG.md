@@ -950,15 +950,30 @@ is worth building.
 > needs nothing new: the accepted decisions and their cited evidence already
 > exist.
 
-- [ ] **FBK-1** Draft each student's feedback from their accepted criterion
+- [x] **FBK-1** Draft each student's feedback from their accepted criterion
       decisions and cited evidence: what they earned, where, and the next thing
       to work on (from E16's frontier once it exists). Marked `approval: draft`.
-      `M` · depends: —
+      `M` · depends: — · Done 2026-12-30: `/draft-feedback` over
+      `ainar feedback evidence|draft|show` (`ainar-node/src/feedback.ts`), one
+      record per hand-in in `records/feedback.yaml`. A comment that argued for
+      a mark the professor changed is not used; work with an undecided mark or
+      an integrity case is skipped; `validate` warns when a mark changes after
+      (`feedback.stale`). The next step comes from the marks lost, until E16.
 - [ ] **FBK-2** Delivery routes: a comment on the student's homework fork, a
       Canvas submission comment, or a private file. Plan, then `--confirm`, as
       every publication is. `M` · depends: FBK-1, INT-1
 - [ ] **FBK-3** "Feedback returned" becomes a step E15 can see. `S` · depends:
       FBK-2, TODO-2
+      It must refuse stale feedback, and work an integrity case has touched
+      since the feedback was accepted.
+- [ ] **FBK-4** Read, edit, accept or drop a class's feedback in the pane, each
+      beside the marks it is about. Until then it is read with `ainar feedback
+      show` and accepted in `records/feedback.yaml`. `M` · depends: FBK-1
+- [ ] **FBK-5** Something to write homework feedback from. Marks taken from the
+      grade sheet carry only "handed in" or "late", so on CSS-4007 all seven
+      homeworks have none; quizzes and midterms do. Read the fork against the
+      brief for a reason per criterion, leaving the sheet's mark alone. `M` ·
+      depends: FBK-1
 
 ## E22 · Next year's course from this year's — no `FUTURE.md` section yet
 
@@ -1619,8 +1634,8 @@ is worth building.
 - [ ] **GRA-8** After the last question: the score distribution per question,
       the papers with a changed mark, then the gradebook and `lms push` as an
       explicit, previewed step (GRH-2). `M` · depends: GRA-4, GRH-2
-- [ ] **GRA-9** Feedback to each student from the decisions and comments, as
-      drafts for E21. `M` · depends: GRA-4
+- [x] **GRA-9** Feedback to each student from the decisions and comments, as
+      drafts for E21. `M` · depends: GRA-4 · Done 2026-12-30 as FBK-1.
 - [ ] **GRA-10** Fold `extensions.history` into E17's one history when HIS-1
       decides its shape. `S` · depends: HIS-1
 
@@ -3689,8 +3704,8 @@ SMP-4 (what a defence changes).
    BIA-1 reads better once there is one.
 2. **BIA-1.** Where the assistant drifts, by score band. Hours, from data
    already kept.
-3. **FBK-1.** Draft per-student feedback from accepted decisions. This is the
-   use the evidence supports best.
+3. **FBK-4, then FBK-2.** Read and accept the feedback drafts in the pane, then
+   send them. FBK-1, the drafting, is done (2026-12-30).
 4. **TOK-1.** Token accounting, still unstarted. It makes the efficiency work
    falsifiable.
 5. **MCP-1.** A half-day spike that may end the skills hand-sync.

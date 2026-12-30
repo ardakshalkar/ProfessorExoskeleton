@@ -40,6 +40,7 @@ import {
   LearningEvidence,
   StudentCapabilityState,
   StudentConceptState,
+  StudentFeedback,
   StudentSignal,
 } from "./model/learning.ts";
 
@@ -97,6 +98,7 @@ export const COLLECTION_SPECS = {
   capability_states: spec(StudentCapabilityState, records("capability-states"), null, "student_capability_state", true),
   signals: spec(StudentSignal, records("signals"), "signal_id", "student_signal", true),
   interventions: spec(Intervention, records("interventions"), "intervention_id", "intervention", true),
+  feedback: spec(StudentFeedback, records("feedback"), "feedback_id", "student_feedback", true),
   // The professor's alone: an agent never opens or decides one (model/assessment.ts).
   integrity_cases: spec(IntegrityCase, records("integrity"), "case_id", "integrity_case"),
   events: spec(CourseEvent, records("events"), "event_id", "course_event", true),

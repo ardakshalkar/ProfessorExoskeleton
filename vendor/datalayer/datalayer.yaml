@@ -320,6 +320,15 @@ entities:
     sensitivity: restricted
     postgres: learning.interventions
 
+  # No table of its own: it reaches PostgreSQL in the course's read model.
+  - entity: student_feedback
+    title: StudentFeedback
+    group: learning
+    schema: schema/student_feedback.schema.json
+    id_pattern: "^FEEDBACK-[A-Z0-9][A-Z0-9-]*$"
+    storage: supabase
+    sensitivity: restricted
+
   # ---- harness — the professor's own runtime -------------------------------
 
   - entity: course_event
