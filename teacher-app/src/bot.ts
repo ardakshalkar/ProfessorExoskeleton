@@ -159,7 +159,7 @@ export const createBot = (deps: BotDeps) => {
   /** Word to a student outside of a message of the teacher's. One who left is not a failure. */
   const notify = (chat: string, text: string) => messenger.send(chat, text).catch((error) => say(`a word to a student failed: ${(error as Error).name}`));
 
-  const pageLink = deps.page && deps.mailer ? createPageLink({ pool, messenger, mailer: deps.mailer, page: deps.page, say }) : null;
+  const pageLink = deps.page ? createPageLink({ pool, messenger, page: deps.page }) : null;
 
   const students = createStudents({
     pool,
@@ -443,7 +443,7 @@ export const createBot = (deps: BotDeps) => {
       return;
     }
     const { person, chat, text } = message;
-    if (pageLink && (await pageLink.text(person, chat, name, rest, text))) return;
+    if (pageLink && (await pageLink.text(person, chat, name, rest))) return;
     if (name === "start" && rest && (await students.begin(person, chat, rest))) {
       if (!teacher || teacher.as_student) return;
       await own(teacher, (db) => db.query("UPDATE app.teachers SET as_student = TRUE"));
@@ -513,7 +513,6 @@ export const createBot = (deps: BotDeps) => {
     if (message.data === NO) return void (await messenger.send(message.chat, T.cancelled));
     // A card's nonce has no colon; a student's button does.
     if (message.data.startsWith("page:")) return pageLink?.tap(message.person, message.chat, message.data);
-    await pageLink?.leftOff(message.person);
     if (message.data.includes(":")) return students.tap(message.person, message.chat, message.data);
     const teacher = await teacherOf(pool, messenger.channel, message.person.id);
     if (!teacher) return;

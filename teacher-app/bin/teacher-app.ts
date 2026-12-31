@@ -22,6 +22,7 @@ import { botApi } from "@ainar/core/src/integrations/telegram-bot.ts";
 import { PRICES, grant } from "../src/allowance.ts";
 import { DEFAULT_MODEL, anthropicModel } from "../src/assistant.ts";
 import { createBot } from "../src/bot.ts";
+import { googleSignIn } from "../src/google.ts";
 import { newHarnessKey } from "../src/harness.ts";
 import { smtpMailer } from "../src/mail.ts";
 import { openRouterModel } from "../src/openrouter.ts";
@@ -107,14 +108,14 @@ const run = async (pool: Pool) => {
   const messenger = telegramMessenger(api, username);
   const smtp = (process.env.TEACHER_APP_SMTP_URL ?? "").trim();
   const mailer = smtp ? smtpMailer(smtp, need("TEACHER_APP_MAIL_FROM")) : null;
-  // Both or neither: nobody can sign in without a letter.
   const address = (process.env.TEACHER_APP_WEB_URL ?? "").trim();
-  if (address && !mailer) throw new Error("TEACHER_APP_WEB_URL needs TEACHER_APP_SMTP_URL: students sign in with a code by email");
+  // Both or neither: nobody can sign in without Google.
+  const google = address ? googleSignIn({ id: need("TEACHER_APP_GOOGLE_ID"), secret: need("TEACHER_APP_GOOGLE_SECRET") }) : null;
   // Telegram opens pages over https only.
   const page = address.startsWith("https://") ? new URL("/telegram", address).href : null;
   const bot = createBot({ pool, messenger, model, modelId, mailer, say, page });
   const assistant = createPageAssistant({ pool, model, modelId, say, monthly: whole((process.env.TEACHER_APP_PAGE_TOKENS ?? "").trim() || undefined, PAGE_TOKENS) });
-  const web = address && mailer ? await startWeb({ pool, mailer, address, say, assistant, ...(page ? { botToken: need("TEACHER_APP_BOT_TOKEN") } : {}) }, whole((process.env.TEACHER_APP_WEB_PORT ?? "").trim() || undefined, 3100)) : null;
+  const web = google ? await startWeb({ pool, google, address, say, assistant, ...(page ? { botToken: need("TEACHER_APP_BOT_TOKEN"), botName: username } : {}) }, whole((process.env.TEACHER_APP_WEB_PORT ?? "").trim() || undefined, 3100)) : null;
 
   const stopping = new AbortController();
   for (const signal of ["SIGINT", "SIGTERM"] as const) {

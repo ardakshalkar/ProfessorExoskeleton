@@ -1,31 +1,25 @@
 /**
- * How a student gets into their own page (BACKLOG E49, MYC-4): a code to the
- * address the class list has for them.
+ * How a student gets into their own page (BACKLOG E49, MYC-4): with the Google
+ * account of the address the class list has for them (google.ts), or from
+ * Telegram once it is tied to that address (page-link.ts).
  *
- * The list is the proof. An address on the university's domain says only that
- * somebody works or studies there (APP-15); an address on the list is one
- * student of one course. One that is not on it gets no letter, and is told
- * nothing: the answer to every address is the same, so this cannot be used to
- * ask who takes a course.
+ * The list decides. Google says whose the address is; an address that is on no
+ * list opens nothing, and nobody can add themselves.
  *
  * All of it comes before anybody is known, so it runs as the owner, and every
- * query names the address, the browser's own secret or the session.
+ * query names the address or the session.
  */
 
-import { createHash, randomBytes, randomInt } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import type { MyCourse } from "@ainar/core/src/my-course.ts";
 
 import { type SqlClient, type SqlPool, asOwner, asReader } from "./store.ts";
 
-/** Letters to one address in a day. Somebody else can use them up, so more than a student needs. */
-const LETTERS_A_DAY = 6;
-const TRIES = 5;
-const CODE_MINUTES = 15;
 export const SESSION_DAYS = 30;
 
-const secret = (): string => randomBytes(32).toString("base64url");
-const hashOf = (...parts: string[]): string => createHash("sha256").update(parts.join(":")).digest("hex");
+export const secret = (): string => randomBytes(32).toString("base64url");
+export const hashOf = (...parts: string[]): string => createHash("sha256").update(parts.join(":")).digest("hex");
 
 /** An address as the list and the student both write it, or null. */
 export const addressOf = (text: unknown): string | null => {
@@ -45,7 +39,7 @@ export interface ClassList {
 /**
  * Put this list in place of the one there. Whoever is not on it is out at
  * once, open sessions included. Refused whole when any of it is wrong: with
- * half a class let in, the other half would only be told that no letter came.
+ * half a class let in, the other half would only be told they are not on it.
  *
  * `harness` is who sends it, null for a file at the server's terminal. A
  * course one harness sent is not another's to replace, nor a file's.
@@ -88,53 +82,24 @@ export const setClassList = async (pool: SqlPool, list: ClassList, harness: stri
   return people.length;
 };
 
-// ----------------------------------------------------------------------- the code
-
-export interface Asked {
-  /** The browser's own secret. A code works only where it was asked for. */
-  browser: string;
-  /** What to send, or null when there is nobody to send it to. The student is not told which. */
-  letter: { to: string; code: string } | null;
-}
-
-/** Ask for a code. The browser gets its secret whether or not a letter goes. */
-export const askForCode = async (pool: SqlPool, typed: string): Promise<Asked> => {
-  const browser = secret();
-  const email = addressOf(typed);
-  if (!email) return { browser, letter: null };
-  const code = String(randomInt(1_000_000)).padStart(6, "0");
-  const goes = await asOwner(pool, async (db) => {
-    // One at a time, or two at once would both see room for one more.
-    await db.query("LOCK TABLE app.mails IN SHARE ROW EXCLUSIVE MODE");
-    const { rows } = await db.query<any>(
-      `SELECT EXISTS (SELECT 1 FROM app.course_people WHERE email = $1) AS listed,
-              (SELECT count(*)::int FROM app.mails WHERE person = 'web' AND email = $1 AND at > now() - interval '1 day') AS sent`,
-      [email],
-    );
-    if (!rows[0].listed || rows[0].sent >= LETTERS_A_DAY) return false;
-    await db.query("INSERT INTO app.mails (person, email) VALUES ('web', $1)", [email]);
-    await db.query(
-      "INSERT INTO app.sign_in_codes (browser_hash, email, code_hash, until) VALUES ($1, $2, $3, now() + make_interval(mins => $4))",
-      [hashOf(browser), email, hashOf(browser, code), CODE_MINUTES],
-    );
-    return true;
-  });
-  return { browser, letter: goes ? { to: email, code } : null };
-};
+// ------------------------------------------------------------------- who they are
 
 /**
- * The address a right code was sent to, or null. Each try counts, right or
- * wrong; the code is spent when used, and five tries end it.
+ * The address as the class list has it, for one that Google has verified, or
+ * null when no course has it. Gmail takes `a.b@` and `ab@` for one mailbox, so
+ * a list that writes it the other way is still the same person.
  */
-export const codeFits = async (db: SqlClient, browser: string, typed: string): Promise<string | null> => {
+export const listed = async (db: SqlClient | SqlPool, verified: string): Promise<string | null> => {
+  const email = addressOf(verified);
+  if (!email) return null;
+  const [name, domain] = email.split("@") as [string, string];
   const { rows } = await db.query<any>(
-    `UPDATE app.sign_in_codes SET tries = tries + 1 WHERE browser_hash = $1 AND until > now() AND tries < $2
-     RETURNING email, code_hash = $3 AS right`,
-    [hashOf(browser), TRIES, hashOf(browser, typed.replace(/\s/g, ""))],
+    `SELECT email FROM app.course_people
+      WHERE email = $1 OR ($2 AND email LIKE '%@gmail.com' AND replace(split_part(email, '@', 1), '.', '') = $3)
+      ORDER BY email = $1 DESC, email LIMIT 1`,
+    [email, domain === "gmail.com", name.replaceAll(".", "")],
   );
-  if (rows[0]?.right !== true) return null;
-  await db.query("DELETE FROM app.sign_in_codes WHERE browser_hash = $1", [hashOf(browser)]);
-  return rows[0].email;
+  return rows[0]?.email ?? null;
 };
 
 /** `via` is the messenger account it is opened from, if one. */
@@ -144,10 +109,10 @@ export const newSession = async (db: SqlClient, email: string, hours: number, vi
   return session;
 };
 
-/** The session for a right code, or null. */
-export const useCode = (pool: SqlPool, browser: string, typed: string): Promise<string | null> =>
+/** Signed in as the student with this verified address, or null when no class list has it. */
+export const enter = (pool: SqlPool, verified: string): Promise<string | null> =>
   asOwner(pool, async (db) => {
-    const email = await codeFits(db, browser, typed);
+    const email = await listed(db, verified);
     return email ? newSession(db, email, SESSION_DAYS * 24) : null;
   });
 

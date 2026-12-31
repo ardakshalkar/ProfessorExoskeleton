@@ -203,7 +203,7 @@ export const sweep = async (pool: SqlPool) => {
   await pool.query("DELETE FROM app.batches WHERE reported_at < now() - interval '7 days'");
   await pool.query("DELETE FROM app.joining WHERE at < now() - interval '1 day'");
   await pool.query("DELETE FROM app.mails WHERE at < now() - interval '1 day'");
-  await pool.query("DELETE FROM app.sign_in_codes WHERE until < now()");
+  await pool.query("DELETE FROM app.page_ties WHERE until < now()");
   await pool.query("DELETE FROM app.sessions WHERE until < now()");
   await pool.query("DELETE FROM app.page_turns WHERE at < now() - interval '30 days'");
   await pool.query("DELETE FROM app.page_use WHERE day < current_date - 7");
@@ -213,9 +213,7 @@ export const sweep = async (pool: SqlPool) => {
   }
   // An address that no course has any more opens nothing, so it is not kept.
   await pool.query("DELETE FROM app.sessions s WHERE NOT EXISTS (SELECT 1 FROM app.course_people p WHERE p.email = s.email)");
-  await pool.query(
-    "DELETE FROM app.page_links l WHERE coalesce(asking_until, '-infinity') < now() AND NOT EXISTS (SELECT 1 FROM app.course_people p WHERE p.email = l.email)",
-  );
+  for (const table of ["page_links", "page_ties"]) await pool.query(`DELETE FROM app.${table} t WHERE NOT EXISTS (SELECT 1 FROM app.course_people p WHERE p.email = t.email)`);
   await pool.query("DELETE FROM app.day_use WHERE day < current_date - 7");
   await pool.query("DELETE FROM app.members WHERE state = 'refused' AND chosen_at < now() - interval '1 day'");
 };

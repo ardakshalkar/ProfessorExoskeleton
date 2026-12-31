@@ -6,11 +6,11 @@ import { after, before, beforeEach, test } from "node:test";
 
 import { newHarnessKey } from "../src/harness.ts";
 import { type PageAssistant, checksOf, createPageAssistant, questionsOf, toldOf, topicsOf, turnsOf } from "../src/page-assistant.ts";
-import { askForCode, setClassList, useCode } from "../src/sign-in.ts";
+import { enter as signedInAs, setClassList } from "../src/sign-in.ts";
 import { asReader, asStudent, asTeacher, sweep } from "../src/store.ts";
 import { startWeb } from "../src/web.ts";
 import { demoCourse } from "./demo-course.ts";
-import { call, openDatabase, reply, words } from "./fakes.ts";
+import { call, openDatabase, reply, words, noGoogle } from "./fakes.ts";
 
 const RUN = "CSS-1-2027-SPRING";
 const OTHER = "CSS-2-2027-SPRING";
@@ -45,7 +45,7 @@ const make = () => createPageAssistant({ pool, model, modelId: "claude-opus-5-6"
 before(async () => {
   pool = await openDatabase();
   assistant = make();
-  server = await startWeb({ pool, mailer: { send: async () => {} }, address: "http://localhost", say: (line) => void said.push(line), assistant }, 0);
+  server = await startWeb({ pool, google: noGoogle, address: "http://localhost", say: (line) => void said.push(line), assistant }, 0);
   base = `http://127.0.0.1:${(server.address() as any).port}`;
 });
 after(async () => {
@@ -60,15 +60,14 @@ beforeEach(async () => {
   answers = [];
   second = null;
   said.length = 0;
-  for (const table of ["sessions", "sign_in_codes", "mails", "courses", "harnesses", "page_spend"]) await pool.query(`DELETE FROM app.${table}`);
+  for (const table of ["sessions", "mails", "courses", "harnesses", "page_spend"]) await pool.query(`DELETE FROM app.${table}`);
   key = await newHarnessKey(pool, "prof");
   const { id } = (await pool.query<any>("SELECT id FROM app.harnesses")).rows[0];
   await setClassList(pool, { run_id: RUN, title: "AI", people: people() }, id);
   await turnOn(3);
 });
 const enter = async (email: string) => {
-  const { browser, letter } = await askForCode(pool, email);
-  return (await useCode(pool, browser, letter!.code))!;
+  return (await signedInAs(pool, email))!;
 };
 const see = async (session: string, path: string, form: Record<string, string> | null = null, origin = "http://localhost") => {
   const response = await fetch(base + path, {

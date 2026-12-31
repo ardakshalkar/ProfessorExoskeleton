@@ -1,11 +1,12 @@
 /**
  * A student's own page from a messenger (BACKLOG E49, MYC-4b).
  *
- * A Telegram account says nothing about which student it is. So it is tied to
- * an address on the class list once, by the code MYC-4 sends there, and the
- * code is typed in the chat with the bot. Never on a web page: a link can be
- * opened there that carries somebody else's signed account, and a student who
- * then typed their own code would give that person their marks.
+ * A Telegram account says nothing about which student it is. So it is tied
+ * once to an address on the class list: the student signs in with Google in a
+ * browser, and presses a link there that opens the bot in their own Telegram
+ * and says a word made for them. The word goes from the student's browser to
+ * the chat, never the other way: a link from a chat that asked for a sign-in
+ * could be somebody else's chat, and would give that person the marks.
  *
  * After that the page opens signed in: Telegram signs who opened it, and
  * `openedBy` checks the signature.
@@ -13,14 +14,14 @@
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-import type { Mailer } from "./mail.ts";
 import type { Button, Messenger, Person } from "./messenger.ts";
 import type { Who } from "./members.ts";
-import { addressOf, askForCode, codeFits, newSession } from "./sign-in.ts";
+import { hashOf, newSession, secret } from "./sign-in.ts";
 import { type SqlClient, type SqlPool, asOwner } from "./store.ts";
 import { P } from "./texts.ts";
 
-const ASKING_MINUTES = 15;
+const TIE_MINUTES = 10;
+const TIE = "tie_";
 /** Opened again, the page signs in again, so its sessions need not last. */
 const OPEN_HOURS = 12;
 const HOUR = 3_600;
@@ -74,10 +75,21 @@ export const untieIn = async (db: SqlClient, who: Who): Promise<boolean> => {
 };
 export const untie = (pool: SqlPool, who: Who): Promise<boolean> => asOwner(pool, (db) => untieIn(db, who));
 
-/** Tie, by a right code. One account to an address: the newest, and the one before it is out. */
-const tie = (pool: SqlPool, who: Who, browser: string, code: string): Promise<string | null> =>
+/** What this student's browser hands to their Telegram: good once, for ten minutes. */
+export const tieWord = async (pool: SqlPool, email: string): Promise<string> => {
+  const word = secret();
+  await pool.query("INSERT INTO app.page_ties (word_hash, email, until) VALUES ($1, $2, now() + make_interval(mins => $3))", [hashOf(word), email, TIE_MINUTES]);
+  return TIE + word;
+};
+
+/** Tie, by such a word. One account to an address: the newest, and the one before it is out. */
+const tie = (pool: SqlPool, who: Who, word: string): Promise<string | null> =>
   asOwner(pool, async (db) => {
-    const email = await codeFits(db, browser, code);
+    const { rows } = await db.query<any>(
+      `DELETE FROM app.page_ties t WHERE word_hash = $1 AND until > now() AND EXISTS (SELECT 1 FROM app.course_people p WHERE p.email = t.email) RETURNING email`,
+      [hashOf(word.slice(TIE.length))],
+    );
+    const email = rows[0]?.email;
     if (!email) return null;
     const before = await db.query<any>(
       "DELETE FROM app.page_links WHERE channel = $1 AND (email = $2 OR person = $3) RETURNING person",
@@ -91,67 +103,25 @@ const tie = (pool: SqlPool, who: Who, browser: string, code: string): Promise<st
 export interface PageLinkDeps {
   pool: SqlPool;
   messenger: Messenger;
-  mailer: Mailer;
   /** What the button opens. */
   page: string;
-  say: (line: string) => void;
 }
 
-/** The bot's side: /page, the address, the code, and the way back. */
-export const createPageLink = ({ pool, messenger, mailer, page, say }: PageLinkDeps) => {
-  const ask = (who: Who, browser: string | null) =>
-    pool.query(
-      `INSERT INTO app.page_links (channel, person, asking_until, browser) VALUES ($1, $2, now() + make_interval(mins => $3), $4)
-       ON CONFLICT (channel, person) DO UPDATE SET asking_until = EXCLUDED.asking_until, browser = EXCLUDED.browser`,
-      [who.channel, who.person, ASKING_MINUTES, browser],
-    );
-  const stopAsking = async (who: Who) => {
-    await pool.query("DELETE FROM app.page_links WHERE channel = $1 AND person = $2 AND email IS NULL", [who.channel, who.person]);
-    await pool.query("UPDATE app.page_links SET asking_until = NULL, browser = NULL WHERE channel = $1 AND person = $2", [who.channel, who.person]);
-  };
-  const open: Button = { text: P.open, data: "page:open", webApp: page };
-  const show = (chat: string, text: string) => messenger.send(chat, text, [[open], [{ text: P.untie, data: "page:untie" }]]);
+/** The bot's side: /page, the word from the browser, and the way back. */
+export const createPageLink = ({ pool, messenger, page }: PageLinkDeps) => {
+  const show = (chat: string, text: string) =>
+    messenger.send(chat, text, [[{ text: P.open, data: "page:open", webApp: page }], [{ text: P.untie, data: "page:untie" }]] satisfies Button[][]);
 
   /** True when it was about the page, and is answered. */
-  const text = async (person: Person, chat: string, name: string | undefined, rest: string, words: string): Promise<boolean> => {
+  const text = async (person: Person, chat: string, name: string | undefined, rest: string): Promise<boolean> => {
     const who = { channel: messenger.channel, person: person.id };
-    if (name === "page" || (name === "start" && rest === "page")) {
-      const email = await tiedTo(pool, who);
-      if (email) await show(chat, P.tied(email));
-      else {
-        await ask(who, null);
-        await messenger.send(chat, P.askMail);
-      }
-      return true;
-    }
-    const { rows } = await pool.query<any>("SELECT browser FROM app.page_links WHERE channel = $1 AND person = $2 AND asking_until > now()", [who.channel, who.person]);
-    if (!rows[0]) return false;
-    if (name) {
-      // Any other command is something else they want now.
-      await stopAsking(who);
-      if (name !== "cancel") return false;
-      await messenger.send(chat, P.stopped);
-      return true;
-    }
-    const code = words.replace(/\s/g, "");
-    if (rows[0].browser && /^\d{6}$/.test(code)) {
-      const email = await tie(pool, who, rows[0].browser, code);
-      await (email ? show(chat, P.done(email)) : messenger.send(chat, P.wrong));
-      return true;
-    }
-    if (!addressOf(words)) {
-      await messenger.send(chat, rows[0].browser ? P.askCode : P.askMail);
-      return true;
-    }
-    const { browser, letter } = await askForCode(pool, words);
-    await ask(who, browser);
-    // Not waited for, and the answer is the same: neither says who is on the list.
-    if (letter) {
-      mailer
-        .send(letter.to, P.subject, P.letter(letter.code))
-        .catch((error) => say(`page letter not sent: ${error?.code ?? error?.name ?? "error"}`));
-    }
-    await messenger.send(chat, P.askCode);
+    const word = name === "start" && rest.startsWith(TIE);
+    if (name !== "page" && !word && !(name === "start" && rest === "page")) return false;
+    const made = word ? await tie(pool, who, rest) : null;
+    const email = made ?? (await tiedTo(pool, who));
+    // The same button either way: opened by nobody's account, the page leads to Google (web.ts).
+    if (email) await show(chat, made ? P.done(email) : P.tied(email));
+    else await messenger.send(chat, word ? P.oldWord : P.signIn, [[{ text: P.enter, data: "page:open", webApp: page }]]);
     return true;
   };
 
@@ -161,10 +131,5 @@ export const createPageLink = ({ pool, messenger, mailer, page, say }: PageLinkD
     await messenger.send(chat, P.untied);
   };
 
-  return {
-    text,
-    tap,
-    /** They pressed something else: their next words are for that. */
-    leftOff: (person: Person) => stopAsking({ channel: messenger.channel, person: person.id }),
-  };
+  return { text, tap };
 };

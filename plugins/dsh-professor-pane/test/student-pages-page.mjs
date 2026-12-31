@@ -35,7 +35,7 @@ const { enrolledIn } = await import("@ainar/core/src/bundle.ts");
 const { handle } = await import("../server/router.js");
 const { newHarnessKey } = await import("../../../teacher-app/src/harness.ts");
 const { startWeb } = await import("../../../teacher-app/src/web.ts");
-const { openDatabase } = await import("../../../teacher-app/test/fakes.ts");
+const { fakeGoogle, openDatabase } = await import("../../../teacher-app/test/fakes.ts");
 const { createPageAssistant } = await import("../../../teacher-app/src/page-assistant.ts");
 
 const RUN = "CSS-4008-2026-FALL";
@@ -47,7 +47,8 @@ writeFileSync(join(scratch, "people.json"), JSON.stringify({ version: 1, people 
 const pool = await openDatabase();
 const site = `http://localhost:${PORT + 1}`;
 const assistant = createPageAssistant({ pool, modelId: "claude-opus-5-6", say: console.log, monthly: 2_500_000, model: async () => { throw new Error("no model here"); } });
-await startWeb({ pool, assistant, address: site, say: console.log, mailer: { send: async (to, subject, text) => console.log(`To ${to}: ${subject}\n${text}\n`) } }, PORT + 1);
+const google = await fakeGoogle({ accounts: ["student1@uni.example", "student2@uni.example"], port: PORT + 2 });
+await startWeb({ pool, assistant, address: site, say: console.log, google: google.signIn }, PORT + 1);
 process.env.AINAR_STUDENT_PAGES_KEY = await newHarnessKey(pool, "demo");
 writeFileSync(join(scratch, "connections.json"), JSON.stringify({ connections: { "student-pages": { type: "student-pages", baseUrl: site } } }));
 

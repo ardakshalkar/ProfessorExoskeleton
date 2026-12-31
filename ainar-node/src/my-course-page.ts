@@ -42,6 +42,7 @@ const WORDS = {
     curve: (raw: string, max: string) => `${raw} of ${max} before the class curve`,
     about: "What it asks for", parts: "Marks by part",
     feedback: "Feedback", nextStep: "Next step", why: "Ask why",
+    telegram: "Open this page from Telegram",
     help: "Study help", helpNote: "Ask about your marks and deadlines, or about a topic.",
     ask: "Ask the assistant", check: "Check yourself",
     other: "Other work", notGraded: "nothing graded yet",
@@ -77,6 +78,7 @@ const WORDS = {
     curve: (raw: string, max: string) => `${raw} из ${max} до пересчёта по группе`,
     about: "Что нужно сделать", parts: "Баллы по частям",
     feedback: "Отзыв", nextStep: "Что делать дальше", why: "Спросить, почему",
+    telegram: "Открывать эту страницу из Telegram",
     help: "Помощь в учёбе", helpNote: "Спросите об оценках, сроках или о теме курса.",
     ask: "Спросить ассистента", check: "Проверить себя",
     other: "Другие работы", notGraded: "пока ничего не оценено",
@@ -269,7 +271,7 @@ export interface PageOptions {
   /** When it is being read; when it was made, if not given. */
   now?: number;
   /** On the students' site: who is signed in, where the sign-out form goes if there is one, and the list of courses when there are several. */
-  account?: { email: string; signOut?: string; courses?: string };
+  account?: { email: string; signOut?: string; courses?: string; /** Where a browser ties their Telegram to this page. */ telegram?: string };
   /** On the students' site, when the professor turned the assistant on: where to ask it, and where to check oneself. */
   help?: { ask: string; check: string };
 }
@@ -298,6 +300,7 @@ export const myCoursePage = (made: MyCourse, options: PageOptions = {}): string 
     `<nav><div>${parts.map(([id, name]) => `<a href="#${id}">${esc(name)}</a>`).join("")}</div></nav>` +
     `<main>${parts.map(([id, name, body]) => `<section id="${id}" aria-label="${esc(name)}">${body}</section>`).join("")}</main>` +
     `<footer>${esc([my.course.instructors.join(", "), w.asOf(s.at(my.made_at))].filter(Boolean).join(" · "))}` +
+    (account?.telegram ? `<p><a href="${esc(account.telegram)}">${esc(w.telegram)}</a></p>` : "") +
     (account?.signOut
       ? `<form method="post" action="${esc(account.signOut)}">${esc(account.email)} <button>${esc(w.signOut)}</button></form>`
       : account ? `<p>${esc(account.email)}</p>` : "") +

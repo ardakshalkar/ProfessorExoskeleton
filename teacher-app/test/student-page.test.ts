@@ -4,11 +4,11 @@ import assert from "node:assert/strict";
 import type { Server } from "node:http";
 import { after, before, beforeEach, test } from "node:test";
 
-import { askForCode, setClassList, snapshotOf, useCode } from "../src/sign-in.ts";
+import { enter as signedInAs, setClassList, snapshotOf } from "../src/sign-in.ts";
 import { asReader } from "../src/store.ts";
 import { startWeb } from "../src/web.ts";
 import { demoCourse } from "./demo-course.ts";
-import { openDatabase } from "./fakes.ts";
+import { openDatabase, noGoogle } from "./fakes.ts";
 
 const RUN = "CSS-1-2027-SPRING";
 const OTHER = "CSS-2-2027-SPRING";
@@ -23,7 +23,7 @@ let clock = NOW;
 const said: string[] = [];
 before(async () => {
   pool = await openDatabase();
-  server = await startWeb({ pool, mailer: { send: async () => {} }, address: "http://localhost", say: (line) => void said.push(line), now: () => clock }, 0);
+  server = await startWeb({ pool, google: noGoogle, address: "http://localhost", say: (line) => void said.push(line), now: () => clock }, 0);
   base = `http://127.0.0.1:${(server.address() as any).port}`;
 });
 after(async () => {
@@ -43,12 +43,11 @@ const BOTH = () => [
 ];
 beforeEach(async () => {
   clock = NOW;
-  for (const table of ["sessions", "sign_in_codes", "mails", "courses"]) await pool.query(`DELETE FROM app.${table}`);
+  for (const table of ["sessions", "mails", "courses"]) await pool.query(`DELETE FROM app.${table}`);
   await setClassList(pool, { run_id: RUN, title: "AI", people: BOTH() });
 });
 const enter = async (email: string) => {
-  const asked = await askForCode(pool, email);
-  return (await useCode(pool, asked.browser, asked.letter!.code))!;
+  return (await signedInAs(pool, email))!;
 };
 const see = async (session: string, path = "/", init: RequestInit = {}) => {
   const response = await fetch(base + path, { redirect: "manual", ...init, headers: { cookie: `me=${session}`, ...(init.headers as any) } });
@@ -74,7 +73,7 @@ test("the database itself shows a reader only their own rows, and nothing withou
   await setClassList(pool, { run_id: OTHER, title: "Two", people: [person("STUDENT-B", BORIS, undefined, OTHER)] });
   assert.equal(await snapshotOf(pool, ANNA, OTHER), null);
   assert.deepEqual(await asReader(pool, ANNA, async (db) => (await db.query<any>("SELECT run_id FROM app.courses")).rows), [{ run_id: RUN }]);
-  for (const table of ["sessions", "sign_in_codes", "harnesses", "members", "teachers"]) {
+  for (const table of ["sessions", "harnesses", "members", "teachers"]) {
     await assert.rejects(asReader(pool, ANNA, (db) => db.query(`SELECT * FROM app.${table}`)), /permission denied/, table);
   }
   await assert.rejects(asReader(pool, ANNA, (db) => db.query("UPDATE app.course_people SET digest = 'x'")), /permission denied/);

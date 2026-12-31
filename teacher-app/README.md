@@ -39,7 +39,9 @@ Needs Node 22 or later and PostgreSQL 14 or later.
    | `OPENROUTER_API_KEY` | Instead of the Claude login, for a model on OpenRouter. |
    | `TEACHER_APP_SMTP_URL` | Optional: `smtps://user:password@host:465`. Without it students join by code and the teacher's yes only. |
    | `TEACHER_APP_MAIL_FROM` | The sender's address; needed with the line above. |
-   | `TEACHER_APP_WEB_URL` | Optional: the address students open for their own page, `https://my.uni.kz`. Needs the mail server above. |
+   | `TEACHER_APP_WEB_URL` | Optional: the address students open for their own page, `https://my.uni.kz`. Needs the two lines below. |
+   | `TEACHER_APP_GOOGLE_ID` | The Google client's ID: students sign in with Google. |
+   | `TEACHER_APP_GOOGLE_SECRET` | Its secret. Google shows it once. |
    | `TEACHER_APP_PAGE_TOKENS` | Optional; 2500000 unless set, about $10. What the assistant on the students' pages may spend for one course in a calendar month. |
    | `TEACHER_APP_WEB_PORT` | Optional; 3100 unless set. It listens on this machine only, so a proxy in front must do HTTPS. |
 
@@ -64,9 +66,10 @@ goes back.
 ## A student's own page
 
 Separate from the classes above (BACKLOG E49).
-A student types their university address, gets a six-digit code there, and
-stays signed in for 30 days. The course's class list decides who may: an
-address that is not on it gets no letter, and the screen never says so.
+A student presses *Sign in with Google* and stays signed in for 30 days. The
+course's class list decides who may: the address of the Google account must be
+on it, and nobody can add themselves. So the list needs, for each student, an
+address that is a Google account.
 
 Then they see their own page: Home, My work, My marks and Course, in English or
 Russian, as the professor previews it. With several courses there is a list
@@ -75,17 +78,32 @@ page says how old its data is; work whose date has passed since the last send
 reads "Not recorded yet", because nobody here knows whether it was handed in.
 
 **From Telegram.** With `TEACHER_APP_WEB_URL` on https the bot knows `/page`
-(link to it: `https://t.me/BOT?start=page`). The first time it asks for the
-university address and takes the code in the chat; after that its button opens
-the same page inside Telegram, signed in. Telegram signs who opened it, and the
-server checks that with the bot's token. One Telegram account to an address:
-the newest replaces the one before it. *Отвязать* under the button, `/forget`,
-or leaving the class list ends it at once. The code is never typed on the page
-for this: a link could carry somebody else's Telegram account there, and the
-student's own code would then open their marks to that person.
+(link to it: `https://t.me/BOT?start=page`). The first time its button leads to
+Google in the phone's browser, since Google refuses to open inside Telegram,
+and the page there has a link back that ties this Telegram account; it works
+once, for ten minutes. After that the button opens the same page inside
+Telegram, signed in. Telegram signs who opened it, and the server checks that
+with the bot's token. One Telegram account to an address: the newest replaces
+the one before it. *Отвязать* under the button, `/forget`, or leaving the class
+list ends it at once. The link goes from the browser to the chat and never the
+other way: a sign-in link sent from somebody else's chat would otherwise give
+that person the student's marks.
 
-The page that hands over the signature is the only one with a script, and loads
-Telegram's own from telegram.org.
+**The Google client.** Once, at https://console.cloud.google.com, in any
+Google account:
+
+1. Make a project, then open *Google Auth Platform* and fill in *Branding*: the
+   app's name and an email for questions.
+2. *Audience*: *External*, then *Publish app*. *Internal* fits only when every
+   student's address is in the same Google organization as yours.
+3. *Clients* → *Create client* → *Web application*. Under *Authorized redirect
+   URIs* put `https://my.uni.kz/sign-in/google/done`, with your own address; to
+   try it on this machine, `http://localhost:3100/sign-in/google/done`.
+4. Copy the client ID and the secret into the two settings above.
+
+It asks Google for the address only, so Google does not need to review it.
+
+Only `/telegram` has a script, and loads Telegram's own from telegram.org.
 
 The courses come from the professor's harness, one way: nothing here can reach
 back to it.
@@ -124,7 +142,7 @@ To try signing in without a harness, `npm run app -- class-list FILE.json` puts
 in a list alone: `{"run_id", "title", "people": [{"student_id", "email"}]}`.
 Whoever is not on a new list is signed out at once.
 
-To look at all of it with an invented class and no mail server:
+To look at all of it with an invented class and an invented Google:
 `node --experimental-strip-types test/sign-in-page.ts`.
 
 ## Tokens
@@ -156,10 +174,11 @@ to a teacher here. Whoever runs the server pays for it.
   marks, accepted feedback, deadlines and the course plan; for a check, the
   topic alone. Not their name, address or pseudonym, and nothing about others.
   Off until the professor turns it on.
-- **To the mail server:** a student's address and a six-digit code, for the bot
-  and for the page alike.
+- **To the mail server:** a student's address and a six-digit code, when they
+  join a class in the bot by email.
+- **To Google:** that somebody signs in here. It tells this server their address.
 - **To Telegram:** everything the bot says, `/students` lists included; and, for
-  a page opened from it, the address typed in the chat. The marks themselves go
+  a page opened from it, the address it is tied to. The marks themselves go
   from this server to the student's Telegram app, not through the bot.
 
 A teacher sees how many questions students asked the assistant, not the words.

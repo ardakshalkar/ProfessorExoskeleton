@@ -4,12 +4,11 @@
  *     npm run rehearse
  *
  * What the tests cannot show, because their database has one connection and a
- * superuser: a real PostgreSQL with a plain login, a mail server that takes
- * three connections at a time as Microsoft 365 does, and sixty people signing
- * in together, by browser and by Telegram, while the professor sends again.
+ * superuser: a real PostgreSQL with a plain login, and sixty people signing in
+ * together, by browser and by Telegram, while the professor sends again.
  *
  * Everything is its own and goes when it ends: a PostgreSQL in a temporary
- * folder on a free port, a mail server that only listens, a Telegram that is
+ * folder on a free port, a Google that asks for no password, a Telegram that is
  * a list in memory, a course made of the demo one. It reads no credential and
  * reaches no network. PG_BIN names the folder of `initdb` if it is not found.
  */
@@ -32,14 +31,13 @@ const { myCoursePage } = await import("@ainar/core/src/my-course-page.ts");
 const { botApi } = await import("@ainar/core/src/integrations/telegram-bot.ts");
 const { createBot } = await import("../src/bot.ts");
 const { newHarnessKey } = await import("../src/harness.ts");
-const { smtpMailer } = await import("../src/mail.ts");
 const { asReader, schemaSql, sweep } = await import("../src/store.ts");
 const { incomingOf, readUpdates, telegramMessenger } = await import("../src/telegram.ts");
 const { startWeb } = await import("../src/web.ts");
 const { createPageAssistant } = await import("../src/page-assistant.ts");
 const { setPageAssistant, pageAssistant } = await import("@ainar/core/src/my-course-send.ts");
 const { reply, words } = await import("./fakes.ts");
-const { initData } = await import("./fakes.ts");
+const { fakeGoogle, initData } = await import("./fakes.ts");
 
 const RUN = "CSS-4008-2026-FALL";
 const STUDENTS = 60;
@@ -89,57 +87,6 @@ const data = join(scratch, "pg");
 const pg = (program: string, ...args: string[]) => execFileSync(join(bin, program), args, { stdio: "ignore", timeout: 60_000 });
 const dbPort = await freePort();
 let stopDb = () => {};
-
-// --------------------------------------------------------------- mail server
-
-/** Takes letters and keeps them. A fourth connection at once is turned away. */
-const letters: { to: string; text: string }[] = [];
-let connections = 0;
-let turnedAway = 0;
-const mailServer = net.createServer((socket) => {
-  socket.on("error", () => {});
-  if (connections >= 3) {
-    turnedAway += 1;
-    return void socket.end("421 4.3.2 too many concurrent connections\r\n");
-  }
-  connections += 1;
-  socket.on("close", () => (connections -= 1));
-  let buffer = "";
-  let inLetter = false;
-  let to = "";
-  socket.write("220 rehearsal\r\n");
-  socket.on("data", (chunk) => {
-    buffer += chunk.toString("latin1");
-    for (;;) {
-      const end = buffer.indexOf(inLetter ? "\r\n.\r\n" : "\r\n");
-      if (end < 0) return;
-      const said = buffer.slice(0, end);
-      buffer = buffer.slice(end + (inLetter ? 5 : 2));
-      if (inLetter) {
-        inLetter = false;
-        const at = said.indexOf("\r\n\r\n");
-        const [head, body] = [said.slice(0, at), said.slice(at + 4)];
-        const text = /transfer-encoding: base64/i.test(head)
-          ? Buffer.from(body, "base64").toString("utf-8")
-          : Buffer.from(body.replace(/=\r\n/g, "").replace(/=([0-9A-F]{2})/g, (_, hex) => String.fromCharCode(parseInt(hex, 16))), "latin1").toString("utf-8");
-        // A letter takes a real server about this long.
-        setTimeout(() => (letters.push({ to, text }), socket.write("250 taken\r\n")), 50);
-      } else if (/^DATA/i.test(said)) (inLetter = true), socket.write("354 go on\r\n");
-      else if (/^QUIT/i.test(said)) socket.end("221 bye\r\n");
-      else {
-        const rcpt = /^RCPT TO:<([^>]+)>/i.exec(said);
-        if (rcpt) to = rcpt[1]!;
-        socket.write("250 ok\r\n");
-      }
-    }
-  });
-});
-
-const codeTo = async (email: string, after: number): Promise<string> => {
-  let found: { text: string } | undefined;
-  await until(`the letter to ${email}`, () => (found = letters.slice(after).find((letter) => letter.to === email)));
-  return /\b\d{6}\b/.exec(found!.text)![0];
-};
 
 // ------------------------------------------------------------------ the class
 
@@ -205,13 +152,17 @@ const visit = async (jar: Map<string, string>, path: string, form: Record<string
   return { status: response.status, to: response.headers.get("location"), text };
 };
 
+const google = await fakeGoogle({ now: () => NOW });
+/** To Google and back, as somebody; where our site then leads. */
+const byGoogle = async (jar: Map<string, string>, as: string, start = "/sign-in/google") => {
+  const away = await visit(jar, start);
+  const chosen = await fetch(`${away.to}&${new URLSearchParams({ as })}`, { redirect: "manual" });
+  const back = new URL(chosen.headers.get("location")!);
+  return { path: back.pathname + back.search, ...(await visit(jar, back.pathname + back.search)) };
+};
 const byBrowser = async (student: Student) => {
   assert.equal((await visit(student.cookies, "/")).to, "/sign-in");
-  const after = letters.length;
-  // As people type it.
-  assert.equal((await visit(student.cookies, "/sign-in", { email: ` ${student.email.toUpperCase()} ` })).to, "/sign-in/code");
-  const code = await codeTo(student.email, after);
-  assert.equal((await visit(student.cookies, "/sign-in/code", { code: `${code.slice(0, 3)} ${code.slice(3)}` })).to, "/", `${student.id} was not let in`);
+  assert.equal((await byGoogle(student.cookies, student.email.toUpperCase())).to, "/", `${student.id} was not let in`);
 };
 
 const inbox: any[] = [];
@@ -237,9 +188,13 @@ const say = async (account: number, text: string): Promise<any> => {
 };
 const byTelegram = async (student: Student) => {
   await say(student.account, "/page");
-  const after = letters.length;
-  await say(student.account, student.email);
-  const answer = await say(student.account, await codeTo(student.email, after));
+  assert.equal((await visit(student.cookies, "/telegram", { data: initData(student.account, TOKEN, NOW) })).status, 403);
+  // In the telephone's own browser, not in Telegram's window.
+  const browser = new Map<string, string>();
+  assert.equal((await visit(browser, "/connect")).to, "/sign-in/google?tie");
+  assert.equal((await byGoogle(browser, student.email, "/sign-in/google?tie")).to, "/connect");
+  const word = /demo_bot\?start=(tie_[\w-]+)/.exec((await visit(browser, "/connect")).text)![1];
+  const answer = await say(student.account, `/start ${word}`);
   assert.equal(answer.reply_markup?.inline_keyboard[0][0].web_app?.url, `${HOME}/telegram`, `${student.id} got no button: ${answer.text}`);
   await openFromTelegram(student);
 };
@@ -252,7 +207,6 @@ const openFromTelegram = async (student: Student) => {
 
 let web: Awaited<ReturnType<typeof startWeb>> | undefined;
 let pool: Pool | undefined;
-let mailer: ReturnType<typeof smtpMailer> | undefined;
 const stopping = new AbortController();
 const complaints: string[] = [];
 const began = Date.now();
@@ -281,8 +235,6 @@ try {
     await db.query(schemaSql());
   });
 
-  await new Promise<void>((done) => mailServer.listen(0, "127.0.0.1", done));
-  mailer = smtpMailer(`smtp://127.0.0.1:${(mailServer.address() as net.AddressInfo).port}`, "course@uni.example");
   const complain = (line: string) => void complaints.push(line);
   // It says back what it was asked, after a while, as a model would.
   const prompts: string[] = [];
@@ -294,11 +246,11 @@ try {
       return reply([words(`ANSWER TO ${String(params.messages.at(-1)!.content).split("\n").at(-1)}`)]);
     },
   });
-  web = await startWeb({ pool: db, mailer, address: HOME, say: complain, now: () => NOW, botToken: TOKEN, assistant }, 0);
+  web = await startWeb({ pool: db, google: google.signIn, address: HOME, say: complain, now: () => NOW, botToken: TOKEN, botName: "demo_bot", assistant }, 0);
   base = `http://127.0.0.1:${(web.address() as net.AddressInfo).port}`;
   const api = botApi(TOKEN, telegram);
   const bot = createBot({
-    pool: db, messenger: telegramMessenger(api, "demo_bot"), mailer, modelId: "claude-opus-5-6", say: complain, page: `${HOME}/telegram`,
+    pool: db, messenger: telegramMessenger(api, "demo_bot"), modelId: "claude-opus-5-6", say: complain, page: `${HOME}/telegram`,
     model: async () => { throw new Error("no model in a rehearsal"); },
   });
   let offset = 0;
@@ -326,7 +278,7 @@ try {
     if (!mine) return null;
     return myCoursePage(mine.snapshot, {
       lang: "en", now: NOW, switchTo: "/?lang=ru",
-      account: { email: student.email, ...(student.cookies.has("__Host-tg") ? {} : { signOut: "/sign-out" }) },
+      account: { email: student.email, ...(student.cookies.has("__Host-tg") ? {} : { signOut: "/sign-out", telegram: "/connect" }) },
     });
   };
   const seesOwn = async (student: Student) => {
@@ -350,8 +302,7 @@ try {
   await stage("everybody signs in at once, 40 in a browser and 20 from Telegram", async () => {
     const done = await Promise.allSettled(students.map((student, i) => (i < 40 ? byBrowser(student) : byTelegram(student))));
     const bad = done.filter((entry) => entry.status === "rejected") as PromiseRejectedResult[];
-    if (bad.length) throw new Error(`${bad.length} of ${STUDENTS} did not get in, the mail server turned ${turnedAway} away; the first: ${bad[0]!.reason.message}`);
-    return `${letters.length} letters, ${turnedAway} turned away`;
+    if (bad.length) throw new Error(`${bad.length} of ${STUDENTS} did not get in; the first: ${bad[0]!.reason.message}`);
   });
 
   await stage("each sees exactly their own page", async () => {
@@ -390,14 +341,12 @@ try {
 
   await stage("strangers get nothing", async () => {
     const jar = new Map<string, string>();
-    const before = letters.length;
-    assert.equal((await visit(jar, "/sign-in", { email: "stranger@uni.example" })).to, "/sign-in/code");
+    assert.equal((await byGoogle(jar, "stranger@uni.example")).status, 403);
+    assert.equal((await visit(jar, "/")).to, "/sign-in");
     await say(5000, "/page");
-    await say(5000, "stranger@uni.example");
     assert.equal((await visit(jar, "/telegram", { data: initData(5000, TOKEN, NOW) })).status, 403);
     assert.equal((await visit(jar, "/telegram", { data: initData(students[45]!.account, "2:other", NOW) })).status, 403);
     assert.equal((await visit(students[1]!.cookies, "/course/CSS-9999-2026-FALL")).status, 404);
-    assert.equal(letters.length, before);
   });
 
   await stage("the database, asked for everything as one student, gives one row", async () => {
@@ -407,19 +356,14 @@ try {
     assert.equal((await db.query("SELECT current_user AS me")).rows[0].me, "site");
   });
 
-  await stage("a code pressed twice lets in once; five wrong tries end it, also at the same moment", async () => {
+  await stage("one word pressed by two accounts at once ties one; coming back from Google twice lets in once", async () => {
     const jar = new Map<string, string>();
-    let after = letters.length;
-    await visit(jar, "/sign-in", { email: students[2]!.email });
-    let code = await codeTo(students[2]!.email, after);
-    const both = await Promise.all([1, 2].map(() => visit(new Map(jar), "/sign-in/code", { code })));
-    assert.equal(both.filter((entry) => entry.to === "/").length, 1);
-    after = letters.length;
-    await visit(jar, "/sign-in", { email: students[3]!.email });
-    code = await codeTo(students[3]!.email, after);
-    const wrong = String((Number(code) + 1) % 1_000_000).padStart(6, "0");
-    await Promise.all(Array.from({ length: 20 }, () => visit(new Map(jar), "/sign-in/code", { code: wrong })));
-    assert.equal((await visit(jar, "/sign-in/code", { code })).to, null);
+    const { path } = await byGoogle(jar, students[2]!.email);
+    assert.equal((await visit(jar, path)).status, 400);
+    const word = /start=(tie_[\w-]+)/.exec((await visit(jar, "/connect")).text)![1];
+    await Promise.all([6001, 6002].map((account) => say(account, `/start ${word}`)));
+    const opened = await Promise.all([6001, 6002].map((account) => visit(new Map(), "/telegram", { data: initData(account, TOKEN, NOW) })));
+    assert.deepEqual(opened.map((entry) => entry.status).sort(), [303, 403]);
   });
 
   await stage("marks corrected and sent again while everybody reads", async () => {
@@ -471,16 +415,9 @@ try {
       for (const { name } of tables) if (JSON.stringify((await db.query(`SELECT * FROM app.${name}`)).rows).includes("@uni.example")) out.push(name);
       return out;
     };
-    await db.query("UPDATE app.page_links SET asking_until = NULL");
     await sweep(db);
     const now = await holding();
-    // The day after: what limits letters and codes has run out.
-    await db.query("UPDATE app.mails SET at = at - interval '8 days'");
-    await db.query("UPDATE app.sign_in_codes SET until = until - interval '8 days'");
-    await db.query("UPDATE app.sessions SET until = until - interval '40 days'");
-    await sweep(db);
-    assert.deepEqual(await holding(), []);
-    return now.length ? `addresses stay for a while in ${now.join(", ")}` : "";
+    assert.deepEqual(now, []);
   });
 
   await stage("nothing went wrong unnoticed", async () => assert.deepEqual([...new Set(complaints)], []));
@@ -491,8 +428,7 @@ try {
   stopping.abort();
   web?.closeAllConnections();
   web?.close();
-  mailer?.close?.();
-  mailServer.close();
+  google.close();
   await pool?.end().catch(() => {});
   stopDb();
   rmSync(scratch, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });

@@ -17,10 +17,10 @@ import { Workspace } from "@ainar/core/src/workspace.ts";
 
 import { createPageAssistant } from "../src/page-assistant.ts";
 import { newHarnessKey } from "../src/harness.ts";
-import { askForCode, setClassList, signedIn, useCode } from "../src/sign-in.ts";
+import { enter, setClassList, signedIn } from "../src/sign-in.ts";
 import { asStudent, asTeacher } from "../src/store.ts";
 import { startWeb } from "../src/web.ts";
-import { openDatabase } from "./fakes.ts";
+import { openDatabase, noGoogle } from "./fakes.ts";
 
 const RUN = "CSS-4008-2026-FALL";
 const ROOT = fileURLToPath(new URL("../../workspace", import.meta.url));
@@ -79,7 +79,7 @@ const call = (method: string, path: string, body: unknown = null, headers: Recor
 
 before(async () => {
   pool = await openDatabase();
-  server = await startWeb({ pool, mailer: { send: async () => {} }, address: "http://localhost", say: (line) => void said.push(line), assistant: createPageAssistant({ pool, model: async () => { throw new Error("no model"); }, modelId: "claude-opus-5-6", say: () => {}, monthly: 1_000 }) }, 0);
+  server = await startWeb({ pool, google: noGoogle, address: "http://localhost", say: (line) => void said.push(line), assistant: createPageAssistant({ pool, model: async () => { throw new Error("no model"); }, modelId: "claude-opus-5-6", say: () => {}, monthly: 1_000 }) }, 0);
   base = `http://127.0.0.1:${(server.address() as any).port}`;
   writeFileSync(join(scratch, "connections.json"), JSON.stringify({ connections: { "student-pages": { type: "student-pages", baseUrl: base } } }));
 });
@@ -92,7 +92,7 @@ after(async () => {
 });
 beforeEach(async () => {
   said.length = 0;
-  for (const table of ["sessions", "sign_in_codes", "mails", "courses", "harnesses"]) await pool.query(`DELETE FROM app.${table}`);
+  for (const table of ["sessions", "mails", "courses", "harnesses"]) await pool.query(`DELETE FROM app.${table}`);
   key = await newHarnessKey(pool, "prof");
   roster();
 });
@@ -142,8 +142,7 @@ test("what was read is what is sent: a course changed since the plan is refused"
 
 test("a correction replaces: a changed address and a missing one are named, and the old page is gone", async () => {
   await send();
-  const asked = await askForCode(pool, mailOf(TWO));
-  const session = (await useCode(pool, asked.browser, asked.letter!.code))!;
+  const session = (await enter(pool, mailOf(TWO)))!;
   assert.ok(await signedIn(pool, session));
   roster((people) => {
     people[ONE].email = "new@uni.example";
@@ -161,15 +160,14 @@ test("a correction replaces: a changed address and a missing one are named, and 
 
 test("one press takes the course down, and nobody can sign in", async () => {
   await send();
-  const asked = await askForCode(pool, mailOf(ONE));
-  const session = (await useCode(pool, asked.browser, asked.letter!.code))!;
+  const session = (await enter(pool, mailOf(ONE)))!;
   const look = await ainar(["my-course", "withdraw", RUN]);
   assert.match(look.text, /Nothing has been taken off/);
   assert.equal((await held()).length, IDS.length);
   assert.match((await ainar(["my-course", "withdraw", RUN, "--confirm"])).text, /Taken off/);
   assert.equal((await held()).length, 0);
   assert.equal(await signedIn(pool, session), null);
-  assert.equal((await askForCode(pool, mailOf(ONE))).letter, null);
+  assert.equal(await enter(pool, mailOf(ONE)), null);
   assert.match((await ainar(["my-course", "withdraw", RUN, "--confirm"])).text, /has nothing of/);
 });
 

@@ -6,13 +6,16 @@
  * tested is that `asTeacher` steps down to a role that it does.
  */
 
-import { createHmac } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 
 import { PGlite } from "@electric-sql/pglite";
 import type Anthropic from "@anthropic-ai/sdk";
 
 import { createBot } from "../src/bot.ts";
 import { DEFAULT_MODEL, type Model } from "../src/assistant.ts";
+import { googleSignIn } from "../src/google.ts";
 import { type Button, type Incoming, type Messenger, Blocked } from "../src/messenger.ts";
 import { type SqlPool, newInvitation, schemaSql, teacherOf } from "../src/store.ts";
 
@@ -132,3 +135,48 @@ export const empty = async (pool: SqlPool) => {
   await pool.query("DELETE FROM app.teachers");
   await pool.query("DELETE FROM app.invitations");
 };
+
+/**
+ * A Google of our own, on this machine: a page to choose an account on, and
+ * the address that turns its code into who it was. As the real one, it gives
+ * a code once, and only to the client, address and browser it was for.
+ */
+export const fakeGoogle = async ({ accounts = [] as string[], now = Date.now, port = 0 } = {}) => {
+  const client = { id: "client-of-ours", secret: "secret-of-ours" };
+  const codes = new Map<string, Record<string, string>>();
+  /** What the next answer says otherwise; `status` alone refuses it. */
+  const next: { claims?: Record<string, unknown>; status?: number } = {};
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url!, "http://x");
+    if (req.method === "GET") {
+      const asked = Object.fromEntries(url.searchParams);
+      if (asked.as) {
+        const code = randomBytes(12).toString("hex");
+        codes.set(code, asked);
+        return void res.writeHead(302, { location: `${asked.redirect_uri}?${new URLSearchParams({ state: asked.state!, code })}` }).end();
+      }
+      const link = (as: string) => `<p><a href="/?${new URLSearchParams({ ...asked, as }).toString().replaceAll("&", "&amp;")}">${as}</a></p>`;
+      return void res.writeHead(200, { "content-type": "text/html" }).end(`<title>Invented Google</title><h1>Invented Google: choose an account</h1>${accounts.map(link).join("")}`);
+    }
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const form = Object.fromEntries(new URLSearchParams(body));
+    const asked = codes.get(form.code!);
+    codes.delete(form.code!);
+    const status = next.status;
+    const more = next.claims;
+    delete next.status;
+    delete next.claims;
+    const fits =
+      asked && form.client_id === client.id && form.client_secret === client.secret && form.redirect_uri === asked.redirect_uri &&
+      form.grant_type === "authorization_code" && createHash("sha256").update(form.code_verifier!).digest("base64url") === asked.code_challenge;
+    if (status || !fits) return void res.writeHead(status ?? 400, { "content-type": "application/json" }).end('{"error":"invalid_grant"}');
+    const claims = { iss: "https://accounts.google.com", aud: client.id, exp: Math.floor(now() / 1000) + 3600, nonce: asked.nonce, email: asked.as, email_verified: true, ...more };
+    res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ id_token: `h.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.s` }));
+  });
+  await new Promise<void>((done) => server.listen(port, "127.0.0.1", done));
+  const at = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+  return { signIn: googleSignIn({ ...client, auth: at, token: at }), next, close: () => (server.closeAllConnections(), server.close()) };
+};
+/** For a site that nobody signs in to by Google in a test. */
+export const noGoogle = googleSignIn({ id: "none", secret: "none", auth: "http://127.0.0.1:9/", token: "http://127.0.0.1:9/" });

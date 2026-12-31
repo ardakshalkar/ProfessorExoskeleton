@@ -1,4 +1,4 @@
-/** A student's page from Telegram (MYC-4b): who opened it is proved by a signature, and which student that is by a code. */
+/** A student's page from Telegram (MYC-4b): who opened it is proved by a signature, and which student that is by a word from their own browser. */
 
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -8,13 +8,13 @@ import { after, before, beforeEach, test } from "node:test";
 import { botApi } from "@ainar/core/src/integrations/telegram-bot.ts";
 
 import { letIn, waitingOf } from "../src/members.ts";
-import { enterFrom, openedBy, untie } from "../src/page-link.ts";
-import { setClassList, signedIn } from "../src/sign-in.ts";
+import { enterFrom, openedBy, tieWord, untie } from "../src/page-link.ts";
+import { enter, setClassList, signedIn } from "../src/sign-in.ts";
 import { asTeacher, sweep } from "../src/store.ts";
 import { P, S, T } from "../src/texts.ts";
-import { HAND_OVER, startWeb } from "../src/web.ts";
+import { HAND_OVER, OUTSIDE, startWeb } from "../src/web.ts";
 import { demoCourse } from "./demo-course.ts";
-import { empty, initData, openDatabase, world } from "./fakes.ts";
+import { empty, initData, noGoogle, openDatabase, world } from "./fakes.ts";
 
 const TOKEN = "123:the-bot";
 const NOW = Date.parse("2027-02-10T10:00:00Z");
@@ -28,7 +28,7 @@ let base: string;
 const HOME = "https://my.uni.kz";
 before(async () => {
   pool = await openDatabase();
-  server = await startWeb({ pool, mailer: { send: async () => {} }, address: HOME, say: () => {}, now: () => NOW, botToken: TOKEN }, 0);
+  server = await startWeb({ pool, google: noGoogle, address: HOME, say: () => {}, now: () => NOW, botToken: TOKEN, botName: "demo_bot" }, 0);
   base = `http://127.0.0.1:${(server.address() as any).port}`;
 });
 after(async () => {
@@ -40,16 +40,11 @@ const classOf = (...emails: string[]) =>
   setClassList(pool, { run_id: RUN, title: "AI", people: emails.map((email, i) => ({ student_id: `STUDENT-${i}`, email, snapshot: demoCourse(RUN, `STUDENT-${i}`, NOW) })) });
 beforeEach(async () => {
   await empty(pool);
-  for (const table of ["page_links", "sessions", "sign_in_codes", "mails", "courses", "joining", "members"]) await pool.query(`DELETE FROM app.${table}`);
+  for (const table of ["page_links", "sessions", "page_ties", "courses", "joining", "members"]) await pool.query(`DELETE FROM app.${table}`);
   await classOf(ANNA, BORIS);
 });
 
-const codeIn = (text: string) => /\d{6}/.exec(text)![0];
-const tieBy = async (w: ReturnType<typeof world>, person: string, email: string) => {
-  await w.write(person, "/page");
-  await w.write(person, email);
-  await w.write(person, codeIn(w.mails.at(-1)!.text));
-};
+const tieBy = async (w: ReturnType<typeof world>, person: string, email: string) => w.write(person, `/start ${await tieWord(pool, email)}`);
 const who = (person: string, channel = "test") => ({ channel, person });
 const telegramTie = (person: string, email: string) => pool.query("INSERT INTO app.page_links (channel, person, email) VALUES ('telegram', $1, $2)", [person, email]);
 const post = (data: string, headers: Record<string, string> = {}) =>
@@ -74,48 +69,55 @@ test("only what Telegram signed with this bot's token, lately, says who opened t
   }
 });
 
-test("once by a code in the chat, then a button that opens the page", async () => {
+test("once from a browser signed in with Google, then a button that opens the page", async () => {
   const w = world(pool, PAGE);
   await w.write("a", "hello");
   assert.match(w.lastTo("a").text, /\/page/);
   await w.write("a", "/page");
-  assert.equal(w.lastTo("a").text, P.askMail);
-  await w.write("a", "not an address");
-  assert.equal(w.lastTo("a").text, P.askMail);
-  await w.write("a", " Anna@Uni.kz ");
-  assert.equal(w.lastTo("a").text, P.askCode);
-  assert.equal(w.mails[0]!.to, ANNA);
-  await w.write("a", "000000" === codeIn(w.mails[0]!.text) ? "111111" : "000000");
-  assert.equal(w.lastTo("a").text, P.wrong);
-  assert.equal(await enterFrom(pool, who("a")), null);
-  await w.write("a", codeIn(w.mails[0]!.text));
+  assert.equal(w.lastTo("a").text, P.signIn);
+  assert.equal(w.lastTo("a").buttons![0]![0]!.webApp, PAGE);
+  // Not signed in there: to Google first, and back to here.
+  assert.equal((await get("/connect")).headers.get("location"), "/sign-in/google?tie");
+  const page = await get("/connect", `__Host-me=${await enter(pool, ANNA)}`);
+  const text = await page.text();
+  const link = /href="https:\/\/t\.me\/demo_bot\?start=(tie_[\w-]{43})"/.exec(text)!;
+  assert.ok(link[1]!.length <= 64, "as long as Telegram allows");
+  await w.write("a", `/start ${link[1]}`);
   assert.equal(w.lastTo("a").text, P.done(ANNA));
   assert.equal(w.lastTo("a").buttons![0]![0]!.webApp, PAGE);
   await w.write("a", "/start page");
   assert.equal(w.lastTo("a").text, P.tied(ANNA));
   assert.equal((await signedIn(pool, (await enterFrom(pool, who("a")))!))!.email, ANNA);
   assert.deepEqual(w.said, []);
-});
-
-test("an address that is not on the list gets the same words and no letter", async () => {
-  const w = world(pool, PAGE);
-  await w.write("x", "/page");
-  await w.write("x", "stranger@uni.kz");
-  assert.equal(w.lastTo("x").text, P.askCode);
   assert.deepEqual(w.mails, []);
-  await w.write("x", "123456");
-  assert.equal(w.lastTo("x").text, P.wrong);
 });
 
-test("a code is good only in the chat that asked for it", async () => {
+test("the word works once, for ten minutes, while they are on the list, and is not kept as it is", async () => {
   const w = world(pool, PAGE);
-  await w.write("a", "/page");
-  await w.write("a", ANNA);
-  await w.write("thief", "/page");
-  await w.write("thief", "nobody@uni.kz");
-  await w.write("thief", codeIn(w.mails[0]!.text));
-  assert.equal(w.lastTo("thief").text, P.wrong);
+  const word = await tieWord(pool, ANNA);
+  assert.ok(!JSON.stringify((await pool.query("SELECT * FROM app.page_ties")).rows).includes(word.slice(4)));
+  await w.write("a", `/start ${word}`);
+  await w.write("thief", `/start ${word}`);
+  assert.equal(w.lastTo("thief").text, P.oldWord);
   assert.equal(await enterFrom(pool, who("thief")), null);
+  assert.ok(await enterFrom(pool, who("a")), "and the first keeps it");
+  const late = await tieWord(pool, BORIS);
+  await pool.query("UPDATE app.page_ties SET until = now() - interval '1 second'");
+  await w.write("b", `/start ${late}`);
+  const left = await tieWord(pool, BORIS);
+  await classOf(ANNA);
+  await w.write("b", `/start ${left}`);
+  await w.write("b", "/start tie_");
+  assert.equal(w.lastTo("b").text, P.oldWord);
+  assert.equal(await enterFrom(pool, who("b")), null);
+  await sweep(pool);
+  assert.deepEqual((await pool.query("SELECT * FROM app.page_ties")).rows, []);
+});
+
+test("a page opened from Telegram cannot tie another Telegram", async () => {
+  await telegramTie("7", ANNA);
+  const cookie = (await post(initData(7, TOKEN, NOW))).headers.getSetCookie().find((line) => line.startsWith("__Host-tg="))!.split(";")[0]!;
+  assert.equal((await get("/connect", cookie)).headers.get("location"), "/sign-in/google?tie");
 });
 
 test("untying closes what is open; so does another account tied to the same address, and leaving the class list", async () => {
@@ -138,9 +140,7 @@ test("untying closes what is open; so does another account tied to the same addr
   assert.equal(await signedIn(pool, third), null);
   assert.equal(await enterFrom(pool, who("new-phone")), null);
   await w.write("new-phone", "/page");
-  assert.equal(w.lastTo("new-phone").text, P.askMail);
-  await w.write("new-phone", "/cancel");
-  assert.equal(w.lastTo("new-phone").text, P.stopped);
+  assert.equal(w.lastTo("new-phone").text, P.signIn);
   await sweep(pool);
   assert.deepEqual((await pool.query("SELECT * FROM app.page_links")).rows, [], "an address no course has is not kept");
 });
@@ -186,20 +186,6 @@ test("without a students' site the bot knows no /page", async () => {
   assert.equal(w.lastTo("x").text, T.invited);
 });
 
-test("another command, or a tap elsewhere, ends the asking and is itself obeyed", async () => {
-  const w = world(pool, PAGE);
-  await w.teacher("t");
-  await w.write("t", "/page");
-  await w.write("t", "/classes");
-  assert.notEqual(w.lastTo("t").text, P.askMail);
-  await w.write("t", ANNA).catch(() => {});
-  assert.deepEqual(w.mails, [], "these words were for the assistant");
-  await w.write("t", "/page");
-  await w.tap("t", "no-such-card");
-  await w.write("t", BORIS).catch(() => {});
-  assert.deepEqual(w.mails, []);
-});
-
 test("opened from the button, the page is the student's own, and signing out is left to the chat", async () => {
   await telegramTie("7", ANNA);
   const opened = await post(initData(7, TOKEN, NOW));
@@ -210,7 +196,7 @@ test("opened from the button, the page is the student's own, and signing out is 
   const text = await page.text();
   assert.equal(page.status, 200);
   assert.match(text, /anna@uni\.kz/);
-  assert.doesNotMatch(text, /boris|<script|sign-out/);
+  assert.doesNotMatch(text, /boris|<script|sign-out|\/connect/);
   assert.match(page.headers.get("content-security-policy")!, /frame-ancestors https:\/\/web\.telegram\.org;/);
   await untie(pool, who("7", "telegram"));
   const closed = await get("/", cookie.split(";")[0]);
@@ -235,6 +221,11 @@ test("only the hand-over page has scripts and a frame; the rest stays closed in 
   const policy = page.headers.get("content-security-policy")!;
   assert.match(policy, new RegExp(`script-src https://telegram\\.org/js/ 'sha256-${createHash("sha256").update(HAND_OVER).digest("base64").replace(/[+/]/g, "\\$&")}'`));
   assert.ok((await page.text()).includes(`<script>${HAND_OVER}</script>`));
+  const lost = await post(initData(8, TOKEN, NOW));
+  const body = await lost.text();
+  assert.match(lost.headers.get("content-security-policy")!, new RegExp(`'sha256-${createHash("sha256").update(OUTSIDE).digest("base64").replace(/[+/]/g, "\\$&")}'`));
+  assert.ok(body.includes(`<script>${OUTSIDE}</script>`));
+  assert.match(body, /id="out" target="_blank" href="https:\/\/my\.uni\.kz\/connect"/);
   assert.match((await get("/sign-in")).headers.get("content-security-policy")!, /frame-ancestors 'none'/);
   assert.doesNotMatch((await get("/sign-in")).headers.get("content-security-policy")!, /script-src/);
 });

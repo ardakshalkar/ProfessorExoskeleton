@@ -3749,6 +3749,10 @@ is worth building.
       an invented class and a fake mail server; no real letter has been sent.
       The list holds a pseudonym and an address, no name, and comes with
       MYC-5. All 81 people in the roster have an address.
+      Changed 2026-12-31 (Ardak): no letters. Students sign in with Google
+      (`src/google.ts`), and the account's address must be on the class list.
+      Tried with a stand-in for Google; the real one needs a client ID and
+      secret. Open: whether the addresses in the list are Google accounts.
 - [x] **MYC-4b** The same page from Telegram (asked for 2026-12-30): a button in
       the bot opens it inside Telegram, signed in, as a Mini App. The server
       checks Telegram's signature on who opened it. A Telegram account proves
@@ -3759,6 +3763,10 @@ is worth building.
       `/telegram` on the site. Tied by the code only; the professor's yes was
       not needed. The code is typed in the chat, never on the page. Not tried
       on real Telegram: that needs an https address and a bot.
+      Changed 2026-12-31: tied through Google. The student signs in in the
+      phone's browser and presses a link there that opens the bot; the link
+      works once, for ten minutes. Never the other way round, or a link from a
+      stranger's chat would give the stranger the marks.
 - [x] **MYC-5** Send the snapshots: plan, then the professor's press, as every
       publication is; a correction replaces what was there, and one press takes
       a course down. `M` · depends: MYC-1, MYC-4
@@ -3781,9 +3789,10 @@ is worth building.
             60 at once on a real PostgreSQL, 40 by browser and 20 by Telegram.
             It found that a class signing in together lost most of its letters
             to the mail server's limit; they now stand in line and are retried.
-            Telegram and the mail server were stand-ins.
-      - [ ] The same on the real server, before anybody real: one letter that
-            arrives in a university mailbox and is not in spam; the page from
+            Telegram and the mail server were stand-ins. Since 2026-12-31 it
+            signs in through a stand-in for Google.
+      - [ ] The same on the real server, before anybody real: signing in with
+            a real Google account, by the site and from Telegram; the page from
             the bot on Android, iPhone and Telegram on the web.
       - [ ] The class, straight after that. No volunteers first (Ardak,
             2026-12-30): students sign in by themselves, once the course is sent.

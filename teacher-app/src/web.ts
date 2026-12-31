@@ -4,8 +4,8 @@
  * `myCoursePage`, the one the professor previews. `/api/` is not theirs: it is
  * where a professor's harness sends the courses (harness.ts).
  *
- * Plain forms, and no script but on `/telegram`, where the bot's button leads
- * (MYC-4b, page-link.ts). Behind a proxy that does HTTPS: it listens on this
+ * They sign in with Google (google.ts). Plain forms, and no script but on
+ * `/telegram`, where the bot's button leads (MYC-4b, page-link.ts). Behind a proxy that does HTTPS: it listens on this
  * machine only, and `address` is the one students type.
  */
 
@@ -16,10 +16,10 @@ import { MY_COURSE_VERSION } from "@ainar/core/src/my-course.ts";
 import { myCoursePage } from "@ainar/core/src/my-course-page.ts";
 
 import { harnessApi } from "./harness.ts";
-import type { Mailer } from "./mail.ts";
-import { enterFrom, openedBy } from "./page-link.ts";
+import { type GoogleSignIn, newTrip } from "./google.ts";
+import { enterFrom, openedBy, tieWord } from "./page-link.ts";
 import { type PageAssistant, dailyOf } from "./page-assistant.ts";
-import { SESSION_DAYS, askForCode, signOut, signedIn, snapshotOf, useCode } from "./sign-in.ts";
+import { SESSION_DAYS, enter, signOut, signedIn, snapshotOf } from "./sign-in.ts";
 import type { SqlPool } from "./store.ts";
 import { CHANNEL } from "./telegram.ts";
 import { helpPage } from "./web-help.ts";
@@ -27,22 +27,30 @@ import { type WebLang, W } from "./web-texts.ts";
 
 export interface WebDeps {
   pool: SqlPool;
-  mailer: Mailer;
+  google: GoogleSignIn;
   /** Where students open it: `https://my.uni.kz`. Plain http only on this machine, to try it. */
   address: string;
   say: (line: string) => void;
   now?: () => number;
   /** The token of the bot whose button opens the page: it signs who did. Without it there is no `/telegram`. */
   botToken?: string;
+  /** That bot's name, for the links that lead to it. */
+  botName?: string;
   /** Answers on the pages of the courses whose professor turned it on. */
   assistant?: PageAssistant | null;
 }
 
-/** The one page with a script: Telegram hands who opened it to a script and nowhere else. Our own part is allowed by its hash. */
+/** One of the two pages with a script: Telegram hands who opened it to a script and nowhere else. Our own part is allowed by its hash. */
 export const HAND_OVER =
   "var d=window.Telegram&&Telegram.WebApp&&Telegram.WebApp.initData,f=document.forms[0];" +
   "if(d){f.elements.data.value=d;f.submit()}else{f.hidden=true;document.getElementById('how').hidden=false}";
-const HAND_OVER_HASH = createHash("sha256").update(HAND_OVER).digest("base64");
+/** The other: Google refuses to open inside Telegram's own window, so the link asks Telegram for the real browser. */
+export const OUTSIDE =
+  "var a=document.getElementById('out'),t=window.Telegram&&Telegram.WebApp;" +
+  "a.addEventListener('click',function(e){if(t&&t.initData&&t.openLink){e.preventDefault();t.openLink(a.href)}})";
+const scripted = (script: string): string =>
+  `default-src 'none'; style-src 'unsafe-inline'; script-src https://telegram.org/js/ 'sha256-${createHash("sha256").update(script).digest("base64")}'; form-action 'self'; frame-ancestors ${TELEGRAM_WEB}; base-uri 'none'`;
+const scripts = (script: string): string => `<script src="https://telegram.org/js/telegram-web-app.js"></script><script>${script}</script>`;
 const TELEGRAM_WEB = "https://web.telegram.org";
 
 const esc = (value: unknown): string => String(value ?? "").replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -54,8 +62,7 @@ main{max-width:420px;margin:0 auto;padding:10vh 16px 32px}.card{background:var(-
 h1{font-size:22px;margin:0 0 10px}p{margin:0 0 14px}.dim{color:var(--dim);font-size:14px}.bad{color:var(--bad)}
 label{display:block;font-weight:600;margin-bottom:6px}
 input{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);margin-bottom:14px}
-input[name=code]{font-size:24px;letter-spacing:.3em}
-button{width:100%;font:inherit;font-weight:600;padding:12px;border:0;border-radius:8px;background:var(--key);color:var(--on);cursor:pointer}
+button,a.button{display:block;text-align:center;text-decoration:none;width:100%;font:inherit;font-weight:600;padding:12px;border:0;border-radius:8px;background:var(--key);color:var(--on);cursor:pointer}
 a{color:var(--key)}:focus-visible{outline:2px solid var(--key);outline-offset:2px}nav{text-align:right;margin-bottom:10px;font-size:14px}ul{padding-left:20px}
 form+.dim{margin-top:14px}main.wide{max-width:680px;padding-top:24px}textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);margin-bottom:10px;resize:vertical}
 .turn{border-top:1px solid var(--line);padding:12px 0 2px}.mine{font-weight:600}.mine,.said{white-space:pre-wrap;overflow-wrap:anywhere}.good{color:var(--good)}.big{font-size:38px;font-weight:700;margin:0}
@@ -69,7 +76,7 @@ const page = (lang: WebLang, path: string, title: string, body: string, more: { 
   `<meta name="robots" content="noindex">${more.reload ? `<meta http-equiv="refresh" content="${more.reload}">` : ""}<title>${esc(title)}</title><style>${CSS}</style></head><body><main${more.wide ? ' class="wide"' : ""}>` +
   `<nav><a href="${path}?lang=${lang === "ru" ? "en" : "ru"}">${esc(W[lang].other)}</a></nav><div class="card"><h1>${esc(title)}</h1>${body}</div></main></body></html>`;
 
-/** A form this short (`most`) is an address or six digits; anything longer is not ours. */
+/** A form longer than `most` is not ours. */
 const formOf = async (req: IncomingMessage, most = 2_000): Promise<URLSearchParams | null> => {
   let text = "";
   for await (const chunk of req) {
@@ -82,7 +89,7 @@ const formOf = async (req: IncomingMessage, most = 2_000): Promise<URLSearchPara
 const cookiesOf = (req: IncomingMessage): Map<string, string> =>
   new Map((req.headers.cookie ?? "").split(";").map((part) => part.trim().split("=", 2) as [string, string]));
 
-export const webHandler = ({ pool, mailer, address, say, now = Date.now, botToken, assistant = null }: WebDeps) => {
+export const webHandler = ({ pool, google, address, say, now = Date.now, botToken, botName, assistant = null }: WebDeps) => {
   const home = new URL(address);
   const secure = home.protocol === "https:";
   if (!secure && !["localhost", "127.0.0.1"].includes(home.hostname)) throw new Error("students sign in over https only");
@@ -91,6 +98,9 @@ export const webHandler = ({ pool, mailer, address, say, now = Date.now, botToke
   const name = (cookie: string) => (secure ? `__Host-${cookie}` : cookie);
   const cookie = (which: string, value: string, seconds: number) =>
     `${name(which)}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${seconds}${secure ? "; Secure" : ""}`;
+
+  const back = new URL("/sign-in/google/done", home).href;
+  const bot = botToken && botName ? `https://t.me/${botName}` : null;
 
   // Telegram on the web shows the page in a frame, where only such a cookie comes
   // back. Another site cannot use it: a POST must come from our own pages, and a
@@ -128,21 +138,38 @@ export const webHandler = ({ pool, mailer, address, say, now = Date.now, botToke
       res.end(body);
     };
     const go = (path: string) => answer(303, "", { location: path });
-    const emailPage = (status = 200, problem = "") =>
+    const signInPage = (status = 200, problem = "") =>
       answer(
         status,
         page(lang, "/sign-in", w.signIn,
-          `<p>${esc(w.why)}</p>${problem ? `<p class="bad" role="alert">${esc(problem)}</p>` : ""}<form method="post" action="/sign-in"><label for="email">${esc(w.email)}</label>` +
-          `<input id="email" name="email" type="email" autocomplete="email" required autofocus maxlength="254"><button>${esc(w.send)}</button></form>`),
+          `<p>${esc(w.why)}</p>${problem ? `<p class="bad" role="alert">${esc(problem)}</p>` : ""}<p><a class="button" href="/sign-in/google">${esc(w.google)}</a></p>` +
+          (bot ? `<p class="dim"><a href="${bot}?start=page">${esc(w.orBot)}</a></p>` : "")),
       );
-    const codePage = (status = 200, problem = "") =>
-      answer(
-        status,
-        page(lang, "/sign-in/code", w.enterCode,
-          `<p>${esc(w.sent)}</p>${problem ? `<p class="bad" role="alert">${esc(problem)}</p>` : ""}<form method="post" action="/sign-in/code"><label for="code">${esc(w.code)}</label>` +
-          `<input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]*" required autofocus maxlength="12"><button>${esc(w.enter)}</button></form>` +
-          `<p class="dim" style="margin-top:14px">${esc(w.noLetter)} <a href="/sign-in">${esc(w.again)}</a></p>`),
-      );
+
+    /** Back from Google. Only the browser that left may come back: it still has what it left with. */
+    const comeBack = async (said: URLSearchParams) => {
+      const [state, nonce, verifier, then] = (cookies.get(name("google")) ?? "").split(".");
+      set.push(cookie("google", "", 0));
+      const code = said.get("code");
+      if (!code || !state || !nonce || !verifier || said.get("state") !== state) return signInPage(400, w.stopped);
+      let email: string | null;
+      try {
+        email = await google.address(code, { state, nonce, verifier }, back, now());
+      } catch (error) {
+        say(`sign-in: ${(error as Error).name}`);
+        return signInPage(502, w.googleAway);
+      }
+      const made = email ? await enter(pool, email) : null;
+      if (!made) {
+        // It is their own address, as Google says, so telling them is telling nobody else.
+        const again = then ? "/sign-in/google?tie" : "/sign-in/google";
+        return answer(403, page(lang, "/sign-in", w.notListed, `<p>${esc(email ? w.notListedWhy(email) : w.notVerified)}</p><p><a class="button" href="${again}">${esc(w.another)}</a></p>`));
+      }
+      const old = cookies.get(name("me"));
+      if (old) await signOut(pool, old);
+      set.push(cookie("me", made, SESSION_DAYS * 24 * 60 * 60), ...(inTelegram ? [telegramCookie("", 0)] : []));
+      return go(then && bot ? "/connect" : "/");
+    };
 
     /** The assistant's pages of a course of theirs, while it is on (web-help.ts). */
     const help = async (runId: string, rest: string, form: URLSearchParams | null) => {
@@ -163,8 +190,6 @@ export const webHandler = ({ pool, mailer, address, say, now = Date.now, botToke
     const [, helpRun, helpRest] = /^\/course\/([A-Z0-9][A-Z0-9-]*)(\/(?:ask|check)(?:\/[a-z0-9-]+)?)$/.exec(path) ?? [];
 
     const notFound = () => answer(404, page(lang, "/", w.notFound, `<p><a href="/">${esc(w.myCourse)}</a></p>`));
-
-    const browser = cookies.get(name("sign-in"));
 
     if (req.method === "GET" || req.method === "HEAD") {
       if (helpRun) return help(helpRun, helpRest!, null);
@@ -195,7 +220,7 @@ export const webHandler = ({ pool, mailer, address, say, now = Date.now, botToke
           now: now(),
           ...(assistant && (await dailyOf(pool, course.run_id)) ? { help: { ask: `/course/${course.run_id}/ask`, check: `/course/${course.run_id}/check` } } : {}),
           switchTo: `${path}?lang=${lang === "ru" ? "en" : "ru"}`,
-          account: { email: who.email, ...(inTelegram ? {} : { signOut: "/sign-out" }), ...(several ? { courses: "/" } : {}) },
+          account: { email: who.email, ...(inTelegram ? {} : { signOut: "/sign-out", ...(bot ? { telegram: "/connect" } : {}) }), ...(several ? { courses: "/" } : {}) },
         }));
       }
       if (path === "/telegram" && botToken) {
@@ -203,16 +228,29 @@ export const webHandler = ({ pool, mailer, address, say, now = Date.now, botToke
           200,
           page(lang, path, w.myCourse,
             `<form method="post" action="/telegram"><input type="hidden" name="data"><p>${esc(w.opening)}</p></form><p id="how" hidden>${esc(w.fromBot)}</p>` +
-            `<noscript><p>${esc(w.fromBot)}</p></noscript><script src="https://telegram.org/js/telegram-web-app.js"></script><script>${HAND_OVER}</script>`),
-          { "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'; script-src https://telegram.org/js/ 'sha256-${HAND_OVER_HASH}'; form-action 'self'; frame-ancestors ${TELEGRAM_WEB}; base-uri 'none'` },
+            `<noscript><p>${esc(w.fromBot)}</p></noscript>${scripts(HAND_OVER)}`),
+          { "content-security-policy": scripted(HAND_OVER) },
         );
       }
-      if (path === "/sign-in") return emailPage();
-      if (path === "/sign-in/code") return browser ? codePage() : go("/sign-in");
+      if (path === "/sign-in") return signInPage();
+      // A link and not a form: a browser would hold a form's way to Google against our own policy.
+      if (path === "/sign-in/google") {
+        const trip = newTrip();
+        set.push(cookie("google", [trip.state, trip.nonce, trip.verifier, url.searchParams.has("tie") ? "tie" : ""].join("."), 10 * 60));
+        return go(google.page(trip, back));
+      }
+      if (path === "/sign-in/google/done") return comeBack(url.searchParams);
+      if (path === "/connect" && bot) {
+        // In a browser of their own: what a messenger opened cannot tie another one.
+        const me = cookies.get(name("me"));
+        const who = me ? await signedIn(pool, me) : null;
+        if (!who) return go("/sign-in/google?tie");
+        return answer(200, page(lang, path, w.tie, `<p>${esc(w.tieWhy(who.email))}</p><p><a class="button" href="${bot}?start=${await tieWord(pool, who.email)}">${esc(w.tieGo)}</a></p><p class="dim"><a href="/sign-in/google?tie">${esc(w.another)}</a></p><p class="dim"><a href="/">${esc(w.tieBack)}</a></p>`));
+      }
       return notFound();
     }
 
-    if (req.method !== "POST" || !(helpRun || ["/sign-in", "/sign-in/code", "/sign-out", ...(botToken ? ["/telegram"] : [])].includes(path))) return answer(405, "", { allow: "GET, HEAD" });
+    if (req.method !== "POST" || !(helpRun || ["/sign-out", ...(botToken ? ["/telegram"] : [])].includes(path))) return answer(405, "", { allow: "GET, HEAD" });
     // Only our own forms: another site could otherwise sign a student in as somebody else.
     if (req.headers.origin !== home.origin) return answer(403, page(lang, "/", w.notFound, `<p><a href="/">${esc(w.myCourse)}</a></p>`));
     const form = await formOf(req, path === "/telegram" ? 16_000 : helpRun ? 24_000 : undefined);
@@ -227,31 +265,17 @@ export const webHandler = ({ pool, mailer, address, say, now = Date.now, botToke
       if (made) set.push(cookie("me", "", 0));
       if (made) return go("/");
       return person
-        ? answer(403, page(lang, path, w.notTied, `<p>${esc(w.tieFirst)}</p>`))
+        ? answer(
+            403,
+            page(lang, path, w.notTied,
+              `<p>${esc(w.tieFirst)}</p><p><a class="button" id="out" target="_blank" href="${new URL("/connect", home).href}">${esc(w.google)}</a></p><p class="dim">${esc(w.tieElse(`${home.host}/connect`))}</p>${scripts(OUTSIDE)}`),
+            { "content-security-policy": scripted(OUTSIDE) },
+          )
         : answer(403, page(lang, path, w.again12, `<p>${esc(w.reopen)}</p>`));
     }
-    if (path === "/sign-out") {
-      if (session) await signOut(pool, session);
-      set.push(cookie("me", "", 0), ...(inTelegram ? [telegramCookie("", 0)] : []));
-      return go("/sign-in");
-    }
-    if (path === "/sign-in") {
-      const { browser: made, letter } = await askForCode(pool, form.get("email") ?? "");
-      // Not waited for: how long the answer takes would say who is on the list.
-      if (letter) {
-        mailer
-          .send(letter.to, w.subject, w.letter(letter.code, home.host))
-          // The code alone: a mail server's words often carry the address.
-          .catch((error) => say(`sign-in letter not sent: ${error?.code ?? error?.name ?? "error"}`));
-      }
-      set.push(cookie("sign-in", made, 60 * 60));
-      return go("/sign-in/code");
-    }
-    const made = browser ? await useCode(pool, browser, form.get("code") ?? "") : null;
-    if (!made) return codePage(400, w.wrong);
     if (session) await signOut(pool, session);
-    set.push(cookie("me", made, SESSION_DAYS * 24 * 60 * 60), cookie("sign-in", "", 0), ...(inTelegram ? [telegramCookie("", 0)] : []));
-    return go("/");
+    set.push(cookie("me", "", 0), ...(inTelegram ? [telegramCookie("", 0)] : []));
+    return go("/sign-in");
   };
 
   return (req: IncomingMessage, res: ServerResponse): void => {

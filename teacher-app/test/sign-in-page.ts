@@ -1,13 +1,13 @@
-// The students' site in a browser, with an invented class and no mail server:
+// The students' site in a browser, with an invented class and an invented Google:
 //
 //   node --experimental-strip-types test/sign-in-page.ts     # then open http://localhost:3101
 //
 // anna@uni.example has a made-up page and a second course with nothing in it
-// yet; boris@uni.example has one course. The letter is printed here instead of sent.
+// yet; boris@uni.example has one course. "Google" is a page of ours that asks for no password.
 // The assistant is on for anna's first course and answers with set words: no
 // model is called. The database is in memory and goes when this stops.
 
-import { call, initData, reply, words } from "./fakes.ts";
+import { call, fakeGoogle, initData, reply, words } from "./fakes.ts";
 import { createPageAssistant } from "../src/page-assistant.ts";
 import { demoCourse } from "./demo-course.ts";
 import { setClassList } from "../src/sign-in.ts";
@@ -37,7 +37,8 @@ const assistant = createPageAssistant({
     return reply([call("make_check", { questions: [1, 2, 3, 4, 5].map(question) })]);
   },
 });
-await startWeb({ pool, assistant, botToken: TOKEN, address: `http://localhost:${PORT}`, say: console.log, mailer: { send: async (to, subject, text) => console.log(`To ${to}: ${subject}\n${text}\n`) } }, PORT);
+const google = await fakeGoogle({ accounts: ["anna@uni.example", "boris@uni.example", "stranger@uni.example"], port: PORT + 1 });
+await startWeb({ pool, assistant, botToken: TOKEN, botName: "demo_bot", google: google.signIn, address: `http://localhost:${PORT}`, say: console.log }, PORT);
 console.log(`students' site on http://localhost:${PORT}`);
 
 for (const [who, id] of [["anna", 7], ["nobody yet", 8]] as const) console.log(`from Telegram, ${who}: http://localhost:${PORT}/telegram#tgWebAppData=${encodeURIComponent(initData(id, TOKEN, Date.now()))}&tgWebAppVersion=9.0&tgWebAppPlatform=android`);

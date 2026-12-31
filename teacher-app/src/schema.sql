@@ -316,15 +316,8 @@ ALTER TABLE app.course_people ADD COLUMN IF NOT EXISTS snapshot JSONB;
 ALTER TABLE app.course_people ADD COLUMN IF NOT EXISTS digest TEXT;
 CREATE INDEX IF NOT EXISTS course_people_email ON app.course_people (email);
 
--- A code sent, by the browser that asked: another browser asking for the same
--- address neither ends this one nor can use it.
-CREATE TABLE IF NOT EXISTS app.sign_in_codes (
-    browser_hash   TEXT PRIMARY KEY,
-    email          TEXT NOT NULL,
-    code_hash      TEXT NOT NULL,
-    until          TIMESTAMPTZ NOT NULL,
-    tries          INTEGER NOT NULL DEFAULT 0
-);
+-- Codes by email, from before students signed in with Google.
+DROP TABLE IF EXISTS app.sign_in_codes;
 CREATE TABLE IF NOT EXISTS app.sessions (
     token_hash     TEXT PRIMARY KEY,
     email          TEXT NOT NULL,
@@ -332,16 +325,22 @@ CREATE TABLE IF NOT EXISTS app.sessions (
 );
 -- Opened from a messenger, by which account of it; NULL for a browser.
 ALTER TABLE app.sessions ADD COLUMN IF NOT EXISTS via TEXT;
--- Which messenger account opens whose page. Without an address it is only being
--- asked for one, until `asking_until`; `browser` is that code's own secret.
+-- Which messenger account opens whose page.
 CREATE TABLE IF NOT EXISTS app.page_links (
     channel        TEXT NOT NULL,
     person         TEXT NOT NULL,
-    email          TEXT,
-    asking_until   TIMESTAMPTZ,
-    browser        TEXT,
+    email          TEXT NOT NULL,
     PRIMARY KEY (channel, person),
     UNIQUE (channel, email)
+);
+DELETE FROM app.page_links WHERE email IS NULL;
+ALTER TABLE app.page_links ALTER COLUMN email SET NOT NULL;
+ALTER TABLE app.page_links DROP COLUMN IF EXISTS asking_until, DROP COLUMN IF EXISTS browser;
+-- A word a signed-in browser hands to its student's messenger, to tie the two.
+CREATE TABLE IF NOT EXISTS app.page_ties (
+    word_hash      TEXT PRIMARY KEY,
+    email          TEXT NOT NULL,
+    until          TIMESTAMPTZ NOT NULL
 );
 
 -- The assistant on the students' pages (page-assistant.ts): how many questions a
@@ -425,7 +424,7 @@ BEGIN
   ALTER TABLE app.harnesses ENABLE ROW LEVEL SECURITY;
   ALTER TABLE app.courses ENABLE ROW LEVEL SECURITY;
   ALTER TABLE app.course_people ENABLE ROW LEVEL SECURITY;
-  ALTER TABLE app.sign_in_codes ENABLE ROW LEVEL SECURITY;
+  ALTER TABLE app.page_ties ENABLE ROW LEVEL SECURITY;
   ALTER TABLE app.sessions ENABLE ROW LEVEL SECURITY;
   ALTER TABLE app.page_links ENABLE ROW LEVEL SECURITY;
   ALTER TABLE app.page_turns ENABLE ROW LEVEL SECURITY;
